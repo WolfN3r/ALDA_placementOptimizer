@@ -65,6 +65,7 @@ BLOCKAGE_METALS = ("met1", "met2", "met3")  # outer router kept off the devices 
 _ROUND = 6
 _EPS = 1e-9
 _GRID_TOL = 1e-6            # in grid steps
+_POINT_TOL = 1e-5           # µm: a point shifted into a well part and back (rounded to _ROUND) is still that point
 
 # =============================================================================
 # LOGGING
@@ -815,6 +816,8 @@ def _connect(v: dict, routing: dict, chosen: list, ru: dict) -> None:
 def apply_access(v: dict, chosen: list) -> dict:
     """Copy of a routed variant with pins only at the chosen access points (nets not in chosen keep
     their current pins) and the trunk ends nobody uses cut."""
+    if v.get("parts"):
+        return _apply_access_wells(v, chosen)
     out = copy.deepcopy(v)
     routing = out["routing"]
     if "trunks" not in routing:             # chains / caps: fixed pins, nothing to cut
@@ -829,6 +832,40 @@ def apply_access(v: dict, chosen: list) -> dict:
     routing["shapes"] = [s for s in routing["shapes"] if s.get("tag") not in ("trunk", "access")]
     routing["pins"] = []
     _connect(out, routing, keep + list(chosen), routing["rules"])
+    return out
+
+
+def _apply_access_wells(v: dict, chosen: list) -> dict:
+    """apply_access for a multi-well composite (structure_placer.compose_wells): each part
+    (one ring) is moved back to its own frame, gets the chosen points on its own access
+    segments, and is moved into the composite again."""
+    out = copy.deepcopy(v)
+    rt = out["routing"]
+
+    def part_of(c: dict) -> int:
+        px, py = c["point"]
+        return next(a["part"] for a in rt["access"] if a["net"] == c["net"] and a["side"] == c["side"]
+                    and a["seg"][0] - _EPS <= px <= a["seg"][2] + _EPS and a["seg"][1] - _EPS <= py <= a["seg"][3] + _EPS)
+
+    owner = [part_of(c) for c in chosen]
+    merged = {"rules": rt["rules"]}
+    for i, (p, ring) in enumerate(zip(v["parts"], v["guard_rings"])):
+        dx, dy = p["x"], p["y"]
+        own = {k: [x for x in rt.get(k, []) if x.get("part") == i]
+               for k in ("shapes", "pins", "power_pins", "blockages", "trunks", "access", "devices")}
+        o, b = ring["opening"], ring["bbox"]
+        sub = {"guard_ring": {**ring, "opening": {"x_min": o["x_min"] - dx, "y_min": o["y_min"] - dy,
+                                                  "x_max": o["x_max"] - dx, "y_max": o["y_max"] - dy}},
+               "width_um": b["x_max"] - b["x_min"], "height_um": b["y_max"] - b["y_min"],
+               "routing": {**sp._shift_routing(own, -dx, -dy, i), "rules": rt["rules"]}}
+        mine = [{**c, "point": [c["point"][0] - dx, c["point"][1] - dy]} for c, k in zip(chosen, owner) if k == i]
+        for key, items in sp._shift_routing(apply_access(sub, mine)["routing"], dx, dy, i).items():
+            merged.setdefault(key, []).extend(items)
+    for p in merged.get("pins", []):        # the shift there and back rounds; callers match points exactly
+        for c in chosen:
+            if "point" in p and c["net"] == p["net"] and math.dist(p["point"], c["point"]) < _POINT_TOL:
+                p["point"] = list(c["point"])
+    out["routing"] = merged
     return out
 
 

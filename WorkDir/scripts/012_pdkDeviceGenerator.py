@@ -64,6 +64,9 @@ _CAP_RATIOS = (1 / 3, 1 / 2, 2 / 3, 1.0, 3 / 2, 2.0, 3.0)
 
 _PASSIVE_CLASSES = frozenset({"res", "cap"})
 _MOS_CLASSES = frozenset({"nmos", "pmos"})
+# NMOS sit in the common p-substrate: a bulk on any other net needs a deep n-well,
+# which no structure supports yet (plan bulk_aware_wells.md, D3)
+_GROUND_ALIASES = frozenset(a for a in POWER_ALIASES if "vdd" not in a and "vcc" not in a)
 _CC_TOPOLOGIES = frozenset({"diff_pair", "cross_coupled"})   # gates inward, common centroid first
 _COPY_ROW_NETS = 3          # gate + source + drain wires in the channel between copy rows
 _ENDS = ("n1", "n2")        # res "ends" pin group, k = 0 (bottom) first
@@ -410,10 +413,51 @@ def _routed(pdk: dict, variants: list, members: list, rail: str, external: set) 
     routed = [r for r in (block_router.route_structure(pdk, v, members, rail, external) for v in variants) if r]
     if not routed:
         logger.warning("Structure %s: no variant routable, kept unrouted", [m["block_id"] for m in members])
-        return variants
+        routed = variants
     for i, v in enumerate(routed):
         v["is_used"] = i == 0
+        if v.get("guard_ring"):
+            v["guard_ring"]["tie"] = rail
+            v["guard_ring"]["bbox"] = {"x_min": 0.0, "y_min": 0.0, "x_max": v["width_um"], "y_max": v["height_um"]}
     return routed
+
+
+def _well_part(pdk: dict, bids: list, by_id: dict, kind: str, rail: str, ar: tuple, top_ports: list) -> list:
+    members = [_member(by_id[b]) for b in bids]
+    return _routed(pdk, structure_placer.structure_variants(pdk, members, kind, rail, ar), members, rail,
+                   _external_nets(bids, by_id, top_ports, rail))
+
+
+def _well_structures(pdk: dict, wells: list, by_id: dict, kind: str, ar: tuple, top_ports: list) -> list:
+    """Structure variants of a MOS group: one ring per well, tied to the well's bulk net
+    (plan bulk_aware_wells.md). Several wells → each well routed on its own, then
+    composed: "stacked" (unpaired wells in one row, mirrored wells in the next) and
+    "side by side" (L | unpaired | R); a mirrored well copies its partner's shape."""
+    if len(wells) == 1:
+        return _well_part(pdk, wells[0]["block_ids"], by_id, kind, wells[0]["bulk"], ar, top_ports)
+    parts = []
+    for i, w in enumerate(wells):
+        vs = _well_part(pdk, w["block_ids"], by_id, kind if len(w["block_ids"]) > 1 else "single",
+                        w["bulk"], ar, top_ports)
+        m = w["mirror"]
+        if m is not None and m < i:
+            shape = (parts[m]["rows"], parts[m]["cols"])
+            vs = [v for v in vs if (v["rows"], v["cols"]) == shape] or vs
+        parts.append(vs[0])
+    pairs = [(i, w["mirror"]) for i, w in enumerate(wells) if w["mirror"] is not None and i < w["mirror"]]
+    shared = [i for i, w in enumerate(wells) if w["mirror"] is None]
+    left, right = [a for a, _ in reversed(pairs)], [b for _, b in pairs]
+    arrangements = [[shared, left + right] if shared and pairs else [shared or left + right], [left + shared + right]]
+    variants = []
+    for rows in arrangements:
+        rows = [r for r in rows if r]
+        if all(rows != v["arrangement"] for v in variants):
+            variants.append(dict(structure_placer.compose_wells(pdk, parts, rows), arrangement=rows))
+    for i, v in enumerate(variants):
+        v["is_used"] = i == 0
+        del v["arrangement"]
+    logger.info("Structure wells %s: %d part(s), %d arrangement(s)", [w["bulk"] for w in wells], len(parts), len(variants))
+    return variants
 
 
 def _sensitive_nets(sym_constraints: dict) -> set:
@@ -501,10 +545,7 @@ def add_structures(groups: list, blocks: list, sym_constraints: dict, top_ports:
             continue
         if mem and all(m["device_class"] in _MOS_CLASSES for m in mem):
             kind = "cc" if g["topology_type"] in _CC_TOPOLOGIES else "mirror"
-            members, rail = [_member(m) for m in mem], _rail(mem[0])
-            g["matching_variants"] = _routed(
-                pdk, structure_placer.structure_variants(pdk, members, kind, rail, ar), members, rail,
-                _external_nets([m["block_id"] for m in mem], by_id, top_ports, rail))
+            g["matching_variants"] = _well_structures(pdk, g["wells"], by_id, kind, ar, top_ports)
 
     next_id = max((g["group_id"] for g in groups), default=-1) + 1
     new = []
@@ -566,6 +607,10 @@ def run(netlist_path: str, seed: int, pdk_name: str = "sky130", params_paths=(),
     devices, netlist_dummies = split_netlist_dummies(devices)
     if netlist_dummies:
         logger.info("Netlist dummies dropped: %s", [d["inst"] for d in netlist_dummies])
+    isolated = [f"{d['inst']} (bulk {d['terminals'].get('bulk')})" for d in devices
+                if d["device_class"] == "nmos" and (d["terminals"].get("bulk") or "").lower() not in _GROUND_ALIASES]
+    if isolated:
+        raise ValueError("NMOS with bulk off ground need a deep n-well (not supported): " + ", ".join(isolated))
 
     blocks, netlist, sym_constraints = generate_blocks(devices, pdk, top_ports, hierarchy_map)
     n_valid = sum(1 for b in blocks if "error" not in b)

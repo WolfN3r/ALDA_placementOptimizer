@@ -517,6 +517,75 @@ def digital_variant(pdk: dict, rows: list) -> dict:
             "slots": slots, "guard_ring": None, "guard_rings": rings, "is_used": True}
 
 
+def _shift_routing(rt: dict, dx: float, dy: float, part: int) -> dict:
+    """Routing lists of one part moved by (dx, dy) and tagged with the part index
+    (block_router.apply_access splits a composite's routing by it)."""
+    r = lambda q: [round(q[0] + dx, _ROUND), round(q[1] + dy, _ROUND), round(q[2] + dx, _ROUND), round(q[3] + dy, _ROUND)]
+    pt = lambda s: {"point": [round(s["point"][0] + dx, _ROUND), round(s["point"][1] + dy, _ROUND)]} if "point" in s else {}
+    return {
+        **{k: [{**s, "part": part, "rect": r(s["rect"]), **pt(s)} for s in rt.get(k, [])]
+           for k in ("shapes", "pins", "power_pins", "blockages")},
+        "trunks": [{**t, "part": part, "y": round(t["y"] + dy, _ROUND), "x0": round(t["x0"] + dx, _ROUND),
+                    "x1": round(t["x1"] + dx, _ROUND)} for t in rt.get("trunks", [])],
+        "access": [{**a, "part": part, "seg": r(a["seg"])} for a in rt.get("access", [])],
+        "devices": [{**d, "part": part, "sd": [[r(q), n] for q, n in d["sd"]], "gate": [r(g) for g in d["gate"]],
+                     "active": r(d["active"])} for d in rt.get("devices", [])],
+    }
+
+
+def compose_wells(pdk: dict, parts: list, rows: list) -> dict:
+    """One structure from several single-ring structures, one per well (bulk net).
+    parts: routed variants with guard_ring["tie"]; rows: bottom first, each a list of
+    part indices left to right. Every row is centred on one vertical axis, so a row
+    [L, R] of two equal parts mirrors them about it. Parts sit apart by the PDK
+    ring-to-ring gap: different bulk nets, so a shared ring edge is never legal.
+    Slots, rings and routing of the parts are moved into the composite's frame and
+    tagged with their part index."""
+    sg, grid = pdk["structure_gap"], pdk["grid"]
+
+    def gap(a: int, b: int) -> float:
+        ra, rb = parts[a]["guard_ring"]["ring"], parts[b]["guard_ring"]["ring"]
+        return (sg.get(f"{ra}|{rb}") or sg[f"{rb}|{ra}"])["min"]
+
+    row_w = [sum(parts[i]["width_um"] for i in row) + sum(gap(a, b) for a, b in zip(row, row[1:])) for row in rows]
+    width = pcell.snap(max(row_w), grid)
+    pos, y0 = {}, 0.0
+    for k, row in enumerate(rows):
+        if k:
+            y0 += max(gap(a, b) for a in rows[k - 1] for b in row)
+        h = max(parts[i]["height_um"] for i in row)
+        x = (width - row_w[k]) / 2
+        for j, i in enumerate(row):
+            if j:
+                x += gap(row[j - 1], i)
+            pos[i] = (pcell.snap(x, grid), pcell.snap(y0 + (h - parts[i]["height_um"]) / 2, grid))
+            x += parts[i]["width_um"]
+        y0 = pcell.snap(y0 + h, grid)
+
+    slots, rings, merged = [], [], {}
+    for i, v in enumerate(parts):
+        dx, dy = pos[i]
+        slots += [{**s, "part": i, "x": round(s["x"] + dx, _ROUND), "y": round(s["y"] + dy, _ROUND)} for s in v["slots"]]
+        gr, o = v["guard_ring"], v["guard_ring"]["opening"]
+        box = lambda x0, y0_, x1, y1: {"x_min": round(x0 + dx, _ROUND), "y_min": round(y0_ + dy, _ROUND),
+                                       "x_max": round(x1 + dx, _ROUND), "y_max": round(y1 + dy, _ROUND)}
+        rings.append({**gr, "part": i, "opening": box(o["x_min"], o["y_min"], o["x_max"], o["y_max"]),
+                      "bbox": box(0.0, 0.0, v["width_um"], v["height_um"])})
+        if v.get("routing"):                # an unrouted part keeps no routing
+            for key, items in _shift_routing(v["routing"], dx, dy, i).items():
+                merged.setdefault(key, []).extend(items)
+            merged.setdefault("rules", v["routing"]["rules"])
+    out = {"kind": parts[0]["kind"], "matching_type": "wells", "rows": len(rows), "cols": max(len(r) for r in rows),
+           "width_um": width, "height_um": y0, "slots": slots, "guard_ring": None, "guard_rings": rings,
+           "unit_pcell": parts[0]["unit_pcell"],
+           "parts": [{"tie": v["guard_ring"]["tie"], "x": pos[i][0], "y": pos[i][1], "rows": v["rows"],
+                      "cols": v["cols"], "pattern": v.get("pattern")} for i, v in enumerate(parts)],
+           "is_used": False}
+    if merged:                              # no routed part → no "routing" key (pin access skips the block)
+        out["routing"] = merged
+    return out
+
+
 def _context(pdk: dict, members: list, kind: str, rail: str) -> dict:
     model, params = members[0]["model"], members[0]["pcell"]
     dparams = {**params, "nf": 1} if "nf" in params else dict(params)

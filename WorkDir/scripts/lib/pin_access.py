@@ -20,6 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from log_setup import get_logger
+from netlist_blocks import POWER_ALIASES
 
 # =============================================================================
 # CONSTANTS
@@ -171,6 +172,8 @@ def assign(placed: dict, nets: list, blocks: dict, variant_map: dict) -> dict:
         routed, pb = v.get("routed") or v, placed[bid]
         side = "top" if blocks.get(bid, {}).get("power_rail") == "VDD" else "bottom"
         ring = [p for p in routed.get("routing", {}).get("power_pins", []) if p["side"] == side]
+        # rings tied to signal nets (cascode n1 / n2, a DP well on tail) are no power pin
+        ring = [p for p in ring if p["net"].lower() in POWER_ALIASES]
         if not ring or v.get("rotation_deg") == 90 or "P0" not in pb.get("pins", {}):
             continue
         r, bx, by = ring[0]["rect"], pb["main_bbox"]["x_min"], pb["main_bbox"]["y_min"]

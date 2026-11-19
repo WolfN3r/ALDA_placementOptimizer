@@ -171,6 +171,46 @@ def _polarity(blk: dict) -> str:
     return "p" if "pmos" in blk.get("device_type", "") else "n"
 
 
+def _wells(bids: list, block_by_id: dict, sym_net_pairs: set) -> List[dict]:
+    """
+    One well per (polarity, bulk net) of the group's MOS blocks, sorted by bulk net
+    then first block id (independent of netlist order). "mirror" = index of the
+    well whose bulk is this well's symmetric net partner (cascodes on n1 / n2,
+    bulk-driven inputs vinp / vinn): those wells are laid out as mirror images.
+    Without a symmetric net pair (a mirror with no DP seed), two wells mirror when
+    each holds the same number of devices whose bulk is the same own terminal
+    (bulk = source) and no third well matches.
+    """
+    by_key: dict = {}
+    for b in bids:
+        t = block_by_id[b].get("terminals", {})
+        if t.get("bulk") and t.get("gate"):                  # MOS (011 blocks carry no device_class)
+            by_key.setdefault((_polarity(block_by_id[b]), t["bulk"]), []).append(b)
+    wells = [{"bulk": bulk, "polarity": pol, "block_ids": sorted(ids), "mirror": None}
+             for (pol, bulk), ids in sorted(by_key.items(), key=lambda kv: (kv[0][1], min(kv[1])))]
+
+    def role(w: dict) -> tuple | None:
+        for term in ("source", "drain"):
+            if all(block_by_id[b]["terminals"].get(term) == w["bulk"] for b in w["block_ids"]):
+                return w["polarity"], term, len(w["block_ids"])
+        return None
+
+    for i, w in enumerate(wells):
+        same = [j for j, v in enumerate(wells) if j != i and v["polarity"] == w["polarity"]]
+        by_net = [j for j in same if frozenset((w["bulk"], wells[j]["bulk"])) in sym_net_pairs]
+        by_role = [j for j in same if role(w) and role(wells[j]) == role(w)]
+        if len(by_net) == 1:
+            w["mirror"] = by_net[0]
+        elif not by_net and len(by_role) == 1:
+            w["mirror"] = by_role[0]
+    # a chain a–b, b–c leaves b without a unique partner: only mutual links are mirrors
+    mutual = [w["mirror"] is not None and wells[w["mirror"]]["mirror"] == i for i, w in enumerate(wells)]
+    for w, keep in zip(wells, mutual):
+        if not keep:
+            w["mirror"] = None
+    return wells
+
+
 def _switches(block_by_id: dict, bb_of: dict) -> set:
     """
     Single transistors whose gate net also drives a transistor of the opposite
@@ -385,6 +425,7 @@ def build_groups(
     components, bb_of, split, merged = _components(sym_constraints, block_by_id, sym_mode)
     symmetry = _component_symmetry(components, split, merged, sym_constraints, block_by_id)
 
+    sym_net_pairs = {frozenset((p["net_a"], p["net_b"])) for p in sym_constraints.get("symmetric_net_pairs", [])}
     planned = []    # (component index, key, tag, block ids)
     for i, comp in enumerate(components):
         tags = {_TAG_OF_BB.get(bb_of.get(b), "paired_symmetric") for b in comp}
@@ -409,6 +450,7 @@ def build_groups(
                 logger.warning("Group %d %s: no partner sub-group with the same W/L/Nf", gid, sub_bids)
                 sym = None
         group["symmetry"] = sym
+        group["wells"] = _wells(sub_bids, block_by_id, sym_net_pairs)
         groups.append(group)
         grouped_bids.update(sub_bids)
         logger.info("Active group %d: %s  blocks=%s  symmetry=%s", gid, tag, sub_bids, sym)
