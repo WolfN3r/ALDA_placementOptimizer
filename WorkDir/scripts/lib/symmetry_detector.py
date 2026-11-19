@@ -118,6 +118,15 @@ def _source(dev: dict) -> str:
     return dev["terminals"].get("source", "")
 
 
+def _bulk(dev: dict) -> str | None:
+    return dev["terminals"].get("bulk") or dev["terminals"].get("substrate")
+
+
+def _input(bb: dict, L: dict) -> str:
+    """Input net of a dp / xcpl device: the bulk of a bulk-driven pair, else the gate."""
+    return L["b"] if bb.get("bulk_driven") else L["g"]
+
+
 def _passive_nets(dev: dict) -> frozenset:
     return frozenset(
         v for k, v in dev["terminals"].items()
@@ -163,6 +172,11 @@ def _logical_devices(devices: list, port_nets: set, power_nets: set) -> List[dic
         cands = [l for l in by_drain.get(n, [])
                  if l is not u and l["pdk_type"] == u["pdk_type"] and _gate(l) == _gate(u)]
         if len(cands) == 1:
+            if _bulk(cands[0]) != _bulk(u):
+                # one well per bulk net: a stack across two wells is two devices
+                logger.warning("Series stack %s/%s not merged: bulk %s / %s",
+                               cands[0]["inst"], u["inst"], _bulk(cands[0]), _bulk(u))
+                continue
             lower_of[u["block_id"]] = cands[0]
     has_upper = {l["block_id"] for l in lower_of.values()}
 
@@ -178,7 +192,7 @@ def _logical_devices(devices: list, port_nets: set, power_nets: set) -> List[dic
             "pdk_type": d["pdk_type"],
             "device_class": d.get("device_class"),
             "mos":      True,
-            "d": _drain(chain[0]), "g": _gate(d), "s": _source(chain[-1]),
+            "d": _drain(chain[0]), "g": _gate(d), "s": _source(chain[-1]), "b": _bulk(d),
         })
         if len(chain) > 1:
             logger.info("Series stack: %s", [c["inst"] for c in chain])
@@ -297,6 +311,12 @@ def _recognize_building_blocks(logical: List[dict], power_nets: set) -> Tuple[Li
                 and not {free[0]["g"], free[1]["g"]} & power_nets:
             _claim("dp", free, [])
             logger.info("Diff pair on source %s", src)
+        elif len(free) == 2 and free[0]["g"] == free[1]["g"] and free[0]["g"] not in power_nets \
+                and free[0]["b"] != free[1]["b"] and None not in (free[0]["b"], free[1]["b"]) \
+                and not {free[0]["b"], free[1]["b"]} & power_nets:
+            # bulk-driven pair: one bias on both gates, the inputs drive the bulks
+            _claim("dp", free, [], bulk_driven=True)
+            logger.info("Bulk-driven diff pair on source %s", src)
         elif len(free) > 2 and len({L["g"] for L in free}) > 1:
             logger.warning("Ambiguous source %s: %d devices, no diff pair", src, len(free))
 
@@ -381,7 +401,7 @@ def _build_ssfg(
         if kind in ("dp", "xcpl"):
             bbt = f"{pol}-{kind}"
             for lid in bb["devices"]:
-                _add(L[lid]["g"], L[lid]["d"], (bbt, "a", "b"))
+                _add(_input(bb, L[lid]), L[lid]["d"], (bbt, "a", "b"))
                 _add(L[lid]["s"], L[lid]["d"], (bbt, "c", "b"))
         elif kind == "scm":
             ref = set(bb["reference"])
@@ -724,8 +744,8 @@ def _assemble_groups(
     for bb in bbs:
         if bb["type"] != "dp":
             continue
-        a = L[bb["devices"][0]]
-        c = st.find(st.comp[a["g"]]) if a["g"] in st.comp else None
+        a = _input(bb, L[bb["devices"][0]])
+        c = st.find(st.comp[a]) if a in st.comp else None
         if c in data:
             for lid in bb["devices"]:
                 data[c]["core"].update((L[lid]["d"], L[lid]["s"]))
@@ -756,11 +776,31 @@ def _build_sym_net_pairs(devices: list, pairs: list) -> list:
         if da is None or db is None:
             continue
         ta, tb = da["terminals"], db["terminals"]
-        for term in [t for t in ta if t in tb and t != "bulk"]:
+        for term in [t for t in ta if t in tb]:
             if ta[term] != tb[term]:
                 result.append({"net_a": ta[term], "net_b": tb[term],
                                "block_pair": [a, b], "terminal": term})
     return result
+
+
+def _bulk_mismatches(devices: list, pairs: list, st: _Assignment) -> List[str]:
+    """
+    Symmetric device pairs whose bulks are neither the same net, nor a symmetric
+    net pair, nor the same terminal of each device (bulk = own source / drain,
+    e.g. cascodes on n1 / n2). One side's body effect then differs: in a real
+    design that is a netlist error (plan bulk_aware_wells.md, D1).
+    """
+    by_id = {d["block_id"]: d for d in devices}
+    out = []
+    for a, b in pairs:
+        da, db = by_id[a], by_id[b]
+        ba, bb = _bulk(da), _bulk(db)
+        if ba == bb or st.partner.get(ba) == bb:
+            continue
+        if any(ba == da["terminals"].get(t) and bb == db["terminals"].get(t) for t in ("source", "drain")):
+            continue
+        out.append(f"{da['inst']}/{db['inst']} bulk {ba} / {bb}")
+    return out
 
 
 def find_passive_arrays(devices: list) -> list:
@@ -792,7 +832,7 @@ def detect_symmetries(devices: list, port_nets: set, power_nets: set) -> dict:
     bbs, type_of = _recognize_building_blocks(logical, power_nets)
     out_adj = _build_ssfg(bbs, logical, type_of, power_nets)
 
-    seeds = [(logical[bb["devices"][0]]["g"], logical[bb["devices"][1]]["g"])
+    seeds = [(_input(bb, logical[bb["devices"][0]]), _input(bb, logical[bb["devices"][1]]))
              for bb in bbs if bb["type"] == "dp"]
     # A gate net seeded with two different partners is a reference, not a
     # differential input (CMFB amplifier: (vref, outm), (vref, outp), corpus
@@ -810,11 +850,15 @@ def detect_symmetries(devices: list, port_nets: set, power_nets: set) -> dict:
     groups = _assemble_groups(logical, pairs, bbs, st)
 
     phys = lambda lids: [b for lid in lids for b in logical[lid]["members"]]
-    building_blocks = [{"type": bb["type"], "devices": phys(bb["devices"]),
-                        "reference": phys(bb["reference"])} for bb in bbs]
+    building_blocks = [{"type": bb["type"], "devices": phys(bb["devices"]), "reference": phys(bb["reference"]),
+                        **({"bulk_driven": True} if bb.get("bulk_driven") else {})} for bb in bbs]
     cascode_prox = [[logical[u]["members"][-1], logical[l]["members"][0]]
                     for bb in bbs if bb["type"] == "ccm" for u, l in bb["stacks"]]
     all_pairs = [p for g in groups for p in g["pairs"]]
+    mismatches = _bulk_mismatches(devices, all_pairs, st)
+    if mismatches:
+        raise ValueError("Symmetric devices on different bulk nets (one well per bulk net): "
+                         + "; ".join(mismatches))
 
     logger.info(
         "Symmetry: %d building blocks, %d compounds, %d device pairs",
