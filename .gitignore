@@ -14,6 +14,7 @@ WorkDir/output.drc.json
 
 # WorkDir logs and temp files
 *.log
+*.summary.txt
 WorkDir/json_files/*.json
 WorkDir/testFiles/*
 WorkDir/route_output/*
