@@ -165,15 +165,22 @@ class Lab:
     def device(self, model: str) -> int:
         """The model at its own drc_sample size, else its class's DRC sample size."""
         d = self.spec["devices"][model]
-        env = {**self.spec["netlist_defaults"],
-               **d.get("drc_sample", self.spec["drc_samples"][d["class"]]["params"])}
-        cid = self.variant(d["pcell"], {**d["fixed"], **pcell_params(d, env)})
+        cid = self.variant(d["pcell"], {**d["fixed"], **sample_params(self, model)})
         self.models_in.setdefault(cid, set()).add(model)
         return cid
 
     def ring_of(self, model: str) -> str | None:
-        cls = self.spec["devices"][model]["class"]
+        """The model's own "ring", else the ring of its class."""
+        d = self.spec["devices"][model]
+        if "ring" in d:
+            return d["ring"]
+        cls = d["class"]
         return next((n for n, r in self.spec["guard_rings"].items() if cls in r["for_class"]), None)
+
+    def ring_sample(self, ring: str) -> str:
+        """The model drawn in this ring wherever the ring itself is measured."""
+        r = self.spec["guard_rings"][ring]
+        return r["sample"] if "sample" in r else self.spec["drc_samples"][r["for_class"][0]]["model"]
 
     def ringed_models(self) -> list:
         return [m for m in self.spec["devices"] if self.ring_of(m)]
@@ -243,6 +250,13 @@ def pcell_params(entry: dict, env: dict) -> dict:
     for k, g in entry.get("snap_params", {}).items():
         p[k] = snap(p[k], g)
     return p
+
+
+def sample_params(lab: Lab, model: str) -> dict:
+    """PCell parameters of the model at its own drc_sample size, else its class's."""
+    d = lab.spec["devices"][model]
+    return pcell_params(d, {**lab.spec["netlist_defaults"],
+                            **d.get("drc_sample", lab.spec["drc_samples"][d["class"]]["params"])})
 
 
 def _channel_insets(lab: Lab, cid: int) -> list:
@@ -555,26 +569,33 @@ def structures(lab: Lab) -> list:
     return list(lab.spec["guard_rings"]) + ringless
 
 
-def structure(lab: Lab, name: str) -> int:
+def structure(lab: Lab, name: str, edge: bool = False) -> int:
     """Tight structure: class sample in its ring at the phase-1 minima, or a
-    bare ringless class sample."""
-    if name not in lab._structs:
+    bare ringless class sample. edge: a ringed structure gets a frame of the spec's
+    block_edge wire along its outer edge (routed blocks have pins up to the edge)."""
+    if (name, edge) not in lab._structs:
         cell = lab.new_cell("S")
         if name in lab.spec["guard_rings"]:
-            model = lab.spec["drc_samples"][lab.spec["guard_rings"][name]["for_class"][0]]["model"]
+            model = lab.ring_sample(name)
             t = lab.tight["models"][model]
             b = place(lab, cell, lab.device(model), 0.0, 0.0)
             add_ring(lab, cell, name, b, t["clearance"], *lab.tight["rings"][name])
+            if edge:
+                e = lab.spec["block_edge"]
+                bb = cell.dbbox()
+                outer = pya.Region(bb.to_itype(lab.ly.dbu))
+                inner = pya.Region(bb.enlarged(-e["width"], -e["width"]).to_itype(lab.ly.dbu))
+                cell.shapes(lab.ly.layer(*e["layer"])).insert(outer - inner)
         else:
             place(lab, cell, lab.device(lab.spec["drc_samples"][name]["model"]), 0.0, 0.0)
-        lab._structs[name] = cell.cell_index()
-    return lab._structs[name]
+        lab._structs[(name, edge)] = cell.cell_index()
+    return lab._structs[(name, edge)]
 
 
-def fx_struct_gap(lab: Lab, sa: str, sb: str, gap: float) -> int:
+def fx_struct_gap(lab: Lab, sa: str, sb: str, gap: float, edge: bool = False) -> int:
     cell = lab.new_cell()
-    a = place(lab, cell, structure(lab, sa), 0.0, 0.0)
-    place(lab, cell, structure(lab, sb), a.right + gap, 0.0)
+    a = place(lab, cell, structure(lab, sa, edge), 0.0, 0.0)
+    place(lab, cell, structure(lab, sb, edge), a.right + gap, 0.0)
     return cell.cell_index()
 
 
@@ -605,7 +626,7 @@ def phase1_scans(lab: Lab) -> dict:
     """key -> (lo, hi, builder(value) -> cell index)."""
     scans: dict = {}
     for ring, r in lab.spec["guard_rings"].items():
-        model = lab.spec["drc_samples"][r["for_class"][0]]["model"]
+        model = lab.ring_sample(ring)
         grw, fill = _ring_nominal(lab, ring)
         scans[f"grw_min/{ring}"] = (grw, _RANGE_GRW_MAX, lambda v, m=model, f=fill:
                                     fx_ring(lab, m, _generous_clr(), v, f))
@@ -635,6 +656,9 @@ def phase2_scans(lab: Lab) -> dict:
     scans = {f"structure_gap/{sa}|{sb}": (*rng, lambda v, sa=sa, sb=sb:
                                           fx_struct_gap(lab, sa, sb, v))
              for sa, sb in itertools.combinations_with_replacement(structures(lab), 2)}
+    rings = lab.spec["guard_rings"]
+    scans |= {f"block_gap/{sa}|{sb}": (*rng, lambda v, sa=sa, sb=sb: fx_struct_gap(lab, sa, sb, v, edge=True))
+              for sa, sb in itertools.combinations_with_replacement(structures(lab), 2) if sa in rings or sb in rings}
     scans["track_space"] = (*_RANGE_TRACK, lambda v: fx_wires(lab, lab.tight["track_width"], v))
     return scans
 
@@ -706,18 +730,48 @@ def run_drc(lab: Lab, cells: list, tag: str) -> list:
 
 def baseline(lab: Lab) -> dict:
     """Rules broken by a model on its own (ringed models in a generous ring,
-    the others bare): intrinsic to the PCell, not caused by any distance."""
-    jobs = []
-    for model in lab.spec["devices"]:
+    the others bare): intrinsic to the PCell, not caused by any distance.
+    Raises when our ring is the cause (the PCell with its own ring, spec "own_ring",
+    does not break the rule) or when the device is not extracted as its model:
+    both mean missing layers, not an intrinsic limit of the PCell."""
+    jobs, refs = [], []
+    for model, d in lab.spec["devices"].items():
         ring = lab.ring_of(model)
         if ring:
             jobs.append((model, fx_ring(lab, model, _generous_clr(), *_ring_nominal(lab, ring))))
+            refs.append((model, lab.variant(d["pcell"], {**d["fixed"], **d["own_ring"], **sample_params(lab, model)})))
         else:
             cell = lab.new_cell()
             place(lab, cell, lab.device(model), 0.0, 0.0)
             jobs.append((model, cell.cell_index()))
-    fails = run_drc(lab, [c for _, c in jobs], "baseline")
-    return {m: sorted(f) for (m, _), f in zip(jobs, fails) if f}
+    fails = run_drc(lab, [c for _, c in jobs + refs], "baseline")
+    own = {m: f for (m, _), f in zip(jobs, fails)}
+    ref = {m: f for (m, _), f in zip(refs, fails[len(jobs):])}
+    ring_bugs = {m: sorted(own[m] - f) for m, f in ref.items() if own[m] - f}
+    if ring_bugs:
+        raise RuntimeError(f"rules broken in our ring but not in the PCell's own ring: {ring_bugs}")
+    checked = [(m, c) for m, c in jobs if lab.spec["devices"][m]["class"] in lab.spec["extract_classes"]]
+    missing = unextracted(lab, checked)
+    if missing:
+        raise RuntimeError(f"not extracted as their model (missing layers?): {missing}")
+    return {m: sorted(f) for m, f in own.items() if f}
+
+
+def unextracted(lab: Lab, cells: list) -> list:
+    """Models of cells [(model, cell index)] that magic does not extract from their own cell."""
+    out = pya.Layout()
+    out.dbu = lab.ly.dbu
+    tops = {}
+    for i, (model, cid) in enumerate(cells):
+        tgt = out.create_cell(f"EXT_{i}")
+        tgt.copy_tree(lab.ly.cell(cid))
+        tgt.flatten(True)
+        tops[tgt.name] = model
+    gds = f"{_CONTAINER_DIR}/extract.gds"
+    out.write(gds)
+    chk = next(c for c in lab.spec["container"]["drc"] if c["tool"] == "magic")
+    found = drc_tools.magic_devices(chk, gds, list(tops), _CONTAINER_DIR)
+    return [m for t, m in tops.items() if m not in found[t]]
 
 
 def scan_all(lab: Lab, scans: dict, tag: str) -> dict:
@@ -810,6 +864,8 @@ def verify(lab: Lab, pdk: dict) -> dict:
             jobs.append((f"structure_gap/{key}", fx_struct_gap(lab, sa, sb, g["min"])))
         if sa == sb and "shared_edge_gap" in g:
             jobs.append((f"shared_edge/{key}", fx_struct_gap(lab, sa, sb, g["shared_edge_gap"])))
+    for key, g in pdk["block_gap"].items():
+        jobs.append((f"block_gap/{key}", fx_struct_gap(lab, *key.split("|"), g["min"], edge=True)))
     fails = run_drc(lab, [c for _, c in jobs], "verify")
     return {k: (sorted(f) if f else "clean") for (k, _), f in zip(jobs, fails)}
 
@@ -823,14 +879,14 @@ def characterize(spec: dict) -> dict:
                        "date": time.strftime("%Y-%m-%d %H:%M")},
         **{k: spec[k] for k in ("pdk", "library", "technology", "dbu", "grid",
                                 "netlist_defaults", "netlist_copies", "layout_policy", "routing")},
-        "devices": {}, "guard_rings": {}, "structure_gap": {},
+        "devices": {}, "guard_rings": {}, "structure_gap": {}, "block_gap": {},
     }
     fits = fit_devices(spec)
     for model, d in spec["devices"].items():
         pdk["devices"][model] = {
             **{k: d[k] for k in ("class", "device_group", "terminals", "pcell", "fixed", "map",
                                  "snap_params", "merge_layers")},
-            **({"series": d["series"]} if "series" in d else {}),
+            **{k: d[k] for k in ("series", "limits") if k in d},
             "ring": lab.ring_of(model),
             **fits[model],
         }
@@ -873,11 +929,14 @@ def characterize(spec: dict) -> dict:
     for key, v in raw2.items():
         if key == "track_space":
             continue
-        pair = key.split("/", 1)[1]
+        section, pair = key.split("/", 1)
         sa, sb = pair.split("|")
-        if sa == sb and sa in spec["guard_rings"]:
+        if section == "structure_gap" and sa == sb and sa in spec["guard_rings"]:
             v["shared_edge_gap"] = shared_edge_gap(lab, sa)
-        pdk["structure_gap"][pair] = v
+        pdk[section][pair] = v
+    for section in ("structure_gap", "block_gap"):       # rules the checkers do not (fully) have
+        for pair, gap in spec["structure_gap_min"].items():
+            pdk[section][pair]["min"] = max(pdk[section][pair]["min"], gap)
 
     checks = verify(lab, pdk)
     for key, v in checks.items():
@@ -917,6 +976,8 @@ def place_diagnostics(pdk: dict, scans: dict, checks: dict) -> None:
     for pair, g in pdk["structure_gap"].items():
         if f"structure_gap/{pair}" in checks:
             g["verification"] = checks[f"structure_gap/{pair}"]
+    for pair, g in pdk["block_gap"].items():
+        g["verification"] = checks[f"block_gap/{pair}"]
 
 
 def write_pdk(pdk: dict, refs: dict, path) -> None:
@@ -933,7 +994,8 @@ def write_pdk(pdk: dict, refs: dict, path) -> None:
 def run(spec: dict) -> dict:
     for key in ("pdk", "container", "library", "dbu", "grid", "netlist_defaults",
                 "netlist_copies", "devices", "guard_rings", "drc_samples",
-                "channel_layer", "sd_via", "tracks", "layout_policy", "pins", "routing"):
+                "channel_layer", "sd_via", "tracks", "layout_policy", "pins", "routing",
+                "block_edge", "structure_gap_min", "extract_classes"):
         if key not in spec:
             raise KeyError(f"run: spec missing {key!r}")
     return characterize(spec)

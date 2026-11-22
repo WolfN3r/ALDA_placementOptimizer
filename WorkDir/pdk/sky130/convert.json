@@ -48,6 +48,12 @@
     "drc_ignore": ["klayout:vpp.5a", "klayout:vpp.5b", "klayout:vpp.5c"],
     "_comment_structure_gap_range": "Scan range of structure-to-structure gaps (um): above the largest spacing between structures, deep n-well (photodiode): dnwell.3 6.3, dnwell to nwell 4.5.",
     "structure_gap_range": [0.0, 8.0],
+    "_comment_structure_gap_min": "Gaps raised by hand, pair names as in structure_gap: hvi.5 (hvi to n-well 0.70) is in no KLayout deck and magic measures it from the diffusion (0.64).",
+    "structure_gap_min": {"n_ring|p_ring_hv": 0.70},
+    "_comment_block_edge": "block_gap scan: wire frame along the outer edge of every ringed structure (routed blocks have met3 pins and access up to their edge; met3 minimum width m3.1).",
+    "block_edge": {"layer": "@met3", "width": 0.30},
+    "_comment_extract_classes": "Classes whose models magic must extract under their own name in the baseline pass (else layers are missing).",
+    "extract_classes": ["nmos", "pmos", "res", "riso", "rmetal", "cap", "var", "ndiode", "pdiode"],
     "library": "skywater130",
     "technology": null,
     "dbu": 0.001,
@@ -63,7 +69,13 @@
           "p_ring": {"implant": "psdm", "for": ["nmos", "res"], "fill": [], "@set": {
             "_comment": "p+ tap ring tied to VSS. sky130 has no p-well drawing layer, so nothing to fill. With con_lev=metal1 the PCell draws grw >= 0.23 whatever is asked, hence grw_nominal 0.23."}},
           "n_ring": {"implant": "nsdm", "for": ["pmos"], "fill": [{"name": "nwell", "layer": "@nwell"}], "@set": {
-            "_comment": "n+ tap ring tied to VDD; one n-well covers the ring and everything inside it."}}
+            "_comment": "n+ tap ring tied to VDD; one n-well covers the ring and everything inside it."}},
+          "n_ring_hv": {"implant": "nsdm", "for": [], "fill": [{"name": "nwell", "layer": "@nwell"}, {"name": "hvi", "layer": "@hvi"}], "@set": {
+            "sample": "sky130_fd_pr__pfet_g5v0d10v5",
+            "_comment": "HV (hvi) devices in n-well: n-well and hvi are one rectangle over the ring (nwell.9, difftap.19; as the PDK PCell's own ring)."}},
+          "p_ring_hv": {"implant": "psdm", "for": [], "fill": [{"name": "hvi", "layer": "@hvi"}], "@set": {
+            "sample": "sky130_fd_pr__nfet_g5v0d10v5",
+            "_comment": "HV (hvi) devices in the substrate: hvi covers the ring (difftap.22), as the PDK PCell's own ring and magic draw it (user 2026-11-22)."}}
         },
         "pcell": "guard_ring_gen",
         "fixed": {"implant_type": "{implant}", "con_lev": "metal1"},
@@ -136,6 +148,7 @@
       "res":        {"model": "sky130_fd_pr__res_xhigh_po_0p35", "params": {"L": 1.15}},
       "cap":        {"model": "sky130_fd_pr__cap_mim_m3_1",      "params": {"W": 5.0, "L": 5.0}},
       "rmetal":     {"model": "sky130_fd_pr__res_generic_m1",    "params": {"W": 0.28, "L": 0.28}},
+      "riso":       {"model": "sky130_fd_pr__res_iso_pw",        "params": {"W": 2.65, "L": 26.5}},
       "var":        {"model": "sky130_fd_pr__cap_var_lvt",       "params": {"W": 2.0, "L": 0.5}},
       "ndiode":     {"model": "sky130_fd_pr__diode_pw2nd_05v5",  "params": {"area": 4.0, "perim": 8.0}},
       "pdiode":     {"model": "sky130_fd_pr__diode_pd2nw_05v5",  "params": {"area": 4.0, "perim": 8.0}},
@@ -158,17 +171,20 @@
         "Lsweep": "[Lmin, 0.5, 1.0] if Lmin < 0.5 else [Lmin, 2 * Lmin, 4 * Lmin]",
         "group": "'LV' if '_01v8' in name else 'HV'",
         "merge": "implants(drawn)",
-        "hv": "Lmin >= 0.5"
+        "hv": "Lmin >= 0.5",
+        "ring": "{'n': 'p_ring_hv', 'p': 'n_ring_hv'}[pol] if 'hvi' in drawn else None"
       },
       "body": {
         "class": "{pol}mos", "pcell": "{pol}fet",
         "terminals": ["drain", "gate", "source", "bulk"], "device_group": "{group}", "snap_params": {"w": 0.005, "l": 0.005},
         "fixed": {"type": "{type}", "bulk": "None", "gate_con_pos": "top", "sd_con_col": 1, "inter_sd_l": 0.5, "con_bet_fin": 1},
+        "own_ring": {"bulk": "guard ring"},
         "map": {"w": "W/nf", "l": "L", "nf": "nf"},
         "sweep": {"W": [1.68, 4.0, 8.0], "L": "{Lsweep}", "nf": [1, 2, 4]},
         "terms": ["1", "nf", "nf*l", "w"],
         "merge_layers": "{merge}",
-        "@when": [{"@if": {"hv": true},
+        "@when": [{"@if": {"ring": ["n_ring_hv", "p_ring_hv"]}, "ring": "{ring}"},
+                  {"@if": {"hv": true},
                    "drc_sample": {"W": 2.0, "L": "{Lmin}", "nf": 1},
                    "pins": {"@use": "mos_pins",
                             "sd": {"bound_sweep": {"L": ["{Lmin}"]}},
@@ -191,6 +207,7 @@
         "class": "res", "pcell": "res_poly",
         "terminals": ["n1", "n2", "substrate"], "device_group": "passive", "snap_params": {"len": 0.01},
         "fixed": {"type": "{type}", "gr": false},
+        "own_ring": {"gr": true},
         "map": {"len": "L-0.12"},
         "sweep": {"L": ["{Lmin}", 1.15, 5.0, 10.0]},
         "terms": ["1", "len"],
@@ -199,7 +216,7 @@
       }
     },
     "res_wl": {
-      "_comment": "Resistors sized by W and L from the netlist: isolated p-well, diffusion (netlist res_generic_nd/pd, __hv = the PCell's hvt) and metal (li1, met1..met5; ends = the metal minus its .res marker). Metal resistors are class rmetal, without guard ring: in a p_ring the clearance scan ran to its floor (-0.3 um, DRC does not flag a li1/met1 resistor merging into the ring's li1/met1 - a short) and the tight 2x2 broke psdm.1 (2026-11-10); rmetal is placed as a block, not chained or routed. No series model: built-in sheet-resistance models without an end resistance. Not res_generic_po: its PCell width steps with the contact rows and is not even monotonic in W (W 1.0 -> 1.58 um, W 1.32 -> 1.32 um, 2026-11-10), so no linear footprint exists.",
+      "_comment": "Resistors sized by W and L from the netlist: isolated p-well, diffusion (netlist res_generic_nd/pd, __hv = the PCell's hvt) and metal (li1, met1..met5; ends = the metal minus its .res marker). res_iso_pw is class riso, without guard ring: gr true draws its deep n-well, n-well ring and n-tap (terminal substrate); W is 2.65 (pwres.2). p+ diffusion needs an n-well ring. Metal resistors are class rmetal, without guard ring: in a p_ring the clearance scan ran to its floor (-0.3 um, DRC does not flag a li1/met1 resistor merging into the ring's li1/met1 - a short) and the tight 2x2 broke psdm.1 (2026-11-10); rmetal is placed as a block, not chained or routed. No series model: built-in sheet-resistance models without an end resistance. Not res_generic_po: its PCell width steps with the contact rows and is not even monotonic in W (W 1.0 -> 1.58 um, W 1.32 -> 1.32 um, 2026-11-10), so no linear footprint exists.",
       "pcells": ["res_poly", "res_diff", "res_metal"],
       "types": "sky130_fd_pr__res_(iso_pw|[np]d_[lh]vt|generic_l1|generic_m\\d)",
       "model": "{'sky130_fd_pr__res_nd_lvt': 'sky130_fd_pr__res_generic_nd', 'sky130_fd_pr__res_nd_hvt': 'sky130_fd_pr__res_generic_nd__hv', 'sky130_fd_pr__res_pd_lvt': 'sky130_fd_pr__res_generic_pd', 'sky130_fd_pr__res_pd_hvt': 'sky130_fd_pr__res_generic_pd__hv'}.get(tname, tname)",
@@ -213,6 +230,8 @@
         "nterm": "['n1', 'n2', 'substrate'][:len(pins) or 2]",
         "merge": "implants(drawn)",
         "metal": "pcell == 'res_metal'",
+        "iso": "tname.endswith('iso_pw')",
+        "ring": "{'sky130_fd_pr__res_pd_lvt': 'n_ring', 'sky130_fd_pr__res_pd_hvt': 'n_ring_hv', 'sky130_fd_pr__res_nd_hvt': 'p_ring_hv'}.get(tname)",
         "mlayer": "'@' + [d for d in drawn if '.' not in d][0] if pcell == 'res_metal' else None",
         "marker": "'@' + [d for d in drawn if d.endswith('.res')][0] if pcell == 'res_metal' else None"
       },
@@ -220,13 +239,20 @@
         "class": "res", "pcell": "{pc}",
         "terminals": "{nterm}", "device_group": "passive", "snap_params": {"w": 0.005, "len": 0.005},
         "fixed": {"type": "{type}", "gr": false},
+        "own_ring": {"gr": true},
         "map": {"w": "W", "len": "L"},
         "sweep": {"W": "{Wsweep}", "L": "{Lsweep}"},
         "terms": ["1", "w", "len"],
         "merge_layers": "{merge}",
         "drc_sample": "{sample}",
         "pins": {"ends": {"layer": "@met1", "order": "y", "count": "2", "terms": ["1", "w", "len", "k", "k*len"]}},
-        "@when": [{"@if": {"metal": true}, "class": "rmetal",
+        "@when": [{"@if": {"ring": ["n_ring", "n_ring_hv", "p_ring_hv"]}, "ring": "{ring}"},
+                  {"@if": {"iso": true}, "class": "riso", "fixed": {"gr": true}, "limits": {"W": [2.65, 2.65]},
+                   "sweep": {"W": [2.65]}, "terms": ["1", "len"], "drc_sample": {"W": 2.65, "L": 26.5},
+                   "pins": {"ends": {"terms": ["1", "len", "k", "k*len"]},
+                            "substrate": {"layer": "@li1", "interacting": "@nsdm", "order": "x", "count": "1",
+                                          "terms": ["1", "len"], "ring": true}}},
+                  {"@if": {"metal": true}, "class": "rmetal",
                    "pins": {"ends": {"layer": "{mlayer}", "minus": "{marker}"}}}]
       }
     },
