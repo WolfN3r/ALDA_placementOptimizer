@@ -272,7 +272,7 @@ def run(netlists: list[str], modes: list[str], warmups: list[str], tl: float, nr
                     m101.WARMUP_N_RUNS = 0 if nostart else nruns
                     m101.WARMUP_STRATEGY = "corp" if nostart else wu
                     m101.ILP_GUROBI_PARAMS = ilp_optimizer.GurobiParams(
-                        verbose=False, debug=False, time_limit=tl, use_corp_start=False)
+                        verbose=False, debug=False, time_limit=tl)
                     timing.clear()
                     cap: dict = {}
 

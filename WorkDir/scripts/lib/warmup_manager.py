@@ -3,7 +3,7 @@ WarmupManager — pluggable multi-run warm-start system for ILP placement.
 
 A WarmupStrategy runs N times in parallel (ProcessPoolExecutor, one core each)
 with child seeds derived from a master seed.  A selection layer picks the
-median result by cost function value as the warm start for the ILP solver.
+best (lowest-cost) result as the warm start for the ILP solver.
 
 Usage (from pipeline.py):
     from warmup_manager import WarmupConfig, WarmupManager
@@ -296,7 +296,7 @@ def _worker(
 # =============================================================================
 
 class WarmupManager:
-    """Runs N warmup sessions in parallel and returns the median-cost result."""
+    """Runs N warmup sessions in parallel and returns the lowest-cost result."""
 
     def __init__(self, config: WarmupConfig) -> None:
         self._cfg          = config
@@ -411,7 +411,7 @@ class WarmupManager:
         ]
 
         sorted_results = sorted(results, key=lambda r: r.cost)
-        selected       = self._select_median(sorted_results)
+        selected       = sorted_results[0]   # best of N
         selected.is_selected = True
 
         logger.info(
@@ -435,7 +435,7 @@ class WarmupManager:
     ) -> list[WarmupResult]:
         """
         Run every strategy in ALL_STRATEGY_NAMES (each doing its own n_runs
-        seeds internally, median-selected), and return one selected
+        seeds internally, best one selected), and return one selected
         WarmupResult per strategy. Used when RUN_MODE == "exhaustive" so ILP
         tries every warm-start heuristic once and keeps the best.
         A strategy that fails entirely (e.g. an optional dependency missing)
@@ -457,15 +457,3 @@ class WarmupManager:
                 "All warmup strategies failed — cannot provide warm start to ILP"
             )
         return results
-
-    @staticmethod
-    def _select_median(results: list[WarmupResult]) -> WarmupResult:
-        """
-        Lower-biased median: sort ascending by cost, pick the index just below
-        the midpoint so ties favour the cheaper solution.
-          n odd  → index n//2     (true middle)
-          n even → index n//2 - 1 (left of centre, lower cost)
-        """
-        n   = len(results)
-        idx = 0 #n // 2 if n % 2 == 1 else n // 2 - 1
-        return results[idx]

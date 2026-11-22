@@ -361,7 +361,7 @@ class SimulationWindow(QMainWindow):
         self._warmup_n_runs_spin.setRange(1, 16)
         self._warmup_n_runs_spin.setValue(3)
         self._warmup_n_runs_spin.setToolTip(
-            "Number of parallel warmup runs; the median-cost result is passed to ILP"
+            "Number of parallel warmup runs; the lowest-cost result is passed to ILP"
         )
         form.addRow("Parallel runs:", self._warmup_n_runs_spin)
 

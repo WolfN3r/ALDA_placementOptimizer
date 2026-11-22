@@ -118,8 +118,9 @@ PSO_CONFIG = PSOConfig(
 #   "spsa"    — SequencePairTopology+SA warm start
 #   "pso"     — short PSOTopology+PSOOptimizer warm start
 #   "bstar"   — short BStarTopology+SA warm start
-# WARMUP_N_RUNS: number of parallel warmup sessions; 0 disables the system
-#   and falls back to the single-run CORP inside ILPOptimizer.
+# WARMUP_N_RUNS: number of parallel warmup sessions (the lowest-cost one is the
+#   ILP's start); 0 disables the system and the ILP runs without a start. A
+#   warmup that fails only logs a warning; the ILP then also runs without a start.
 # WARMUP_MASTER_SEED: base seed; child seeds are master_seed × 10000 + run_index.
 #   Same master_seed always produces exactly the same warmup results.
 # WARMUP_VISUALIZE: when True, all warmup placements are saved in the output
@@ -132,7 +133,7 @@ PSO_CONFIG = PSOConfig(
 # the ILP pair and instead tries every strategy above once each, keeping the best
 # (see WarmupConfig.all_strategies / WarmupManager.run_all_strategies()).
 WARMUP_STRATEGY         = "spsa"  # "corp" | "contour" | "spring" | "spsa" | "pso" | "bstar"
-WARMUP_N_RUNS           = 8       # 0 → disabled (use single-run CORP inside ILPOptimizer)
+WARMUP_N_RUNS           = 8       # 0 → disabled (ILP runs without a start)
 WARMUP_MASTER_SEED      = 42
 WARMUP_VISUALIZE        = False
 WARMUP_EXHAUSTIVE_ILP   = False

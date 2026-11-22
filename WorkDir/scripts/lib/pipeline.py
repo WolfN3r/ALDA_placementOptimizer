@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Type, TYPE_CHECKING
 
+from log_setup import get_logger
 from topology_base import TopologyBase, SAMixin
 from cost_evaluator import (
     CostEvaluator, CostWeights, _VDD_NET_IDS, _VSS_NET_IDS,
@@ -33,9 +34,12 @@ if TYPE_CHECKING:
 # =============================================================================
 # CONSTANTS
 # =============================================================================
+DEBUG          = False
 _SUPPORTED     = "SUPPORTED"
 _EXPERIMENTAL  = "EXPERIMENTAL"
 _UNSUPPORTED   = "UNSUPPORTED"
+
+logger = get_logger(__name__, DEBUG)
 
 
 # =============================================================================
@@ -279,21 +283,27 @@ class OptimizationPipeline:
             warmup_cfg = self._optimizer_kwargs.get("warmup_config")
             if warmup_cfg is not None:
                 from warmup_manager import WarmupManager
-                mgr = WarmupManager(warmup_cfg)
-                if warmup_cfg.all_strategies:
-                    # RUN_MODE == "exhaustive": try every registered warmup
-                    # strategy once (median-selected internally per strategy)
-                    # and let the exhaustive-ILP loop below pick the best.
-                    warmup_results = mgr.run_all_strategies(
-                        blocks, nets, init_area, init_wl, t0=t_wall, trace=self._save_trace
-                    )
-                    best_wu = min(warmup_results, key=lambda r: r.cost)
-                    warmup_positions   = {bid: (v[0], v[1]) for bid, v in best_wu.positions.items()}
-                    warmup_variant_map = best_wu.variant_map
-                else:
-                    warmup_positions, warmup_results, warmup_variant_map = mgr.run(
-                        blocks, nets, init_area, init_wl, t0=t_wall, trace=self._save_trace
-                    )
+                # A warmup only saves time: if it fails, the ILP runs without a start.
+                try:
+                    mgr = WarmupManager(warmup_cfg)
+                    if warmup_cfg.all_strategies:
+                        # RUN_MODE == "exhaustive": try every registered warmup
+                        # strategy once (best-of-N internally per strategy)
+                        # and let the exhaustive-ILP loop below pick the best.
+                        warmup_results = mgr.run_all_strategies(
+                            blocks, nets, init_area, init_wl, t0=t_wall, trace=self._save_trace
+                        )
+                        best_wu = min(warmup_results, key=lambda r: r.cost)
+                        warmup_positions   = {bid: (v[0], v[1]) for bid, v in best_wu.positions.items()}
+                        warmup_variant_map = best_wu.variant_map
+                    else:
+                        warmup_positions, warmup_results, warmup_variant_map = mgr.run(
+                            blocks, nets, init_area, init_wl, t0=t_wall, trace=self._save_trace
+                        )
+                except Exception as exc:
+                    logger.warning("Warmup %r failed (%s) — ILP runs without a start",
+                                   warmup_cfg.strategy, exc)
+                    warmup_positions, warmup_results, warmup_variant_map = None, [], {}
                 if warmup_cfg.visualize:
                     warmup_runs_data = [
                         {
@@ -334,7 +344,7 @@ class OptimizationPipeline:
             ):
                 # --- Exhaustive-ILP: N serial ILP runs, one per warmup result ---
                 # (one per seed of one strategy for exhaustive_ilp; one per
-                # strategy, already median-selected, for all_strategies)
+                # strategy, already best-of-N selected, for all_strategies)
                 ilp_entries: list[dict] = []
                 best_ilp_positions    = None
                 best_ilp_opt_result   = None

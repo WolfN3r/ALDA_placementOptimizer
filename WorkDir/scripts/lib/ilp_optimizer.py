@@ -26,7 +26,6 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).parent))
 from spacing       import GRID, compute_block_spacing, snap_to_grid
-from corp_placer   import run_corp_spring
 from log_setup     import get_logger
 from cost_evaluator import _VDD_NET_IDS, _VSS_NET_IDS
 
@@ -113,13 +112,6 @@ class GurobiParams:
     #   "Root relaxation" line shows LP gap at root node.
     #   "Explored N nodes" line shows B&B effort (large N = loose LP relaxation).
     #   "Found heuristic solution" at t=0 confirms MIP warm start was accepted.
-
-    use_corp_start: bool = True
-    # True → run CORP spring-embedding before solving, sort blocks by x-centroid,
-    # row-pack to produce a DRC-clean feasible layout, and inject it as a complete
-    # MIP start (all binary AND continuous variables set).  This gives Gurobi a
-    # verified initial incumbent at node 0, tightening pruning from the first B&B split.
-    # False → use plain row-pack as warm start (faster pre-solve, worse initial bound).
 
     break_mirror_symmetry: bool = True
     # True → forbid mirror-image placements, which have identical ILP cost and
@@ -361,9 +353,8 @@ def _solve_mip_gurobi(
     wl_weight:        float,
     ar_weight:        float,
     target_ar:        float,
-    warm_positions:   dict[str, tuple[float, float]],
+    warm_positions:   dict[str, tuple[float, float]] | None,
     params:           GurobiParams,
-    hint_positions:   dict[str, tuple[float, float]] | None = None,
     use_power_rails:  bool = True,
     variant_map:      dict[str, int] | None = None,
     evaluator:        Any = None,
@@ -378,7 +369,8 @@ def _solve_mip_gurobi(
     hardcoded here or in GurobiParams.
     Returns (positions, variant_map, termination) where termination is
     "optimal", "feasible", or "infeasible".
-    Falls back to warm_positions when the solver finds no feasible point.
+    warm_positions None → no MIP start. When the solver finds no feasible point the
+    positions are warm_positions (empty without a start) and termination "infeasible".
 
     evaluator/observer (both optional): when observer has a `record` method
     (lib/cost_trace.TraceObserver), a Gurobi MIPSOL callback is registered
@@ -695,53 +687,47 @@ def _solve_mip_gurobi(
     # Setting ALL variables (binary + continuous) lets Gurobi accept the start as a
     # verified incumbent at node 0, tightening pruning from the first B&B split.
     # Incomplete starts (missing s-vars, W, H, HPWL) are silently ignored by Gurobi.
-    _vmap = variant_map or {}
+    # No warm_positions → no MIP start at all.
+    if warm_positions is not None:
+        _vmap = variant_map or {}
 
-    # The warm start must satisfy the mirror anchors or Gurobi rejects it as an
-    # incumbent — flip it onto the anchored side (its mirror costs the same).
-    # hint_positions is flipped together with it so the r-var hints stay
-    # consistent with the x/y starts.
-    start_dims: dict[str, tuple[float, float]] = {}
-    for bid in bids:
-        k = _vmap.get(bid, 0)
-        start_dims[bid] = all_dims[bid][k] if k < len(all_dims[bid]) else all_dims[bid][0]
-    hint_dims = {bid: all_dims[bid][0] for bid in bids}   # _r_hints uses variant 0
-    for axis, anchor in ((0, anchor_x), (1, anchor_y)):
-        if anchor is None or _anchor_in_lower_half(warm_positions, start_dims, anchor, axis):
-            continue
-        warm_positions = _mirror_positions(warm_positions, start_dims, axis)
-        if hint_positions is not None:
-            hint_positions = _mirror_positions(hint_positions, hint_dims, axis)
-        logger.debug("ILP: warm start mirrored along %s to satisfy anchor %s", "xy"[axis], anchor)
+        # The warm start must satisfy the mirror anchors or Gurobi rejects it as an
+        # incumbent — flip it onto the anchored side (its mirror costs the same).
+        start_dims: dict[str, tuple[float, float]] = {}
+        for bid in bids:
+            k = _vmap.get(bid, 0)
+            start_dims[bid] = all_dims[bid][k] if k < len(all_dims[bid]) else all_dims[bid][0]
+        for axis, anchor in ((0, anchor_x), (1, anchor_y)):
+            if anchor is None or _anchor_in_lower_half(warm_positions, start_dims, anchor, axis):
+                continue
+            warm_positions = _mirror_positions(warm_positions, start_dims, axis)
+            logger.debug("ILP: warm start mirrored along %s to satisfy anchor %s", "xy"[axis], anchor)
 
-    for bid in bids:
-        x[bid].Start = warm_positions[bid][0]
-        y[bid].Start = warm_positions[bid][1]
+        for bid in bids:
+            x[bid].Start = warm_positions[bid][0]
+            y[bid].Start = warm_positions[bid][1]
 
-    # Use hint_positions for r-var direction inference when provided (e.g. PSO 2D layout).
-    # warm_positions (DRC-clean row-pack) gives Gurobi a valid incumbent;
-    # hint_positions (PSO 2D) gives better directional hints without corrupting the incumbent.
-    hints = _r_hints(bids, hint_positions if hint_positions is not None else warm_positions, blocks)
-    for (bi, bj), k_best in hints.items():
-        if (bi, bj) in r_vars:
-            for k in range(4):
-                r_vars[(bi, bj)][k].Start = 1 if k == k_best else 0
+        hints = _r_hints(bids, warm_positions, blocks)
+        for (bi, bj), k_best in hints.items():
+            if (bi, bj) in r_vars:
+                for k in range(4):
+                    r_vars[(bi, bj)][k].Start = 1 if k == k_best else 0
 
-    for bid in bids:
-        chosen_k = _vmap.get(bid, 0)
-        for k, sv in enumerate(s[bid]):
-            sv.Start = 1.0 if k == chosen_k else 0.0
+        for bid in bids:
+            chosen_k = _vmap.get(bid, 0)
+            for k, sv in enumerate(s[bid]):
+                sv.Start = 1.0 if k == chosen_k else 0.0
 
-    W_start = max(warm_positions[bid][0] + all_dims[bid][0][0] for bid in bids)
-    H_start = max(warm_positions[bid][1] + all_dims[bid][0][1] for bid in bids)
-    W.Start = W_start
-    H.Start = H_start
+        W_start = max(warm_positions[bid][0] + all_dims[bid][0][0] for bid in bids)
+        H_start = max(warm_positions[bid][1] + all_dims[bid][0][1] for bid in bids)
+        W.Start = W_start
+        H.Start = H_start
 
-    for ei, nbids in hpwl_bids.items():
-        cxs = [warm_positions[nb][0] + all_dims[nb][0][0] / 2.0 for nb in nbids]
-        cys = [warm_positions[nb][1] + all_dims[nb][0][1] / 2.0 for nb in nbids]
-        x_lo[ei].Start = min(cxs);  x_hi[ei].Start = max(cxs)
-        y_lo[ei].Start = min(cys);  y_hi[ei].Start = max(cys)
+        for ei, nbids in hpwl_bids.items():
+            cxs = [warm_positions[nb][0] + all_dims[nb][0][0] / 2.0 for nb in nbids]
+            cys = [warm_positions[nb][1] + all_dims[nb][0][1] / 2.0 for nb in nbids]
+            x_lo[ei].Start = min(cxs);  x_hi[ei].Start = max(cxs)
+            y_lo[ei].Start = min(cys);  y_hi[ei].Start = max(cys)
 
     logger.debug("ILP: model has %d vars, %d constrs", m.NumVars, m.NumConstrs)
 
@@ -795,7 +781,8 @@ def _solve_mip_gurobi(
 
     if m.SolCount == 0:
         logger.warning(
-            "ILP: no feasible integer solution (gurobi_status=%d) — falling back to seed",
+            "ILP: no feasible integer solution (gurobi_status=%d) — falling back to the warm "
+            "start (or the row-pack without one)",
             status,
         )
         return warm_positions, {bid: 0 for bid in bids}, "infeasible"
@@ -827,9 +814,8 @@ def _solve_mip(
     wl_weight:        float,
     ar_weight:        float,
     target_ar:        float,
-    warm_positions:   dict[str, tuple[float, float]],
+    warm_positions:   dict[str, tuple[float, float]] | None,
     gurobi_params:    GurobiParams | None = None,
-    hint_positions:   dict[str, tuple[float, float]] | None = None,
     use_power_rails:  bool = True,
     variant_map:      dict[str, int] | None = None,
     evaluator:        Any = None,
@@ -840,7 +826,6 @@ def _solve_mip(
         bids, blocks, nets, sym_groups,
         area_weight, wl_weight, ar_weight, target_ar, warm_positions,
         gurobi_params or GurobiParams(),
-        hint_positions=hint_positions,
         use_power_rails=use_power_rails,
         variant_map=variant_map or {},
         evaluator=evaluator,
@@ -902,12 +887,11 @@ class ILPOptimizer:
         target_ar = self._evaluator._w.target_aspect_ratio
 
         params = self._gurobi_params or GurobiParams()
-        warm_positions = row_pack_positions
-        corp_hints: dict[str, tuple[float, float]] | None = None
 
+        # Warm positions come only from WarmupManager; without them the ILP runs
+        # without a MIP start. Strip the (w, h) the viewer stores; the ILP needs (x, y).
+        warm_positions = None
         if self._initial_warm_positions is not None:
-            # External warm positions provided by WarmupManager — skip internal CORP.
-            # Strip any extra dimensions (w, h) that the viewer stores; ILP needs (x, y).
             warm_positions = {
                 bid: (v[0], v[1]) for bid, v in self._initial_warm_positions.items()
                 if bid in bids
@@ -915,33 +899,17 @@ class ILPOptimizer:
             logger.debug(
                 "ILP: using external warm_positions from WarmupManager (%d blocks)", len(warm_positions)
             )
-        elif params.use_corp_start:
-            try:
-                corp_centroids = run_corp_spring(blocks, nets, seed=0)
-                if len(corp_centroids) == len(bids):
-                    # Sort blocks by x-centroid → row-pack → DRC-clean positions.
-                    warm_positions = _corp_row_pack(bids, blocks, corp_centroids, target_ar=target_ar)
-                    # Convert centroids to bottom-left corners for r-hint computation.
-                    # run_corp_spring returns (cx, cy); _r_hints() expects bottom-left (x, y).
-                    # Off-by-w/2 would occasionally flip the direction hint.
-                    corp_hints = {
-                        b: (cx - _variant_dims(blocks[b])[0][0] / 2.0,
-                            cy - _variant_dims(blocks[b])[0][1] / 2.0)
-                        for b, (cx, cy) in corp_centroids.items()
-                    }
-                    logger.debug("CORP row-pack warm start applied (%d blocks)", len(bids))
-            except Exception as exc:
-                logger.warning("CORP failed (%s) — using plain row-pack for warm start", exc)
 
         positions, variant_map, termination = _solve_mip(
             bids, blocks, nets, sym_groups, c_area, c_wl, c_ar, target_ar, warm_positions,
             params,
-            hint_positions=corp_hints,
             use_power_rails=getattr(self._evaluator, "_use_power_rails", True),
             variant_map=self._initial_variant_map or None,
             evaluator=self._evaluator,
             observer=self._observer,
         )
+        if positions is None:   # no solution and no start: keep the topology's row-pack
+            positions = row_pack_positions
 
         self._topo.set_solution(positions, variant_map)
         cost = self._evaluator.evaluate(positions, variant_map)
