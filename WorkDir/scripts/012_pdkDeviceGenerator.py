@@ -72,6 +72,7 @@ _COPY_ROW_NETS = 3          # gate + source + drain wires in the channel between
 _ENDS = ("n1", "n2")        # res "ends" pin group, k = 0 (bottom) first
 _IDENT_RE = re.compile(r"[A-Za-z_]\w*(?!\w|\s*\()")     # names, not function calls (sqrt(...))
 _ROUND = 6
+_LIMIT_TOL = 1e-6           # µm, netlist values against the PDK's parameter limits
 
 # =============================================================================
 # 3. LOGGING
@@ -259,12 +260,18 @@ def _pin_detail(pdk: dict, model: str, params: dict, slots: list, terminals: dic
 
 # --- 4c. Blocks --------------------------------------------------------------------
 
-def _device_block(dev: dict, pdk: dict, hierarchy_map: dict) -> dict:
+def _device_block(dev: dict, pdk: dict, hierarchy_map: dict, pdk_name: str) -> dict:
     model, cls = dev["pdk_type"], dev["device_class"]
     missing = [k for k, v in dev["parsed"].items() if v is None]
     if missing:
         return {"block_id": dev["block_id"], "inst": dev["inst"],
                 "error": f"unresolved netlist values {missing}", "generation_attempts": 1}
+    illegal = [f"{k} = {dev['parsed'][k]:g} (allowed {lo:g} to {hi:g})"
+               for k, (lo, hi) in pdk["devices"][model].get("limits", {}).items()
+               if not lo - _LIMIT_TOL <= dev["parsed"][k] <= hi + _LIMIT_TOL]
+    if illegal:
+        return {"block_id": dev["block_id"], "inst": dev["inst"],
+                "error": f"{model}: {', '.join(illegal)}", "generation_attempts": 1}
     p = pcell.pcell_params(pdk, model, dev["parsed"])
     uw, uh = pcell.footprint(pdk, model, p)
     shapes = cap_shapes(pdk, model, dev["parsed"]["W"], dev["parsed"]["L"]) if cls == "cap" else [p]
@@ -315,6 +322,7 @@ def _device_block(dev: dict, pdk: dict, hierarchy_map: dict) -> dict:
     block = {
         "device_type":         model,
         "device_class":        cls,
+        "spacing_key":         f"{pdk_name}:{pdk['devices'][model]['ring'] or cls}",     # lib/spacing
         "block_id":            dev["block_id"],
         "inst":                dev["inst"],
         "hierarchy_path":      hierarchy_map.get(dev["inst"], ""),
@@ -328,7 +336,7 @@ def _device_block(dev: dict, pdk: dict, hierarchy_map: dict) -> dict:
     return block
 
 
-def generate_blocks(devices: list, pdk: dict, top_ports: list, hierarchy_map: dict) -> tuple:
+def generate_blocks(devices: list, pdk: dict, top_ports: list, hierarchy_map: dict, pdk_name: str) -> tuple:
     """(blocks, netlist, symmetry_constraints) — same steps as 011's
     wmi_generate_netlist_blocks, sizes from the netlist, shapes from pdk.json."""
     all_nets = {n for d in devices for n in d["terminals"].values() if n}
@@ -342,7 +350,7 @@ def generate_blocks(devices: list, pdk: dict, top_ports: list, hierarchy_map: di
 
     blocks = []
     for dev in collapsed:
-        block = _device_block(dev, pdk, hierarchy_map)
+        block = _device_block(dev, pdk, hierarchy_map, pdk_name)
         if "error" in block:
             logger.warning("Block %d (%s): %s", dev["block_id"], dev["inst"], block["error"])
         else:
@@ -612,7 +620,7 @@ def run(netlist_path: str, seed: int, pdk_name: str = "sky130", params_paths=(),
     if isolated:
         raise ValueError("NMOS with bulk off ground need a deep n-well (not supported): " + ", ".join(isolated))
 
-    blocks, netlist, sym_constraints = generate_blocks(devices, pdk, top_ports, hierarchy_map)
+    blocks, netlist, sym_constraints = generate_blocks(devices, pdk, top_ports, hierarchy_map, pdk_name)
     n_valid = sum(1 for b in blocks if "error" not in b)
     logger.info("Done: %d blocks (%d valid), %d nets", len(blocks), n_valid, netlist["num_nets"])
 

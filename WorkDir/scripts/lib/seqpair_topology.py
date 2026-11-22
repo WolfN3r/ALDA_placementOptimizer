@@ -22,7 +22,7 @@ from collections import defaultdict, deque
 from typing import Any, Callable
 
 from topology_base import TopologyBase, SAMixin
-from spacing import compute_block_spacing, is_wpe_pair
+from spacing import compute_block_spacing, is_wpe_pair, spacing_key
 
 _WEIGHTS_SYM   = [0.40, 0.40, 0.20]   # M1 M2 M3
 _WEIGHTS_NOSYM = [0.40, 0.40, 0.20]   # M1 M2 M3 — kept separate for future tuning
@@ -159,7 +159,7 @@ class SequencePairTopology(TopologyBase, SAMixin):
             block   = self._blocks[bid]
             variant = block["variants"][self._variant[bid]]
             bb      = variant["main_bbox"]
-            return bb["x_max"], bb["y_max"], block.get("device_type", "")
+            return bb["x_max"], bb["y_max"], spacing_key(block)
 
         SRC, SNK = n, n + 1
         h_graph: dict[int, list[tuple[int, float]]] = defaultdict(list)

@@ -52,7 +52,7 @@ import random
 from typing import Any, Callable
 
 from topology_base import TopologyBase, SAMixin
-from spacing import compute_block_spacing, is_wpe_pair, snap_up_to_grid, SpacingResult
+from spacing import compute_block_spacing, is_wpe_pair, snap_up_to_grid, spacing_key, SpacingResult
 
 
 # =============================================================================
@@ -286,7 +286,7 @@ class BStarTopology(TopologyBase, SAMixin):
         block   = self._blocks[bid]
         variant = block["variants"][variant_idx]
         bb      = variant["main_bbox"]
-        return bb["x_max"], bb["y_max"], block.get("device_type", "")
+        return bb["x_max"], bb["y_max"], spacing_key(block)
 
     def _rep_variant_idx(self, bid: str, rep_node_map: dict[str, _Node]) -> int:
         """Variant index to use for block `bid` inside the island: its own

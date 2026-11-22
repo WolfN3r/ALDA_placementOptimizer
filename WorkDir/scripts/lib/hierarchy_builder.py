@@ -598,6 +598,9 @@ def build_composite_blocks(
         member_types = sorted({block_by_id[b]["device_type"] for b in member_bids
                                if "device_type" in block_by_id.get(b, {})})
         device_type = MIXED_TYPE_SEP.join(member_types) or "unknown"
+        # 012 blocks: the rings of the members, likewise
+        spacing_keys = sorted({block_by_id[b]["spacing_key"] for b in member_bids
+                               if "spacing_key" in block_by_id.get(b, {})})
 
         # Determine power rail from member blocks (first non-None wins).
         power_rail: str | None = None
@@ -665,6 +668,8 @@ def build_composite_blocks(
             "num_pins":   len(boundary_pins),
             "power_rail": power_rail,
         }
+        if spacing_keys:
+            composite_entry["spacing_key"] = MIXED_TYPE_SEP.join(spacing_keys)
         composite_list.append(composite_entry)
         excluded_ids.update(member_bids)
         logger.info(
