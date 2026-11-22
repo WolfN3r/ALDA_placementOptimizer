@@ -157,6 +157,40 @@ def _build_blocks_dict(raw_blocks: list) -> dict:
     return {str(b["block_id"]): b for b in raw_blocks}
 
 
+def _share_pair_variants(blocks: dict, pairs: list) -> None:
+    """
+    Give both partners of every pair the same variant list, in place: the variants
+    (by width and height) they share, in the left partner's order. Raises ValueError
+    when they share none — such a pair cannot be symmetric.
+    """
+    def _size(v: dict) -> tuple[int, int]:
+        bb = v["main_bbox"]
+        return round((bb["x_max"] - bb["x_min"]) / GRID), round((bb["y_max"] - bb["y_min"]) / GRID)
+
+    for a, b in pairs:
+        left, right = blocks[str(a)], blocks[str(b)]
+        if [_size(v) for v in left["variants"]] == [_size(v) for v in right["variants"]]:
+            continue
+        rest = list(right["variants"])
+        shared: list = []
+        for lv in left["variants"]:
+            rv = next((v for v in rest if _size(v) == _size(lv)), None)
+            if rv is not None:
+                rest.remove(rv)
+                shared.append((lv, rv))
+        if not shared:
+            logger.error("Pair %s/%s: partners share no variant (width, height) — cannot be symmetric", a, b)
+            raise ValueError(f"optimize: pair {a}/{b} has no shared variant")
+        logger.warning("Pair %s/%s: partners have different variants — only the %d shared ones are kept "
+                       "(of %d and %d)", a, b, len(shared), len(left["variants"]), len(right["variants"]))
+        # Both partners start from the same variant.
+        used = next((k for k, (lv, _) in enumerate(shared) if lv.get("is_used")), 0)
+        left["variants"], right["variants"] = [lv for lv, _ in shared], [rv for _, rv in shared]
+        for blk in (left, right):
+            for k, v in enumerate(blk["variants"]):
+                v["is_used"] = k == used
+
+
 def _expand_composite_placements(
     composite_list: list,
     placed_blocks:  dict,
@@ -518,21 +552,18 @@ def optimize(data: dict) -> dict:
                 continue
             axis_pairs.setdefault(sym["axis_id"], []).append([left, right])
 
-    def _n_variants(node) -> int:
-        return len(blocks[str(node)]["variants"])
-
     sym_groups: list = []
     for axis_id in sorted(set(axis_self) | set(axis_pairs)):
         pairs, selfs = axis_pairs.get(axis_id, []), axis_self.get(axis_id, [])
         if 2 * len(pairs) + len(selfs) < 2:
             continue
+        _share_pair_variants(blocks, pairs)
         sym_groups.append({
             "compound_id":               axis_id,
             "axis":                      "vertical",
             "pairs":                     pairs,
             "self_symmetric":            selfs,
-            "enforce_matching_variants": bool(pairs) and all(
-                _n_variants(a) == _n_variants(b) for a, b in pairs),
+            "enforce_matching_variants": bool(pairs),
         })
     # Self nodes are centred on one axis (origin = axis - w/2): all origins are on the
     # grid only when every width has the same grid parity. Pad odd widths by one step;

@@ -143,57 +143,21 @@ def _variant_dims(block: dict) -> list[tuple[float, float]]:
     return dims if dims else [(0.0, 0.0)]
 
 
-def _big_m(
-    bids:       list[str],
-    blocks:     dict,
-    sym_groups: list | None = None,
-) -> tuple[float, float]:
+def _canvas_bound(bids: list[str], blocks: dict) -> tuple[float, float]:
     """
-    Return (M_x, M_y) = sum-of-all-widths/heights + spacing margin.
-
-    The +max_spacing term is required for correctness: without it, the
-    big-M constraints for an inactive r-flag (rv=0) can become binding,
-    letting the LP relaxation place blocks at overlapping positions with
-    fractional r-vars. One gap's worth of margin is sufficient for the
-    general (unconstrained) non-overlap case.
-
-    Self-symmetric blocks are a special case: every block in a group's
-    `self_symmetric` list is pinned to the SAME x_sym-centered x-coordinate
-    (`2*x[bid]+w[bid] == 2*x_sym`), so their x-ranges necessarily overlap and
-    non-overlap can only be satisfied by y-separation — a forced k-way
-    vertical stack needing (k-1) spacing gaps, not 1. Without this term,
-    H's upper bound (M_y) can be smaller than the true minimum stack height,
-    making every good solution — including compact-variant ones — MILP
-    infeasible while a bad, artificially flattened one remains admissible.
-    Confirmed empirically: see notes/2026-07-08_ilp-shared-axis-bug.md.
-
-    Only vertical-axis symmetry is implemented (self-symmetric blocks share
-    an x, stack in y), so the extra margin is added to M_y. If horizontal-
-    axis symmetry is ever implemented, the analogous term belongs on M_x.
+    Return (U_x, U_y): an upper bound on the canvas that keeps every one-row and
+    every one-column layout inside — the sum of the largest variant dims plus
+    n-1 of the largest spacing. A column of all nodes also covers the stacks forced
+    by a shared symmetry axis (self nodes and pairs), so the model is always feasible.
     """
-    M_x = sum(max(d[0] for d in _variant_dims(blocks[bid])) for bid in bids)
-    M_y = sum(max(d[1] for d in _variant_dims(blocks[bid])) for bid in bids)
-    if len(bids) >= 2:
-        max_ax = max_ay = 0.0
-        for bi in bids:
-            for bj in bids:
-                if bi != bj:
-                    sr = compute_block_spacing(blocks[bi], blocks[bj])
-                    if sr.x_spacing > max_ax:
-                        max_ax = sr.x_spacing
-                    if sr.y_spacing > max_ay:
-                        max_ay = sr.y_spacing
-        M_x += max_ax
-        M_y += max_ay
-
-        max_self_sym_group = max(
-            (len(g.get("self_symmetric", [])) for g in (sym_groups or [])),
-            default=0,
-        )
-        if max_self_sym_group > 1:
-            M_y += max_ay * (max_self_sym_group - 1)
-
-    return max(M_x, 1.0), max(M_y, 1.0)
+    U_x = sum(max(d[0] for d in _variant_dims(blocks[bid])) for bid in bids)
+    U_y = sum(max(d[1] for d in _variant_dims(blocks[bid])) for bid in bids)
+    spacings = [compute_block_spacing(blocks[bi], blocks[bj])
+                for i, bi in enumerate(bids) for bj in bids[i + 1:]]
+    n_gaps = len(bids) - 1
+    U_x += n_gaps * max((s.x_spacing for s in spacings), default=0.0)
+    U_y += n_gaps * max((s.y_spacing for s in spacings), default=0.0)
+    return max(U_x, 1.0), max(U_y, 1.0)
 
 
 def _mirror_anchor(
@@ -390,7 +354,7 @@ def _solve_mip_gurobi(
 
     n = len(bids)
     bid_set = set(bids)
-    M_x, M_y = _big_m(bids, blocks, sym_groups)
+    U_x, U_y = _canvas_bound(bids, blocks)
 
     m = gp.Model("analog_placement")
     if params.debug:
@@ -418,8 +382,8 @@ def _solve_mip_gurobi(
     m.Params.Presolve         = 2
 
     # Canvas bounding-box variables
-    W = m.addVar(lb=0.0, ub=M_x, name="W")
-    H = m.addVar(lb=0.0, ub=M_y, name="H")
+    W = m.addVar(lb=0.0, ub=U_x, name="W")
+    H = m.addVar(lb=0.0, ub=U_y, name="H")
 
     # Symmetric AR dead-band penalty: cost = ar_weight * max(0, W - target_ar*H, H - target_ar*W).
     # AR = max(W,H)/min(W,H) <= target_ar  <=>  W <= target_ar*H  AND  H <= target_ar*W,
@@ -432,19 +396,19 @@ def _solve_mip_gurobi(
     # Variant dimensions — computed early so position variable bounds can use them
     all_dims: dict[str, list[tuple[float, float]]] = {bid: _variant_dims(blocks[bid]) for bid in bids}
 
-    # Block position variables — upper bound tightened to M - min_block_dim.
-    # Provably valid: boundary constraint x[bid]+w[bid] ≤ W ≤ M_x implies
-    # x[bid] ≤ M_x - w[bid] ≤ M_x - min_width. Tighter bounds help Gurobi's
+    # Block position variables — upper bound tightened to U - min_block_dim.
+    # Provably valid: boundary constraint x[bid]+w[bid] ≤ W ≤ U_x implies
+    # x[bid] ≤ U_x - w[bid] ≤ U_x - min_width. Tighter bounds help Gurobi's
     # presolver propagate through the non-overlap constraints.
     x: dict[str, Any] = {
         bid: m.addVar(lb=0.0,
-                      ub=max(0.0, M_x - min(d[0] for d in all_dims[bid])),
+                      ub=max(0.0, U_x - min(d[0] for d in all_dims[bid])),
                       name=f"x_{bid}")
         for bid in bids
     }
     y: dict[str, Any] = {
         bid: m.addVar(lb=0.0,
-                      ub=max(0.0, M_y - min(d[1] for d in all_dims[bid])),
+                      ub=max(0.0, U_y - min(d[1] for d in all_dims[bid])),
                       name=f"y_{bid}")
         for bid in bids
     }
@@ -452,9 +416,9 @@ def _solve_mip_gurobi(
     # Origins on the manufacturing grid: x = GRID * integer. Continuous x/y let the
     # HPWL term align pin centres of odd-grid-width blocks, half a grid step off.
     for bid in bids:
-        for v, name, M, i in ((x[bid], "gx", M_x, 0), (y[bid], "gy", M_y, 1)):
-            ub = max(0.0, M - min(d[i] for d in all_dims[bid]))
-            k = m.addVar(lb=0.0, ub=math.floor(ub / GRID), vtype=GRB.INTEGER, name=f"{name}_{bid}")
+        for v, name, U, i in ((x[bid], "gx", U_x, 0), (y[bid], "gy", U_y, 1)):
+            ub = max(0.0, U - min(d[i] for d in all_dims[bid]))
+            k = m.addVar(lb=0.0, ub=math.floor(ub / GRID + 1e-6), vtype=GRB.INTEGER, name=f"{name}_{bid}")
             m.addConstr(v == GRID * k, name=f"{name}_on_grid_{bid}")
 
     # Variant selection
@@ -516,14 +480,17 @@ def _solve_mip_gurobi(
             ax, ay = sr.x_spacing, sr.y_spacing
             rv = [m.addVar(vtype=GRB.BINARY, name=f"r_{bi}_{bj}_{k}") for k in range(4)]
             r_vars[(bi, bj)] = rv
+            # Big-M per pair: an inactive row must allow the largest distance in the
+            # canvas, x_i + w_i + ax - x_j <= U_x + ax.
+            Mx, My = U_x + ax, U_y + ay
             # k=0: i is left of j
-            m.addConstr(x[bi] + w[bi] + ax <= x[bj] + M_x * (1 - rv[0]), name=f"no_{bi}_{bj}_0")
+            m.addConstr(x[bi] + w[bi] + ax <= x[bj] + Mx * (1 - rv[0]), name=f"no_{bi}_{bj}_0")
             # k=1: i is below j
-            m.addConstr(y[bi] + h[bi] + ay <= y[bj] + M_y * (1 - rv[1]), name=f"no_{bi}_{bj}_1")
+            m.addConstr(y[bi] + h[bi] + ay <= y[bj] + My * (1 - rv[1]), name=f"no_{bi}_{bj}_1")
             # k=2: j is left of i
-            m.addConstr(x[bj] + w[bj] + ax <= x[bi] + M_x * (1 - rv[2]), name=f"no_{bi}_{bj}_2")
+            m.addConstr(x[bj] + w[bj] + ax <= x[bi] + Mx * (1 - rv[2]), name=f"no_{bi}_{bj}_2")
             # k=3: j is below i
-            m.addConstr(y[bj] + h[bj] + ay <= y[bi] + M_y * (1 - rv[3]), name=f"no_{bi}_{bj}_3")
+            m.addConstr(y[bj] + h[bj] + ay <= y[bi] + My * (1 - rv[3]), name=f"no_{bi}_{bj}_3")
             m.addConstr(gp.quicksum(rv) >= 1, name=f"no_sum_{bi}_{bj}")
 
     # Symmetry constraints — vertical axis (A | A'): same y-row, x-mirrored
@@ -548,9 +515,9 @@ def _solve_mip_gurobi(
                 x[a] + w[a] + sr_ab.x_spacing / 2.0 <= x_sym,
                 name=f"sym_left_{gi}_{a}",
             )
-            if s[a] and s[b] and len(s[a]) == len(s[b]):
-                for k in range(len(s[a])):
-                    m.addConstr(s[a][k] == s[b][k], name=f"sym_var_{gi}_{a}_{b}_{k}")
+            # Partners have the same variant list (101 `_share_pair_variants`).
+            for k in range(len(s[a])):
+                m.addConstr(s[a][k] == s[b][k], name=f"sym_var_{gi}_{a}_{b}_{k}")
 
         for ss in group.get("self_symmetric", []):
             ss_bid = str(ss)
@@ -585,9 +552,9 @@ def _solve_mip_gurobi(
 
         hpwl_bids[ei] = net_bids
         x_lo[ei] = m.addVar(lb=0.0,         name=f"xlo_{ei}")
-        x_hi[ei] = m.addVar(lb=0.0, ub=M_x, name=f"xhi_{ei}")
+        x_hi[ei] = m.addVar(lb=0.0, ub=U_x, name=f"xhi_{ei}")
         y_lo[ei] = m.addVar(lb=0.0,         name=f"ylo_{ei}")
-        y_hi[ei] = m.addVar(lb=0.0, ub=M_y, name=f"yhi_{ei}")
+        y_hi[ei] = m.addVar(lb=0.0, ub=U_y, name=f"yhi_{ei}")
 
         for nbid in net_bids:
             dims = all_dims[nbid]
