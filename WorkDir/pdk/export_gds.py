@@ -111,6 +111,17 @@ def _variant_of(data: dict, bid: int, pb: dict) -> tuple:
     return blk["variants"][idx], by_id, blk["inst"]
 
 
+def dummy_of(variant: dict, slot: dict) -> dict:
+    """{"model", "pcell"} of a dummy slot: its own well's in a multi-well composite (compose_wells)."""
+    return (variant["parts"][slot["part"]] if "parts" in variant else variant)["dummies"]
+
+
+def row_key(slot: dict) -> tuple:
+    """Slots whose implants may be filled as one rectangle: one row of one well
+    (the parts of a multi-well composite reuse row numbers)."""
+    return slot.get("part"), slot["row"]
+
+
 def build_block(ly, cells: _Cells, pdk: dict, variant: dict, by_id: dict, name: str, text_layer: list,
                 blockage_layer: list):
     """One flat cell in the variant's own (unrotated) frame, origin at its bbox corner."""
@@ -122,17 +133,18 @@ def build_block(ly, cells: _Cells, pdk: dict, variant: dict, by_id: dict, name: 
             blk = by_id[s["block_id"]]
             model, params, label = blk["device_type"], variant.get("unit_pcell", blk["parameters"]["pcell"]), blk["inst"]
         else:
-            model = variant["dummies"]["model"]
+            dummy = dummy_of(variant, s)
+            model = dummy["model"]
             member = by_id[next(x["block_id"] for x in variant["slots"] if x["block_id"] is not None)]
             unit = variant.get("unit_pcell", member["parameters"]["pcell"])
-            params = unit if s.get("full_size_dummy") else variant["dummies"]["pcell"]
+            params = unit if s.get("full_size_dummy") else dummy["pcell"]
             label = "dummy"
         d = pdk["devices"][model]
         _, box = _place_centred(ly, cell, cells.get(d["pcell"], {**d["fixed"], **params}),
                                 s["x"], s["y"], s["orient"])
         texts.append(pya.DText(label, s["x"], s["y"]))
-        rows.setdefault(s["row"], [model, None])
-        rows[s["row"]][1] = box if rows[s["row"]][1] is None else rows[s["row"]][1] + box
+        row = rows.setdefault(row_key(s), [model, None])
+        row[1] = box if row[1] is None else row[1] + box
     for model, row_box in rows.values():
         clip = pya.Region(row_box.to_itype(ly.dbu))
         for layer in pdk["devices"][model]["merge_layers"]:

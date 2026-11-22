@@ -579,7 +579,7 @@ def compose_wells(pdk: dict, parts: list, rows: list) -> dict:
            "width_um": width, "height_um": y0, "slots": slots, "guard_ring": None, "guard_rings": rings,
            "unit_pcell": parts[0]["unit_pcell"],
            "parts": [{"tie": v["guard_ring"]["tie"], "x": pos[i][0], "y": pos[i][1], "rows": v["rows"],
-                      "cols": v["cols"], "pattern": v.get("pattern")} for i, v in enumerate(parts)],
+                      "cols": v["cols"], "pattern": v.get("pattern"), "dummies": v["dummies"]} for i, v in enumerate(parts)],
            "is_used": False}
     if merged:                              # no routed part → no "routing" key (pin access skips the block)
         out["routing"] = merged
