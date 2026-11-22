@@ -28,6 +28,8 @@ from typing import NamedTuple
 # CONSTANTS
 # =============================================================================
 _RULES_PATH = Path(__file__).parent.parent.parent / "myPDK" / "gpdk090_device_rules.json"
+_GPDK_TECH_PATH = _RULES_PATH.parent / "gpdk090_tech_simple.json"
+_PDK_DIR    = Path(__file__).parent.parent.parent / "pdk"      # <pdk>/pdk.json of the real PDKs (012)
 
 # Fallback spacings (µm) when a PDK entry is missing — worst-case safe values
 # matching same_cellNames minimums so unknown types never violate that category.
@@ -38,6 +40,7 @@ MIXED_TYPE_SEP = "+"
 
 # Manufacturing grid (µm): gpdk090_tech_simple.json manufacturing_grid = sky130 pdk.json grid.
 # Every placed block origin must be a multiple of it (KLayout x.1b OFFGRID).
+# 101 stops when the PDK's own grid (pdk_grid) differs.
 GRID = 0.005
 _GRID_TOL = 1e-6        # in grid units: float noise, not a real step
 
@@ -56,6 +59,18 @@ def _load_rules() -> dict:
 # =============================================================================
 # PUBLIC API
 # =============================================================================
+
+def pdk_grid(technology: str) -> float:
+    """Manufacturing grid (µm) of the PDK named in the blocks JSON (`technology`)."""
+    tech = json.loads(_GPDK_TECH_PATH.read_text(encoding="utf-8"))["technology_info"]
+    if technology == tech["name"]:
+        return tech["manufacturing_grid"]
+    for path in sorted(_PDK_DIR.glob("*/pdk.json")):
+        pdk = json.loads(path.read_text(encoding="utf-8"))
+        if pdk["pdk"] == technology:
+            return pdk["grid"]
+    raise KeyError(f"pdk_grid: unknown technology '{technology}'")
+
 
 def snap_to_grid(v: float) -> float:
     return round(round(v / GRID) * GRID, 6)

@@ -11,7 +11,7 @@ import time
 import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Type, TYPE_CHECKING
+from typing import Any, Type
 
 from log_setup import get_logger
 from topology_base import TopologyBase, SAMixin
@@ -24,11 +24,6 @@ from sa_optimizer import (
     SimulatedAnnealingOptimizer, SAConfig, SAResult, NullObserver,
     calibrate_initial_temperature,
 )
-
-if TYPE_CHECKING:
-    # reference_baseline imports _bbox_area/_hpwl from this module — deferred
-    # to a type-checking-only import here to avoid a circular import at runtime.
-    from reference_baseline import ReferenceBaseline
 
 
 # =============================================================================
@@ -194,7 +189,6 @@ class OptimizationPipeline:
         use_power_rails:  bool                        = False,
         save_trace:       bool                        = False,
         trace_dir:        str | None                  = None,
-        reference_baseline: "ReferenceBaseline | None" = None,
     ) -> None:
         self._topology_cls     = topology_cls
         self._optimizer_cls    = optimizer_cls
@@ -208,7 +202,6 @@ class OptimizationPipeline:
         self._use_power_rails  = use_power_rails
         self._save_trace       = save_trace
         self._trace_dir        = trace_dir
-        self._reference_baseline = reference_baseline
 
         # Check compatibility at construction — not at run time
         st = self._registry.status(topology_cls, optimizer_cls)
@@ -246,33 +239,14 @@ class OptimizationPipeline:
             topology.seed(blocks, mode=seed_mode)
             result.t_seed_ms = (time.perf_counter() - t_wall) * 1000
 
-            # Step 4: first decode to capture reference values
+            # Step 4: time the first decode
             t_decode_start = time.perf_counter()
-            ref_positions  = topology.decode()
-            ref_variant_map = topology.get_variant_map()
+            topology.decode()
             result.t_first_decode_ms = (time.perf_counter() - t_decode_start) * 1000
-
-            # Cost normalization reference: a shared, a-priori contour-warmup
-            # baseline (see reference_baseline.py) when the caller supplied
-            # one — so every (topology, optimizer) pair in this invocation is
-            # scored against the same denominator — otherwise fall back to
-            # this run's own random-seeded start (legacy per-run behavior).
-            if self._reference_baseline is not None:
-                init_area = self._reference_baseline.init_area
-                init_wl   = self._reference_baseline.init_wl
-            else:
-                init_area = _bbox_area(ref_positions, blocks, ref_variant_map)
-                init_wl   = _hpwl(
-                    ref_positions, blocks, nets,
-                    use_power_rails=self._use_power_rails, variant_map=ref_variant_map,
-                )
 
             # Step 5: construct evaluator
             evaluator = CostEvaluator(
-                blocks, nets,
-                max(init_area, 1e-9), max(init_wl, 0.0),
-                self._weights,
-                use_power_rails=self._use_power_rails,
+                blocks, nets, self._weights, use_power_rails=self._use_power_rails,
             )
 
             # Step 5b: multi-warmup start (optional — ILP only, keyed by warmup_config)
@@ -291,14 +265,14 @@ class OptimizationPipeline:
                         # strategy once (best-of-N internally per strategy)
                         # and let the exhaustive-ILP loop below pick the best.
                         warmup_results = mgr.run_all_strategies(
-                            blocks, nets, init_area, init_wl, t0=t_wall, trace=self._save_trace
+                            blocks, nets, evaluator, t0=t_wall, trace=self._save_trace
                         )
                         best_wu = min(warmup_results, key=lambda r: r.cost)
                         warmup_positions   = {bid: (v[0], v[1]) for bid, v in best_wu.positions.items()}
                         warmup_variant_map = best_wu.variant_map
                     else:
                         warmup_positions, warmup_results, warmup_variant_map = mgr.run(
-                            blocks, nets, init_area, init_wl, t0=t_wall, trace=self._save_trace
+                            blocks, nets, evaluator, t0=t_wall, trace=self._save_trace
                         )
                 except Exception as exc:
                     logger.warning("Warmup %r failed (%s) — ILP runs without a start",

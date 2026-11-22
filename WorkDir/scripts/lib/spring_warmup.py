@@ -19,6 +19,7 @@ from typing import Callable
 
 sys.path.insert(0, str(Path(__file__).parent))
 from spacing        import compute_block_spacing
+from cost_evaluator import CostEvaluator
 from warmup_manager import WarmupStrategy, register_strategy
 from log_setup      import get_logger
 
@@ -231,10 +232,9 @@ class SpringWarmup(WarmupStrategy):
         blocks: dict,
         nets:   list,
         seed:   int,
+        evaluator: CostEvaluator,
         t0:     float | None = None,
         trace:  bool = False,
-        init_area: float = 1.0,
-        init_wl:   float = 1.0,
     ) -> dict[str, tuple[float, float, float, float]]:
         bids = [b for b in blocks if "error" not in blocks[b]]
         if not bids:
@@ -288,15 +288,8 @@ class SpringWarmup(WarmupStrategy):
         # every step of every run, but only the winning run's samples are kept
         # — matching the same "only the selected result's trace survives"
         # convention used by WarmupManager for its own N-seed selection.
-        # Normalized against the pipeline's real init_area/init_wl so the
-        # traced "cost" field matches the ILP-optimizer samples appended
-        # after this warmup phase — this evaluator only feeds the trace,
-        # never the run-selection criterion below (_connectivity_cost).
-        evaluator = None
-        if trace and t0 is not None:
-            from cost_evaluator import CostEvaluator
-            evaluator = CostEvaluator(blocks, nets, init_area, init_wl)
-
+        # The evaluator only feeds the trace, never the run-selection criterion
+        # below (_connectivity_cost).
         best_cx:      dict[str, float] | None = None
         best_cy:      dict[str, float] | None = None
         best_cost     = float("inf")
@@ -305,7 +298,7 @@ class SpringWarmup(WarmupStrategy):
         for run_idx in range(N_RUNS):
             trace_obs = None
             on_step   = None
-            if evaluator is not None:
+            if trace and t0 is not None:
                 from cost_trace import TraceObserver
                 trace_obs = TraceObserver("spring_warmup", t0, path="", auto_flush=False)
 

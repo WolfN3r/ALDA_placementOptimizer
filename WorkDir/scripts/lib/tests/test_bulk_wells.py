@@ -421,7 +421,6 @@ def test_b11_pipeline_places_multi_well_block(tmp_path_factory, text, members, w
     from hierarchy_builder import COMPOSITE_ID_BASE
     o101 = _load("o101_bulk", "101_placementOptimizer.py")
     o101.WARMUP_N_RUNS = 0
-    o101.USE_CONTOUR_BASELINE = False
     o101.SA_MAX_ITER = 3000
     o101.RUN_MODE = ""
     o101.TOPOLOGY, o101.OPTIMIZER = "BStarTopology", "SimulatedAnnealingOptimizer"

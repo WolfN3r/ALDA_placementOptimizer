@@ -4,13 +4,9 @@ window (WorkDir/viewer/analysis_window.py) so the on-screen preview and any
 exported PNG/CSV always come from the exact same code path.
 
 Loads a session's manifest.json + per-run JSONL trace files (written by
-101_placementOptimizer.py when SAVE_COST_TRACE=True) and renormalizes every
-sample with the same shared-cost formula 101_placementOptimizer.py already
-uses to rank exhaustive-mode runs by their *final* cost
-(_renormalize_costs/_shared_cost) — applied here to every sample instead of
-just the last one, so run curves plotted together are directly comparable
-even though each run's own CostEvaluator normalizes against its own
-init_area/init_wl.
+101_placementOptimizer.py when SAVE_COST_TRACE=True). Every run is scored with
+the same absolute objective (CostEvaluator), so a sample's "renorm_cost" is just
+its cost relative to the best final cost of the session.
 """
 from __future__ import annotations
 
@@ -47,28 +43,8 @@ class Session:
 
 
 # =============================================================================
-# LOADING + RENORMALIZATION
+# LOADING
 # =============================================================================
-
-def _make_shared_cost_fn(entries: list[dict], weights: dict):
-    """Same formula as 101_placementOptimizer.py::_renormalize_costs, built
-    once from every run's *final* metrics so it can be applied per-sample."""
-    ref_area = min((e["area_um2"] for e in entries if e.get("area_um2", 0.0) > 0.0), default=1.0)
-    ref_hpwl = min((e["hpwl_um"]  for e in entries if e.get("hpwl_um", 0.0)  > 0.0), default=1.0)
-
-    w_a       = weights.get("area_weight", 1.0)
-    w_wl      = weights.get("wirelength_weight", 1.0)
-    w_ar      = weights.get("aspect_ratio_weight", 1.0)
-    target_ar = weights.get("target_aspect_ratio", 1.0)
-
-    def shared_cost(area_um2: float, hpwl_um: float, aspect_ratio: float) -> float:
-        area_term = w_a  * (area_um2 / ref_area) if ref_area > 0.0 else 0.0
-        hpwl_term = w_wl * (hpwl_um  / ref_hpwl) if ref_hpwl > 0.0 else 0.0
-        ar_term   = w_ar * (aspect_ratio - target_ar) ** 2
-        return area_term + hpwl_term + ar_term
-
-    return shared_cost
-
 
 def load_session(session_dir: str | Path) -> Session:
     """Read manifest.json + every referenced run's JSONL trace file."""
@@ -77,14 +53,7 @@ def load_session(session_dir: str | Path) -> Session:
         manifest = json.load(f)
 
     entries = manifest.get("runs", [])
-    shared_cost = _make_shared_cost_fn(entries, manifest.get("weights", {}))
-
-    final_shared = [
-        shared_cost(e["area_um2"], e["hpwl_um"], e["aspect_ratio"])
-        for e in entries if e.get("area_um2") is not None
-    ]
-    min_shared = min(final_shared) if final_shared else 1.0
-    denom      = min_shared if min_shared > 0.0 else 1.0
+    denom = min((e["final_cost"] for e in entries if e.get("final_cost")), default=1.0)
 
     runs: list[RunTrace] = []
     for e in entries:
@@ -99,9 +68,7 @@ def load_session(session_dir: str | Path) -> Session:
                 if not line:
                     continue
                 s = json.loads(line)
-                s["renorm_cost"] = round(
-                    shared_cost(s["area_um2"], s["hpwl_um"], s["aspect_ratio"]) / denom, 6
-                )
+                s["renorm_cost"] = round(s["cost"] / denom, 6)
                 samples.append(s)
 
         runs.append(RunTrace(

@@ -41,7 +41,7 @@ def test_aspect_ratio_honors_variant_map():
 
 def test_pipeline_and_cost_evaluator_agree():
     blocks, positions, nets = _fixture()
-    ev = CostEvaluator(blocks, nets, init_area=1.0, init_wl=1.0, use_power_rails=False)
+    ev = CostEvaluator(blocks, nets, use_power_rails=False)
     for vm in ({"B": 1}, {}, {"B": 0}):
         assert pipeline._bbox_area(positions, blocks, vm) == ev._bbox_area(positions, vm)
         assert pipeline._aspect_ratio(positions, blocks, vm) == ev._aspect_ratio(positions, vm)
@@ -67,7 +67,7 @@ def test_compute_placed_blocks_defaults_missing_bid_to_variant_zero():
 def test_evaluate_default_variant_map_is_backward_compatible():
     blocks, positions, nets = _fixture()
     ev = CostEvaluator(
-        blocks, nets, init_area=12.0, init_wl=1.0,
+        blocks, nets,
         weights=CostWeights(area_weight=1.0, wirelength_weight=0.0, aspect_ratio_weight=0.0),
         use_power_rails=False,
     )
@@ -76,20 +76,20 @@ def test_evaluate_default_variant_map_is_backward_compatible():
     cost_none   = ev.evaluate(positions, None)
     cost_empty  = ev.evaluate(positions, {})
     assert cost_no_arg == cost_none == cost_empty
-    # area = 12.0 (fallback bbox), init_area = 12.0 -> area term = 1.0
-    assert cost_no_arg == 1.0
+    # fallback bbox 6 x 2: W + H = 8.0
+    assert cost_no_arg == 8.0
 
 
 def test_evaluate_uses_variant_map_when_given():
     blocks, positions, nets = _fixture()
     ev = CostEvaluator(
-        blocks, nets, init_area=36.0, init_wl=1.0,
+        blocks, nets,
         weights=CostWeights(area_weight=1.0, wirelength_weight=0.0, aspect_ratio_weight=0.0),
         use_power_rails=False,
     )
     cost = ev.evaluate(positions, {"B": 1})
-    # area = 36.0 (true bbox with B's real selected variant), init_area = 36.0
-    assert cost == 1.0
+    # true bbox with B's real selected variant 12 x 3: W + H = 15.0
+    assert cost == 15.0
 
 
 # ── HPWL and power rails, hand calculation (approved 2026-11-05) ──────────────
@@ -116,17 +116,6 @@ def _hpwl_fixture():
 def test_hpwl_hand_calculation(net_id, rails, expected):
     blocks, positions = _hpwl_fixture()
     nets = [{"net_id": net_id, "pins": ["BA_p", "BB_q"]}]
-    ev = CostEvaluator(blocks, nets, init_area=1.0, init_wl=1.0, use_power_rails=rails)
+    ev = CostEvaluator(blocks, nets, use_power_rails=rails)
     assert ev._hpwl(positions, {}) == pytest.approx(expected, abs=1e-12)
     assert pipeline._hpwl(positions, blocks, nets, use_power_rails=rails) == pytest.approx(expected, abs=1e-12)
-
-
-def test_rescale_cost_hand_calculation():
-    # [HAND] init_area 10, init_wl 4, all weights 1, target AR 1:
-    # 20/10 + 8/4 + (2 - 1)^2 = 2 + 2 + 1 = 5
-    blocks, _ = _hpwl_fixture()
-    ev = CostEvaluator(blocks, [], init_area=10.0, init_wl=4.0,
-                       weights=CostWeights(area_weight=1.0, wirelength_weight=1.0,
-                                           aspect_ratio_weight=1.0, target_aspect_ratio=1.0),
-                       use_power_rails=False)
-    assert ev.rescale_cost(20.0, 8.0, 2.0) == pytest.approx(5.0, abs=1e-12)

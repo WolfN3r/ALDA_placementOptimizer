@@ -108,7 +108,6 @@ def test_every_netlist_device_placed_exactly_once(name):
     g012 = _load("012_pdkDeviceGenerator.py", "g012_digital")
     o101 = _load("101_placementOptimizer.py", "o101_digital")
     o101.WARMUP_N_RUNS = 0
-    o101.USE_CONTOUR_BASELINE = False
     o101.SA_MAX_ITER = 3000
     o101.RUN_MODE = ""
     o101.TOPOLOGY, o101.OPTIMIZER = "SequencePairTopology", "SimulatedAnnealingOptimizer"

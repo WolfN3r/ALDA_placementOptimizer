@@ -166,7 +166,7 @@ def test_sa_returns_its_best_state(topo_cls):
     blocks = _blocks()
     topo = topo_cls(blocks, NETS, sym_groups=SYM_CASES["pair_self"])
     topo.seed(blocks, mode="random")
-    ev = CostEvaluator(blocks, NETS, init_area=1.0, init_wl=1.0, use_power_rails=False)
+    ev = CostEvaluator(blocks, NETS, use_power_rails=False)
     start = ev.evaluate(topo.decode(), topo.get_variant_map())
     res = SimulatedAnnealingOptimizer(topo, ev, SAConfig(initial_temp=1.0, max_iterations=3000)).run()
     assert res.best_cost <= start + 1e-12

@@ -248,15 +248,11 @@ def run(netlists: list[str], modes: list[str], warmups: list[str], tl: float, nr
     timing: dict = {}
 
     def timed_warmup(self, *a, **k):
-        # The contour cost baseline (reference_baseline.py) also calls WarmupManager.run;
-        # only the pipeline's warm-start call counts as warmup time.
-        is_baseline = sys._getframe(1).f_globals.get("__name__") == "reference_baseline"
         t0 = time.perf_counter()
         try:
             return _ORIG_WARMUP_RUN(self, *a, **k)
         finally:
-            if not is_baseline:
-                timing["warmup"] = time.perf_counter() - t0
+            timing["warmup"] = time.perf_counter() - t0
 
     warmup_manager.WarmupManager.run = timed_warmup
     records: list[dict] = []

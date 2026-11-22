@@ -20,10 +20,9 @@ sys.path.insert(0, str(Path(__file__).parent / "lib"))
 from log_setup      import get_logger
 from ilp_optimizer     import GurobiParams
 from pso_optimizer     import PSOConfig
-from spacing           import GRID
+from spacing           import GRID, pdk_grid
 from sa_optimizer      import SAConfig
 from warmup_manager    import WarmupConfig
-from reference_baseline import compute_contour_baseline
 
 # =============================================================================
 # 2. CONSTANTS
@@ -48,22 +47,6 @@ OPTIMIZER = "ILPOptimizer"  # "" | "SimulatedAnnealingOptimizer" | "ILPOptimizer
 
 # Used only when TOPOLOGY/OPTIMIZER are empty:
 RUN_MODE  = ""  # "exhaustive" → all supported pairs | "random" → one random pair
-
-# --- Cost-normalization reference baseline ----------------------------------
-# Before any optimizer runs, a shared reference placement is computed via
-# CONTOUR_BASELINE_N_RUNS parallel ContourWarmup sessions — the MEDIAN-cost
-# one is kept (a "decent, unremarkable" yardstick, not a best-of-N target).
-# Its raw area/HPWL become init_area/init_wl for every (topology, optimizer)
-# pair run in this invocation — single combo, random, or exhaustive — so
-# every run's final_cost shares the same denominator and is directly
-# comparable, instead of each pair normalizing against its own random-seeded
-# start. See .claude/plans/contour_reference_baseline.md.
-# This is orthogonal to WARMUP_STRATEGY/WARMUP_N_RUNS below: that mechanism
-# picks where the ILP optimizer starts its search; this one picks what "1.0"
-# means for cost comparison across every optimizer.
-USE_CONTOUR_BASELINE     = True
-CONTOUR_BASELINE_N_RUNS  = 9   # odd → a true middle run; median = index n//2
-CONTOUR_BASELINE_SEED    = 42
 
 # --- SA tuning (0 → auto-computed from n_blocks) ----------------------------
 SA_INITIAL_TEMP = 0.0    # auto-calibrated when 0.0
@@ -490,6 +473,11 @@ def optimize(data: dict) -> dict:
         COMPOSITE_ID_BASE,
     )
 
+    grid = pdk_grid(data["technology"])
+    if grid != GRID:
+        logger.error("PDK grid of %s is %s µm, the placer uses %s µm", data["technology"], grid, GRID)
+        raise ValueError(f"optimize: PDK grid {grid} differs from the placer grid {GRID}")
+
     raw_blocks       = data.get("blocks", [])
     netlist          = data.get("netlist", {})
     gen_params       = data.get("generation_params", {})
@@ -641,24 +629,6 @@ def optimize(data: dict) -> dict:
         per_opt_kwargs["ILPOptimizer"] = ilp_kwargs
     per_opt_kwargs["PSOOptimizer"]      = {"pso_config": PSO_CONFIG}
 
-    # Shared, a-priori cost-normalization reference — computed once, before any
-    # optimizer runs, so every (topology, optimizer) pair below (whether a
-    # single fixed combo or the full picker) scores against the same
-    # denominator. See USE_CONTOUR_BASELINE above and
-    # .claude/plans/contour_reference_baseline.md.
-    reference_baseline = None
-    if USE_CONTOUR_BASELINE:
-        reference_baseline = compute_contour_baseline(
-            blocks, effective_nets,
-            n_runs          = CONTOUR_BASELINE_N_RUNS,
-            master_seed     = CONTOUR_BASELINE_SEED,
-            use_power_rails = USE_POWER_RAILS,
-        )
-        logger.info(
-            "Contour reference baseline: area=%.2f µm²  hpwl=%.2f µm  (median of %d)",
-            reference_baseline.init_area, reference_baseline.init_wl, CONTOUR_BASELINE_N_RUNS,
-        )
-
     if fixed_combo is not None:
         # Single combination selected via TOPOLOGY + OPTIMIZER constants
         t_cls, o_cls = fixed_combo
@@ -674,7 +644,6 @@ def optimize(data: dict) -> dict:
             use_power_rails  = USE_POWER_RAILS,
             save_trace       = SAVE_COST_TRACE,
             trace_dir        = trace_dir,
-            reference_baseline = reference_baseline,
         )
         run_id = f"{t_cls.__name__}+{o_cls.__name__}"
         result = pipeline.run(blocks, effective_nets, seed_mode=SEED_MODE, run_id=run_id)
@@ -696,7 +665,6 @@ def optimize(data: dict) -> dict:
             use_power_rails      = USE_POWER_RAILS,
             save_trace           = SAVE_COST_TRACE,
             trace_dir            = trace_dir,
-            reference_baseline   = reference_baseline,
         )
         if RUN_MODE == "exhaustive":
             doc = picker.run_exhaustive(
@@ -765,9 +733,8 @@ def optimize(data: dict) -> dict:
             else:
                 run_entries.append(_build_run_entry(r))
 
-        # final_cost is already directly comparable across runs — every pair
-        # shares the same contour-baseline denominator (see USE_CONTOUR_BASELINE
-        # above) — so no post-hoc rescaling is needed to rank them.
+        # final_cost is directly comparable across runs: every pair is scored
+        # with the same absolute objective (CostEvaluator).
         successful = [e for e in run_entries if e["status"] == "success"]
         best_run_id = min(successful, key=lambda e: e["final_cost"])["run_id"] if successful else ""
         if not best_run_id and run_entries:
@@ -780,13 +747,6 @@ def optimize(data: dict) -> dict:
             "best_run_id":  best_run_id,
             "runs":         run_entries,
         }
-        if reference_baseline is not None:
-            placement_meta["reference_baseline"] = {
-                "area_um2": round(reference_baseline.init_area, 4),
-                "hpwl_um":  round(reference_baseline.init_wl, 4),
-                "n_runs":   CONTOUR_BASELINE_N_RUNS,
-                "seed":     CONTOUR_BASELINE_SEED,
-            }
     elif best:
         # --- Single / random mode: flat structure (backward compatible) ---
         placement_meta = {
@@ -806,13 +766,6 @@ def optimize(data: dict) -> dict:
         }
         if best.warmup_runs:
             placement_meta["warmup_runs"] = best.warmup_runs
-        if reference_baseline is not None:
-            placement_meta["reference_baseline"] = {
-                "area_um2": round(reference_baseline.init_area, 4),
-                "hpwl_um":  round(reference_baseline.init_wl, 4),
-                "n_runs":   CONTOUR_BASELINE_N_RUNS,
-                "seed":     CONTOUR_BASELINE_SEED,
-            }
 
     if SAVE_COST_TRACE and trace_dir:
         _write_trace_manifest(trace_dir, session_id, netlist_id, sym_mode, all_results, weights)
@@ -839,6 +792,8 @@ def run(data: dict) -> dict:
         raise KeyError("run: input JSON missing 'blocks'")
     if "netlist" not in data:
         raise KeyError("run: input JSON missing 'netlist'")
+    if "technology" not in data:
+        raise KeyError("run: input JSON missing 'technology'")
     return optimize(data)
 
 

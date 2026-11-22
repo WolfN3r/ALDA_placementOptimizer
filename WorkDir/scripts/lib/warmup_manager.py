@@ -9,7 +9,7 @@ Usage (from pipeline.py):
     from warmup_manager import WarmupConfig, WarmupManager
     cfg = WarmupConfig(strategy="corp", n_runs=3, master_seed=42)
     mgr = WarmupManager(cfg)
-    selected_positions, all_results = mgr.run(blocks, nets, init_area, init_wl)
+    selected_positions, all_results, variant_map = mgr.run(blocks, nets, evaluator)
     # selected_positions: {bid: (x, y)} — pass to ILPOptimizer as initial_warm_positions
 """
 from __future__ import annotations
@@ -21,6 +21,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+from cost_evaluator import CostEvaluator
 from log_setup import get_logger
 
 DEBUG = False
@@ -72,10 +73,9 @@ class WarmupStrategy(ABC):
         blocks: dict,
         nets:   list,
         seed:   int,
+        evaluator: CostEvaluator,
         t0:     float | None = None,
         trace:  bool = False,
-        init_area: float = 1.0,
-        init_wl:   float = 1.0,
     ) -> dict[str, tuple[float, float, float, float]]:
         ...
 
@@ -111,12 +111,11 @@ class CORPWarmup(WarmupStrategy):
         blocks: dict,
         nets:   list,
         seed:   int,
+        evaluator: CostEvaluator,
         t0:     float | None = None,
         trace:  bool = False,
-        init_area: float = 1.0,
-        init_wl:   float = 1.0,
     ) -> dict[str, tuple[float, float, float, float]]:
-        # t0/trace/init_area/init_wl unused: CORP is a single-shot spring-embed
+        # evaluator/t0/trace unused: CORP is a single-shot spring-embed
         # + row-pack with no iterative loop to sample (v1 scope, see
         # get_trace_samples docstring).
         from corp_placer   import run_corp_spring
@@ -163,16 +162,14 @@ class SPSAWarmup(WarmupStrategy):
         blocks: dict,
         nets:   list,
         seed:   int,
+        evaluator: CostEvaluator,
         t0:     float | None = None,
         trace:  bool = False,
-        init_area: float = 1.0,
-        init_wl:   float = 1.0,
     ) -> dict[str, tuple[float, float, float, float]]:
-        # t0/trace/init_area/init_wl unused: SPSA warmup tracing is out of v1
+        # t0/trace unused: SPSA warmup tracing is out of v1
         # scope (see plan).
         import random
         from seqpair_topology import SequencePairTopology
-        from cost_evaluator   import CostEvaluator
         from sa_optimizer     import (
             SimulatedAnnealingOptimizer, SAConfig,
             calibrate_initial_temperature,
@@ -189,10 +186,6 @@ class SPSAWarmup(WarmupStrategy):
 
         topo = SequencePairTopology(valid_blocks, nets, sym_groups=self._sym_groups or None)
         topo.seed(valid_blocks, mode="random")
-
-        # Use scale-neutral evaluator: calibration only needs relative cost deltas,
-        # not absolute normalization, so init_area=1.0 / init_wl=1.0 is correct.
-        evaluator = CostEvaluator(valid_blocks, nets, 1.0, 1.0)
 
         initial_temp = calibrate_initial_temperature(topo, evaluator)
 
@@ -249,8 +242,7 @@ def _worker(
     blocks:          dict,
     nets:            list,
     seed:            int,
-    init_area:       float,
-    init_wl:         float,
+    evaluator:       CostEvaluator,
     t0:              float | None = None,
     trace:           bool = False,
 ) -> tuple[dict, float, dict, list]:
@@ -269,24 +261,13 @@ def _worker(
     from pathlib import Path
     sys.path.insert(0, str(Path(__file__).parent))
 
-    from cost_evaluator import CostEvaluator
-
     strategy = strategy_cls(**strategy_kwargs)
-    positions_with_dims = strategy.run_single(
-        blocks, nets, seed, t0=t0, trace=trace,
-        init_area=init_area, init_wl=init_wl,
-    )
+    positions_with_dims = strategy.run_single(blocks, nets, seed, evaluator, t0=t0, trace=trace)
     variant_map         = strategy.get_variant_map()
     trace_samples       = strategy.get_trace_samples() if trace else []
 
     # Strip to (x, y) for CostEvaluator — it expects 2-tuples
     positions_2d = {bid: (v[0], v[1]) for bid, v in positions_with_dims.items()}
-
-    evaluator = CostEvaluator(
-        blocks, nets,
-        max(init_area, 1e-9),
-        max(init_wl, 0.0),
-    )
     cost = evaluator.evaluate(positions_2d, variant_map)
     return positions_with_dims, cost, variant_map, trace_samples
 
@@ -328,8 +309,7 @@ class WarmupManager:
         self,
         blocks:    dict,
         nets:      list,
-        init_area: float,
-        init_wl:   float,
+        evaluator: CostEvaluator,
         t0:        float | None = None,
         trace:     bool = False,
     ) -> tuple[dict[str, tuple[float, float]], list[WarmupResult], dict[str, int]]:
@@ -372,8 +352,7 @@ class WarmupManager:
                     blocks,
                     nets,
                     seed,
-                    init_area,
-                    init_wl,
+                    evaluator,
                     t0,
                     trace,
                 ): (i, seed)
@@ -428,8 +407,7 @@ class WarmupManager:
         self,
         blocks:    dict,
         nets:      list,
-        init_area: float,
-        init_wl:   float,
+        evaluator: CostEvaluator,
         t0:        float | None = None,
         trace:     bool = False,
     ) -> list[WarmupResult]:
@@ -446,7 +424,7 @@ class WarmupManager:
             per_strategy_cfg = dataclasses.replace(self._cfg, strategy=name, all_strategies=False)
             try:
                 mgr = WarmupManager(per_strategy_cfg)
-                _, strategy_results, _ = mgr.run(blocks, nets, init_area, init_wl, t0=t0, trace=trace)
+                _, strategy_results, _ = mgr.run(blocks, nets, evaluator, t0=t0, trace=trace)
                 selected = next(r for r in strategy_results if r.is_selected)
                 results.append(selected)
             except Exception as exc:

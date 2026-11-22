@@ -27,7 +27,8 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).parent))
 from spacing       import GRID, compute_block_spacing, snap_to_grid
 from log_setup     import get_logger
-from cost_evaluator import _VDD_NET_IDS, _VSS_NET_IDS
+from cost_evaluator import objective_terms
+from placement_rules import canvas_bound, mirror_anchors, variant_dims as _variant_dims
 
 # =============================================================================
 # 2. CONSTANTS
@@ -133,46 +134,6 @@ logger = get_logger(__name__, DEBUG)
 # =============================================================================
 # 4. ALGORITHM
 # =============================================================================
-
-def _variant_dims(block: dict) -> list[tuple[float, float]]:
-    """Return [(w, h), ...] for every variant of block."""
-    dims = []
-    for v in block.get("variants", []):
-        bb = v.get("main_bbox", {})
-        dims.append((bb.get("x_max", 0.0), bb.get("y_max", 0.0)))
-    return dims if dims else [(0.0, 0.0)]
-
-
-def _canvas_bound(bids: list[str], blocks: dict) -> tuple[float, float]:
-    """
-    Return (U_x, U_y): an upper bound on the canvas that keeps every one-row and
-    every one-column layout inside — the sum of the largest variant dims plus
-    n-1 of the largest spacing. A column of all nodes also covers the stacks forced
-    by a shared symmetry axis (self nodes and pairs), so the model is always feasible.
-    """
-    U_x = sum(max(d[0] for d in _variant_dims(blocks[bid])) for bid in bids)
-    U_y = sum(max(d[1] for d in _variant_dims(blocks[bid])) for bid in bids)
-    spacings = [compute_block_spacing(blocks[bi], blocks[bj])
-                for i, bi in enumerate(bids) for bj in bids[i + 1:]]
-    n_gaps = len(bids) - 1
-    U_x += n_gaps * max((s.x_spacing for s in spacings), default=0.0)
-    U_y += n_gaps * max((s.y_spacing for s in spacings), default=0.0)
-    return max(U_x, 1.0), max(U_y, 1.0)
-
-
-def _mirror_anchor(
-    bids:     list[str],
-    all_dims: dict[str, list[tuple[float, float]]],
-    exclude:  set[str],
-) -> str:
-    """
-    Return the block used to break mirror symmetry: the one with the largest
-    guaranteed (smallest-variant) area. Blocks in `exclude` are skipped unless
-    nothing else is left. Ties go to the first block in `bids`.
-    """
-    candidates = [b for b in bids if b not in exclude] or list(bids)
-    return max(candidates, key=lambda b: min(wd * ht for wd, ht in all_dims[b]))
-
 
 def _mirror_positions(
     positions: dict[str, tuple[float, float]],
@@ -339,8 +300,8 @@ def _solve_mip_gurobi(
     evaluator/observer (both optional): when observer has a `record` method
     (lib/cost_trace.TraceObserver), a Gurobi MIPSOL callback is registered
     that reconstructs positions from each new incumbent and re-scores them
-    with `evaluator.evaluate_breakdown()` — never Gurobi's own objective
-    value, which is a different linearized formula (no AR term).
+    with `evaluator.evaluate_breakdown()` (same formula as the objective,
+    without Gurobi's phantom W/H, OPEN-029).
     """
     try:
         import gurobipy as gp
@@ -354,7 +315,7 @@ def _solve_mip_gurobi(
 
     n = len(bids)
     bid_set = set(bids)
-    U_x, U_y = _canvas_bound(bids, blocks)
+    U_x, U_y = canvas_bound(bids, blocks)
 
     m = gp.Model("analog_placement")
     if params.debug:
@@ -535,22 +496,10 @@ def _solve_mip_gurobi(
     x_hi: dict[int, Any] = {}
     y_lo: dict[int, Any] = {}
     y_hi: dict[int, Any] = {}
-    hpwl_bids: dict[int, list[str]] = {}   # ei → bids for warm-start computation
+    terms = objective_terms(nets, bid_set, use_power_rails)
+    hpwl_bids = terms.hpwl_bids   # ei → bids, also for the warm-start computation
 
-    for ei, net in enumerate(nets):
-        if net.get("net_type") == "power":
-            continue
-        net_bids: list[str] = []
-        for pin in net.get("pins", []):
-            if pin.startswith("B"):
-                parts = pin[1:].split("_", 1)
-                nbid = parts[0] if parts else ""
-                if nbid in bid_set and nbid not in net_bids:
-                    net_bids.append(nbid)
-        if len(net_bids) < 2:
-            continue
-
-        hpwl_bids[ei] = net_bids
+    for ei, net_bids in hpwl_bids.items():
         x_lo[ei] = m.addVar(lb=0.0,         name=f"xlo_{ei}")
         x_hi[ei] = m.addVar(lb=0.0, ub=U_x, name=f"xhi_{ei}")
         y_lo[ei] = m.addVar(lb=0.0,         name=f"ylo_{ei}")
@@ -580,21 +529,6 @@ def _solve_mip_gurobi(
     #   would reward absolute height and let the solver stretch H to lift VDD pins.
     # VSS pins: +y_pin → exact distance to the bottom rail (all y >= 0).
     # Both are >= 0 by the boundary constraints, so the term stays linear.
-    vdd_pins: list[tuple[str, str]] = []   # (bid, pin_name)
-    vss_pins: list[tuple[str, str]] = []
-    if use_power_rails:
-        for net in nets:
-            nid = net.get("net_id", "").upper()
-            if nid not in _VDD_NET_IDS and nid not in _VSS_NET_IDS:
-                continue
-            for pin in net.get("pins", []):
-                if not pin.startswith("B"):
-                    continue
-                bid, _, pname = pin[1:].partition("_")
-                if bid not in bid_set:
-                    continue
-                (vdd_pins if nid in _VDD_NET_IDS else vss_pins).append((bid, pname))
-
     def _pin_y_expr(bid: str, pname: str):
         variants = blocks[bid].get("variants", [])
         if not s[bid]:
@@ -606,34 +540,27 @@ def _solve_mip_gurobi(
         )
 
     power_proximity_expr = gp.LinExpr()
-    for bid, pname in vdd_pins:
+    for bid, pname in terms.vdd_pins:
         power_proximity_expr += H - _pin_y_expr(bid, pname)
-    for bid, pname in vss_pins:
+    for bid, pname in terms.vss_pins:
         power_proximity_expr += _pin_y_expr(bid, pname)
-    n_power_bids = len(vdd_pins) + len(vss_pins)
+    n_power_bids = terms.n_rail_pins
 
     # Mirror symmetry breaking. Every feasible placement has a mirror image about
     # x = W/2 (and about y = H/2) with identical ILP cost, so B&B would explore
     # every layout twice. Locking one block's centre to one half of the canvas
     # keeps exactly one of the two images. The cut is only valid when the model is
     # mirror-invariant along that axis; otherwise it could remove the optimum.
-    #   x: sym_left (pair[0] left of its axis) is not mirror-invariant, and already
-    #      breaks the x-mirror on its own → anchor only when there are no pairs.
-    #      Self-symmetric blocks sit centred on an axis, often near W/2, where the
-    #      cut is weakest, so they are only picked when nothing else is left.
-    #   y: VDD-top / VSS-bottom rail terms already break the y-mirror → anchor
-    #      only without rail terms, and only when every symmetric pair has
-    #      identical variant dims (y[a] == y[b] is mirror-invariant only if h[a] == h[b]).
+    # Conditions and block choice: placement_rules.mirror_anchors.
     anchor_x: str | None = None
     anchor_y: str | None = None
-    if params.break_mirror_symmetry and n >= 2:
-        if not sym_pair_skip:
-            self_sym = {str(ss) for g in sym_groups for ss in g.get("self_symmetric", [])}
-            anchor_x = _mirror_anchor(bids, all_dims, self_sym)
-            m.addConstr(2 * x[anchor_x] + w[anchor_x] <= W, name=f"mirror_x_{anchor_x}")
-        if n_power_bids == 0 and all(all_dims[a] == all_dims[b] for a, b in sym_pair_skip):
-            anchor_y = _mirror_anchor(bids, all_dims, set())
-            m.addConstr(2 * y[anchor_y] + h[anchor_y] <= H, name=f"mirror_y_{anchor_y}")
+    if params.break_mirror_symmetry:
+        anchor_x, anchor_y = mirror_anchors(
+            {bid: blocks[bid] for bid in bids}, sym_groups, n_power_bids > 0)
+    if anchor_x is not None:
+        m.addConstr(2 * x[anchor_x] + w[anchor_x] <= W, name=f"mirror_x_{anchor_x}")
+    if anchor_y is not None:
+        m.addConstr(2 * y[anchor_y] + h[anchor_y] <= H, name=f"mirror_y_{anchor_y}")
     logger.debug("ILP mirror-break anchors: x=%s  y=%s", anchor_x, anchor_y)
 
     # Objective

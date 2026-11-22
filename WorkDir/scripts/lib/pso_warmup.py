@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+from cost_evaluator import CostEvaluator
 from warmup_manager import WarmupStrategy, register_strategy
 from log_setup      import get_logger
 
@@ -64,15 +65,13 @@ class PSOWarmup(WarmupStrategy):
         blocks: dict,
         nets:   list,
         seed:   int,
+        evaluator: CostEvaluator,
         t0:     float | None = None,
         trace:  bool = False,
-        init_area: float = 1.0,
-        init_wl:   float = 1.0,
     ) -> dict[str, tuple[float, float, float, float]]:
         import random
         from pso_topology  import PSOTopology
         from pso_optimizer import PSOOptimizer, PSOConfig
-        from cost_evaluator import CostEvaluator
         from sa_optimizer   import SAConfig
         from ilp_optimizer  import _variant_dims
 
@@ -84,11 +83,6 @@ class PSOWarmup(WarmupStrategy):
 
         topo = PSOTopology(valid_blocks, nets, sym_groups=self._sym_groups or None)
         topo.seed(valid_blocks, mode="random")
-
-        # Scale-neutral evaluator: PSO only needs relative cost deltas to rank
-        # particles, not absolute normalization. The raw area/HPWL/AR fields
-        # used for tracing are unaffected by this scale.
-        evaluator = CostEvaluator(valid_blocks, nets, 1.0, 1.0)
 
         pso_cfg = PSOConfig(
             swarm_size    = PSO_WARMUP_SWARM_SIZE,
@@ -102,16 +96,6 @@ class PSOWarmup(WarmupStrategy):
             observer = self._trace_observer
 
         PSOOptimizer(topo, evaluator, SAConfig(), observer=observer, pso_config=pso_cfg).run()
-
-        if self._trace_observer is not None:
-            # observer.record() ran through the scale-neutral (1.0/1.0)
-            # `evaluator` above, so recorded "cost" fields are on a different
-            # scale than the ILP-optimizer samples appended after this warmup
-            # phase. area/HPWL/AR are scale-independent — only "cost" needs
-            # rescaling onto the pipeline's real init_area/init_wl.
-            real_evaluator = CostEvaluator(valid_blocks, nets, init_area, init_wl)
-            for s in self._trace_observer.samples:
-                s["cost"] = real_evaluator.rescale_cost(s["area_um2"], s["hpwl_um"], s["aspect_ratio"])
 
         self._variant_map = topo.get_variant_map()
         final_pos = topo.decode()   # {bid: (x, y)} — used as-is, no row-pack

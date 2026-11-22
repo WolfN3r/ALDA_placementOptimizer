@@ -68,36 +68,74 @@ class CostBreakdown:
 
 
 # =============================================================================
+# OBJECTIVE TERMS (shared by CostEvaluator and the ILP)
+# =============================================================================
+
+@dataclass
+class ObjectiveTerms:
+    hpwl_bids: dict[int, list[str]]      # net index → its blocks (≥ 2)
+    vdd_pins:  list[tuple[str, str]]     # (bid, pin name)
+    vss_pins:  list[tuple[str, str]]
+
+    @property
+    def n_rail_pins(self) -> int:
+        return len(self.vdd_pins) + len(self.vss_pins)
+
+
+def objective_terms(nets: list, bids, use_power_rails: bool) -> ObjectiveTerms:
+    """
+    Which nets and pins the objective counts.
+
+    HPWL: power nets are excluded — they connect to most blocks and are served by the
+    power grid, not individual wires. Rails: a device's bulk *and* source may both tie to
+    the same rail net — each is an independent physical connection, so each pin gets its
+    own term rather than collapsing every power-tied pin on a block into one pull.
+    """
+    terms = ObjectiveTerms({}, [], [])
+    for ei, net in enumerate(nets):
+        pins = [pin[1:].partition("_") for pin in net.get("pins", []) if pin.startswith("B")]
+        pins = [(bid, pname) for bid, _, pname in pins if bid in bids]
+        if net.get("net_type") != "power":
+            net_bids = list(dict.fromkeys(bid for bid, _ in pins))
+            if len(net_bids) >= 2:
+                terms.hpwl_bids[ei] = net_bids
+        if use_power_rails:
+            nid = net.get("net_id", "").upper()
+            if nid in _VDD_NET_IDS:
+                terms.vdd_pins.extend(pins)
+            elif nid in _VSS_NET_IDS:
+                terms.vss_pins.extend(pins)
+    return terms
+
+
+# =============================================================================
 # EVALUATOR
 # =============================================================================
 
 class CostEvaluator:
     """
-    Scores a decoded placement.
+    Scores a decoded placement with exactly the ILP objective (_solve_mip_gurobi), in µm:
 
-    cost = W_area × (bbox_area / init_area)
-         + W_wl   × (hpwl / init_wl)          [skipped when init_wl == 0]
-         + W_ar   × (aspect_ratio − target_ar)²
+    cost = W_area × (W + H)
+         + W_wl / n_nets × Σ HPWL (block centres; non-power nets with ≥ 2 blocks)
+         + W_wl / n_rail_pins × Σ (VDD: H − y_pin, VSS: y_pin)     [with power rails]
+         + W_ar × max(0, W − t·H, H − t·W)                         [t = target AR]
 
-    Normalization by init_area and init_wl is mandatory — without it the area
-    term (O(10⁴ µm²)) overwhelms the AR term (O(1)) and SA cannot be calibrated.
+    W and H are the real extent of the layout (the MILP's own W/H can be larger, OPEN-029).
     """
 
     def __init__(
         self,
         blocks:          dict,
         nets:            list,
-        init_area:       float,
-        init_wl:         float,
         weights:         CostWeights | None = None,
         use_power_rails: bool = True,
     ) -> None:
         self._blocks          = blocks
         self._nets            = nets
-        self._init_area       = init_area
-        self._init_wl         = init_wl
         self._w               = weights or CostWeights()
         self._use_power_rails = use_power_rails
+        self._terms           = objective_terms(nets, blocks, use_power_rails)
 
     # ------------------------------------------------------------------
     def evaluate(
@@ -105,57 +143,71 @@ class CostEvaluator:
         positions: dict[str, tuple[float, float]],
         variant_map: dict[str, int] | None = None,
     ) -> float:
-        """Compute normalized cost for a decoded placement.
+        """Compute the cost of a decoded placement.
 
         variant_map should be the topology's current get_variant_map() —
         the live, per-candidate variant selection for composite/grouped
         blocks. Without it, composite blocks fall back to their frozen
         construction-time is_used flag (see resolve_variant()).
         """
-        return self.evaluate_breakdown(positions, variant_map).cost
+        if not positions:
+            return 0.0
+        vm = variant_map or {}
+        variants: dict[str, dict] = {}
+        centres: dict[str, tuple[float, float]] = {}
+        x_min = y_min = float("inf")
+        x_max = y_max = float("-inf")
+        for bid, (bx, by) in positions.items():
+            variant = self._active_variant(self._blocks.get(bid, {}), bid, vm)
+            bb = variant.get("main_bbox", {})
+            w, h = bb.get("x_max", 0.0), bb.get("y_max", 0.0)
+            variants[bid] = variant
+            centres[bid] = (bx + w / 2.0, by + h / 2.0)
+            x_min, y_min = min(x_min, bx), min(y_min, by)
+            x_max, y_max = max(x_max, bx + w), max(y_max, by + h)
+        W, H = x_max - x_min, y_max - y_min
+
+        hpwl = 0.0
+        for net_bids in self._terms.hpwl_bids.values():
+            pts = [centres[b] for b in net_bids if b in centres]   # partial placements (traces)
+            if len(pts) >= 2:
+                xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+                hpwl += (max(xs) - min(xs)) + (max(ys) - min(ys))
+
+        def _pin_y(bid: str, pname: str) -> float:
+            return positions[bid][1] + variants[bid].get("pin_positions", {}).get(pname, {}).get("y", 0.0)
+
+        rails = (sum(y_max - _pin_y(b, p) for b, p in self._terms.vdd_pins if b in positions)
+                 + sum(_pin_y(b, p) - y_min for b, p in self._terms.vss_pins if b in positions))
+
+        w = self._w
+        t = w.target_aspect_ratio
+        cost  = w.area_weight * (W + H)
+        cost += w.wirelength_weight / max(len(self._terms.hpwl_bids), 1) * hpwl
+        cost += w.wirelength_weight / max(self._terms.n_rail_pins, 1) * rails
+        cost += w.aspect_ratio_weight * max(0.0, W - t * H, H - t * W)
+        return cost
 
     def evaluate_breakdown(
         self,
         positions: dict[str, tuple[float, float]],
         variant_map: dict[str, int] | None = None,
     ) -> CostBreakdown:
-        """Same as evaluate(), but also returns the raw area/HPWL/AR terms.
+        """Same as evaluate(), but also returns the raw area/HPWL/AR metrics.
 
         Used by cost-over-time tracing (lib/cost_trace.py) so a trace can
         log the physical breakdown, not just the combined scalar.
         """
-        vm   = variant_map or {}
-        area = self._bbox_area(positions, vm)
-        wl   = self._hpwl(positions, vm)
-        ar   = self._aspect_ratio(positions, vm)
-
-        cost  = self._w.area_weight * (area / self._init_area)
-        if self._init_wl > 0.0:
-            cost += self._w.wirelength_weight * (wl / self._init_wl)
-        if self._w.aspect_ratio_weight > 0.0:
-            cost += self._w.aspect_ratio_weight * (ar - self._w.target_aspect_ratio) ** 2
-        return CostBreakdown(area_um2=area, hpwl_um=wl, aspect_ratio=ar, cost=cost)
-
-    def rescale_cost(self, area_um2: float, hpwl_um: float, aspect_ratio: float) -> float:
-        """Recompute the combined cost for an already-measured breakdown
-        against this evaluator's own init_area/init_wl/weights.
-
-        Used to renormalize trace samples recorded by a *different*,
-        scale-neutral CostEvaluator (e.g. an SA/PSO warmup's search
-        evaluator, deliberately built with init_area=init_wl=1.0 so search
-        acceptance only sees relative deltas) onto this evaluator's real
-        normalization — without recomputing geometry, since area/HPWL/AR
-        are scale-independent physical quantities.
-        """
-        cost = self._w.area_weight * (area_um2 / self._init_area)
-        if self._init_wl > 0.0:
-            cost += self._w.wirelength_weight * (hpwl_um / self._init_wl)
-        if self._w.aspect_ratio_weight > 0.0:
-            cost += self._w.aspect_ratio_weight * (aspect_ratio - self._w.target_aspect_ratio) ** 2
-        return cost
+        vm = variant_map or {}
+        return CostBreakdown(
+            area_um2     = self._bbox_area(positions, vm),
+            hpwl_um      = self._hpwl(positions, vm),
+            aspect_ratio = self._aspect_ratio(positions, vm),
+            cost         = self.evaluate(positions, vm),
+        )
 
     # ------------------------------------------------------------------
-    # Internal cost terms
+    # Physical metrics (reported, not part of the cost)
     # ------------------------------------------------------------------
 
     def _bbox_area(

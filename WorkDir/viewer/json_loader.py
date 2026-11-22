@@ -295,9 +295,8 @@ def load(path: str | Path) -> PlacementData:
                     chip_power_rails=_extract_chip_rails(_pb_raw),
                     warmup_strategy=str(run_raw.get("warmup_strategy", "")),
                 ))
-            # final_cost is directly comparable across runs — every pair shares
-            # the same a-priori contour-baseline normalization (see
-            # 101_placementOptimizer.py::USE_CONTOUR_BASELINE). Ties (e.g. ILP
+            # final_cost is directly comparable across runs — every pair is scored
+            # with the same absolute objective (CostEvaluator). Ties (e.g. ILP
             # warmup variants converging to the same cost) break on speed.
             parsed_runs.sort(key=lambda r: (r.final_cost, r.t_total_ms))
             all_placement_results = parsed_runs

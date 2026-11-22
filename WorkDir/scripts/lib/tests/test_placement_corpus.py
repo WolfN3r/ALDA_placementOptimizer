@@ -57,7 +57,6 @@ g011 = _load("011_netlisBlocksGenerator.py", "g011_corpus")
 g012 = _load("012_pdkDeviceGenerator.py", "g012_corpus")
 o101 = _load("101_placementOptimizer.py", "o101_corpus")
 o101.WARMUP_N_RUNS = 0
-o101.USE_CONTOUR_BASELINE = False
 o101.SA_MAX_ITER = 3000
 o101.PSO_CONFIG = o101.PSOConfig(max_iter=300)
 o101.RUN_MODE = ""
