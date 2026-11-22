@@ -415,6 +415,19 @@ def _external_nets(bids: list, by_id: dict, top_ports: list, rail: str) -> set:
     return {n for n in nets if n != rail and (n in outside or n in top_ports)}
 
 
+def _near_taps(pdk: dict, variants: list) -> list:
+    """Variants whose devices are all within the PDK's tap distance of their ring (latch-up);
+    all of them when there is none."""
+    def half_side(v: dict) -> float:
+        o = v["guard_ring"]["opening"]
+        return min(o["x_max"] - o["x_min"], o["y_max"] - o["y_min"]) / 2
+    near = [v for v in variants if half_side(v) <= pdk["layout_policy"]["tap_distance_max"]]
+    if not near:
+        logger.warning("Structure: every variant has devices farther than %g um from the ring tap",
+                       pdk["layout_policy"]["tap_distance_max"])
+    return near or variants
+
+
 def _routed(pdk: dict, variants: list, members: list, rail: str, external: set) -> list:
     """Every variant with its in-block routing (lib/block_router; size, ring and orientation
     may change). Unroutable variants are dropped; if none routes, the unrouted ones stay."""
@@ -422,6 +435,7 @@ def _routed(pdk: dict, variants: list, members: list, rail: str, external: set) 
     if not routed:
         logger.warning("Structure %s: no variant routable, kept unrouted", [m["block_id"] for m in members])
         routed = variants
+    routed = _near_taps(pdk, routed)
     for i, v in enumerate(routed):
         v["is_used"] = i == 0
         if v.get("guard_ring"):
