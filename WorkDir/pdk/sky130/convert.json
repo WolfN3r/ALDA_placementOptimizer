@@ -75,7 +75,11 @@
             "_comment": "HV (hvi) devices in n-well: n-well and hvi are one rectangle over the ring (nwell.9, difftap.19; as the PDK PCell's own ring)."}},
           "p_ring_hv": {"implant": "psdm", "for": [], "fill": [{"name": "hvi", "layer": "@hvi"}], "@set": {
             "sample": "sky130_fd_pr__nfet_g5v0d10v5",
-            "_comment": "HV (hvi) devices in the substrate: hvi covers the ring (difftap.22), as the PDK PCell's own ring and magic draw it (user 2026-11-22)."}}
+            "_comment": "HV (hvi) devices in the substrate: hvi covers the ring (difftap.22), as the PDK PCell's own ring and magic draw it (user 2026-11-22)."}},
+          "dnw_frame": {"implant": "nsdm", "for": [], "@set": {
+            "_comment": "Deep n-well around p-rings (isolated NMOS): n-well frame 1.43 wide (nwell.6 1.03 inside + nwell.5 0.4 outside the dnwell edge) with the n-tap ring in its middle; holes = the p-rings' p-wells. Fixed fills, relative to the tap ring's outer edge. wall: n-well between two p-wells, 0.84 (nwell.1) + 0.01, since magic's GDS input closes p-well gaps up to 0.84 and would extract both wells as one (measured 2026-11-22).",
+            "frame": {"around": "p_ring", "tap_to_well": 0.13, "wall": 0.85, "tap_inside": 0.60}},
+            "fill": [{"name": "nwell", "layer": "@nwell", "enclosure": 0.60, "holes": true}, {"name": "dnwell", "layer": "@dnwell", "enclosure": 0.20}]}
         },
         "pcell": "guard_ring_gen",
         "fixed": {"implant_type": "{implant}", "con_lev": "metal1"},

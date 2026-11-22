@@ -6,12 +6,15 @@ Sources of expected values (never the code under test):
   [RULE] SkyWater periphery rules (periphery.csv): nwell.2a 1.27, nwell.8 2.0, n/psd.2 0.38,
          n/psd.5b 0.125, difftap.10 0.18, difftap.11 0.13, difftap.19 0.33, difftap.20 0.43,
          difftap.22 0.18, hvi.2a 0.70, hvi.5 0.70, dnwell.3 6.3, nwell.5 0.4, nwell.7 4.5,
-         pwres.2 W = 2.65; m3.2 0.30; capm.11 1.34 (magic), capm.3 0.14
+         pwres.2 W = 2.65; m3.2 0.30; capm.11 1.34 (magic)
   [GEO]  a gap is measured between the outer edges of two blocks: p-ring edge = psdm (0.125
          beyond its tap), n-ring edge = n-well, HV ring edge = hvi, riso edge = n-well (0.4
-         outside its deep n-well), MIM edge = met3 (0.14 outside capm)
+         outside its deep n-well), MIM edge = met3 (the
+         PCell draws it 0.20 outside capm on three sides, 1.66 on the fourth)
   [NET]  the netlist text below
-  [USER] 2026-11-22: smallest gap that passes DRC, no margin
+  [USER] 2026-11-22: smallest gap that passes DRC, no margin; deep n-well on the netlist's VDD
+  [MAGIC] sky130A.tech, cifinput "layer pwell": p-tap grown 0.13, gaps up to 2 x 0.42 closed -> an
+         n-well wall of exactly 0.84 (nwell.1) vanishes in extraction, 0.85 does not (measured 2026-11-22)
 """
 import copy
 import importlib.util
@@ -195,7 +198,7 @@ def _sp(a, b):
     ("n_ring", "n_ring", 1.27), ("p_ring", "p_ring", 0.38), ("p_ring", "n_ring", 0.30),       # nwell.2a, n/psd.2, m3.2
     ("n_ring_hv", "n_ring", 2.0), ("n_ring_hv", "p_ring", 0.43 - 0.125),
     ("p_ring_hv", "p_ring_hv", 0.70), ("p_ring_hv", "n_ring", 0.70),
-    ("n_ring", "cap", 1.34 - 0.14), ("p_ring", "cap", 1.34 - 0.14),                           # capm.11
+    ("n_ring", "cap", 1.34 - 0.20), ("p_ring", "cap", 1.34 - 0.20),                           # capm.11
     ("riso", "riso", 6.3 - 2 * 0.4), ("riso", "n_ring", 4.5 - 0.4),
     ("n_ring+p_ring", "riso", 4.5 - 0.4), ("n_ring+p_ring", "n_ring", 1.27),                  # T9: worst member
 ])
@@ -272,6 +275,83 @@ def test_t11_final_placement_keeps_every_ring_gap(netlist, pair):
         for b in bids[i + 1:]:
             need = compute_block_spacing({"spacing_key": key[a]}, {"spacing_key": key[b]}).x_spacing
             assert _dist(rects[a], rects[b]) >= need - 2e-6, (a, key[a], b, key[b], need)
+
+
+# ── Phase 4: deep n-well NMOS ─────────────────────────────────────────────────
+
+N = f"{PR}nfet_01v8 W=4 L=0.5 nf=2 m=2"
+NSF = f"""* NMOS source follower, bulk = source
+.subckt nsf vin vout vbn vdd vss
+XMn1 vdd vin vout vout {N}
+XMn2 vout vbn vss vss {N}
+.ends nsf
+"""
+NPAIR = f"""* cascode mirror, cascode bulks on their own sources (C1 with NMOS)
+.subckt c1n iref iout vbc vdd vss
+XMn1 n1 iref vss vss {N}
+XMn2 n2 iref vss vss {N}
+XMn3 iref vbc n1 n1 {N}
+XMn4 iout vbc n2 n2 {N}
+.ends c1n
+"""
+NSF_TWO_SUPPLIES = NSF.replace("vdd vss\nXMn1", "vdd vdda vss\nXMp9 vdda vin vdda vdda " + P + "\nXMn1").replace(".ends nsf", "XMp8 x vin vdd vdd " + P + "\nXMn7 x vbn vss vss " + N + "\n.ends nsf")
+# [RULE] tap to n-well 0.13 (difftap.11), ring edge 0.125 beyond its tap, frame 1.03 + 0.4 wide
+# (nwell.6, nwell.5): the box grows by 0.13 - 0.125 + 1.43 on each side
+BAND = 0.13 - 0.125 + 1.03 + 0.4
+WALL = 0.85 + 2 * (0.13 - 0.125)        # [MAGIC] p-ring edge to p-ring edge
+
+
+def _framed(data):
+    return [(g, v) for g in data["groups"] for v in g.get("matching_variants") or []
+            if any(r["ring"] == "dnw_frame" for r in v.get("guard_rings") or [])]
+
+
+def test_t12_source_follower_gets_a_deep_n_well(tmp_path_factory):
+    # Regression OPEN-045 (bulk_aware_wells D3): an NMOS with bulk off ground was an error. [NET][USER][RULE]
+    d = _run(NSF, tmp_path_factory)
+    names = {b["block_id"]: b["inst"] for b in d["blocks"]}
+    got = _framed(d)
+    assert {tuple(names[b] for b in g["block_ids"]) for g, _ in got} == {("xmn1",)}     # xmn2: bulk vss, no frame
+    for g, v in got:
+        ring, frame = v["guard_rings"]
+        assert (ring["ring"], ring["tie"].lower(), frame["tie"].lower()) == ("p_ring", "vout", "vdd")
+        for a in "xy":
+            assert ring["bbox"][f"{a}_min"] == pytest.approx(BAND, abs=TOL)
+        assert v["width_um"] == pytest.approx(ring["bbox"]["x_max"] + BAND, abs=TOL)
+        assert v["height_um"] == pytest.approx(ring["bbox"]["y_max"] + BAND, abs=TOL)
+        assert g["spacing_key"] == "sky130:dnw_frame"
+        pins = {(p["net"].lower(), p["side"]) for p in v["routing"]["power_pins"]}
+        assert {("vdd", s) for s in ("left", "right", "top", "bottom")} <= pins
+
+
+def test_t13_wells_of_one_group_share_the_deep_n_well(tmp_path_factory):
+    # [USER][MAGIC] wells n1, n2 (bulks off ground) and vss of one group: one frame, p-rings apart by
+    # the n-well wall, every ring on its own bulk
+    d = _run(NPAIR, tmp_path_factory)
+    got = [v for _, v in _framed(d) if len(v["guard_rings"]) > 2]
+    assert got
+    for v in got:
+        rings, frames = [r for r in v["guard_rings"] if r["ring"] == "p_ring"], [r for r in v["guard_rings"] if r["ring"] == "dnw_frame"]
+        assert len(frames) == 1 and {r["tie"].lower() for r in rings} == {"vss", "n1", "n2"}
+        box = lambda r: tuple(r["bbox"][k] for k in ("x_min", "y_min", "x_max", "y_max"))
+        dists = [_dist(box(a), box(b)) for i, a in enumerate(rings) for b in rings[i + 1:]]
+        assert min(dists) == pytest.approx(WALL, abs=TOL)
+        for r in rings:
+            assert min(box(r)[0], box(r)[1], v["width_um"] - box(r)[2], v["height_um"] - box(r)[3]) >= BAND - TOL
+
+
+def test_t12_two_supplies_is_an_error(tmp_path):
+    # [USER] the frame goes to the netlist's only VDD; with two there is no default
+    f = tmp_path / "n.spice"
+    f.write_text(NSF_TWO_SUPPLIES)
+    with pytest.raises(ValueError, match="(?i)vdd.*vdda|vdda.*vdd"):
+        g012.run(str(f), 1)
+
+
+def test_t12_block_next_to_a_deep_n_well():
+    # [RULE][GEO] dnwell.3 6.3 and nwell.7 4.5, n-well 0.4 outside the deep n-well
+    assert _sp("dnw_frame", "dnw_frame").x_spacing == pytest.approx(6.3 - 0.8, abs=TOL)
+    assert _sp("dnw_frame", "n_ring").x_spacing == pytest.approx(4.5 - 0.4, abs=TOL)
 
 
 # ── Phase 5: latch-up ─────────────────────────────────────────────────────────

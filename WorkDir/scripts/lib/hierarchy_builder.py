@@ -669,7 +669,7 @@ def build_composite_blocks(
             "power_rail": power_rail,
         }
         if spacing_keys:
-            composite_entry["spacing_key"] = MIXED_TYPE_SEP.join(spacing_keys)
+            composite_entry["spacing_key"] = group.get("spacing_key") or MIXED_TYPE_SEP.join(spacing_keys)
         composite_list.append(composite_entry)
         excluded_ids.update(member_bids)
         logger.info(

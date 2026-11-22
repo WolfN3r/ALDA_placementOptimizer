@@ -160,7 +160,11 @@ def build_block(ly, cells: _Cells, pdk: dict, variant: dict, by_id: dict, name: 
         cell.insert(pya.DCellInstArray(rid, t))
         tap = pya.Region(ly.cell(rid).begin_shapes_rec(ly.layer(*r["tap_layer"]))).bbox().to_dtype(ly.dbu).transformed(t)
         for f in r["fill"]:
-            cell.shapes(ly.layer(*f["layer"])).insert(tap.enlarged(f["enclosure"], f["enclosure"]))
+            area = pya.Region(tap.enlarged(f["enclosure"], f["enclosure"]).to_itype(ly.dbu))
+            if f.get("holes"):              # deep n-well frame: the p-wells inside
+                for h in ring["holes"]:
+                    area -= pya.Region(pya.DBox(h["x_min"], h["y_min"], h["x_max"], h["y_max"]).to_itype(ly.dbu))
+            cell.shapes(ly.layer(*f["layer"])).insert(area)
     routing = variant.get("routing")
     if routing:                         # lib/block_router: shapes in the variant frame, pins with net labels
         rl = pdk["routing"]

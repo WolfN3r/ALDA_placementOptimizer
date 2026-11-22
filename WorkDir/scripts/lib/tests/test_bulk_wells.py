@@ -459,11 +459,11 @@ def test_b11_pipeline_places_multi_well_block(tmp_path_factory, text, members, w
 
 # ── B10: NMOS with bulk ≠ VSS ─────────────────────────────────────────────────
 
-def test_b10_nmos_own_bulk_is_error(tmp_path):
-    # [D3] no isolated p-well (deep n-well) structure exists → error naming device and bulk net
+def test_b10_nmos_own_bulk_gets_a_deep_n_well(tmp_path):
+    # [D3] was an error; user 2026-11-22 (plans/sky130_rings_and_spacing.md Q4): built in a deep
+    # n-well, its p-ring on its own bulk (details: test_sky_rings_spacing T12)
     f = tmp_path / "e2.spice"
     f.write_text(NMOS_OWN_BULK)
-    with pytest.raises(ValueError) as e:
-        g012.run(str(f), 1)
-    msg = e.value.args[0].lower()
-    assert "xmn1" in msg and "vout" in msg
+    d = g012.run(str(f), 1)
+    v = next(v for v in _group_of(d, {"xmn1"})["matching_variants"] if v["is_used"])
+    assert {r["ring"]: r["tie"].lower() for r in v["guard_rings"]} == {"p_ring": "vout", "dnw_frame": "vdd"}

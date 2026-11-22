@@ -180,6 +180,8 @@ class Lab:
     def ring_sample(self, ring: str) -> str:
         """The model drawn in this ring wherever the ring itself is measured."""
         r = self.spec["guard_rings"][ring]
+        if "frame" in r:
+            return self.ring_sample(r["frame"]["around"])
         return r["sample"] if "sample" in r else self.spec["drc_samples"][r["for_class"][0]]["model"]
 
     def ringed_models(self) -> list:
@@ -229,6 +231,41 @@ def add_ring(lab: Lab, parent, ring: str, content, clr: dict, grw: float, fill_e
         parent.shapes(lab.ly.layer(*f["layer"])).insert(fb)
         bb = bb + fb
     return bb
+
+
+def add_frame(lab: Lab, parent, ring: str, wells: list) -> None:
+    """Deep n-well frame (spec "frame") around the p-wells of the ring-in-substrate structures
+    at `wells` (DBoxes of their outer edges): tap ring, n-well with the p-wells as holes, deep n-well."""
+    r = lab.spec["guard_rings"][ring]
+    hole = snap(r["frame"]["tap_to_well"] - ring_inset(lab, r["frame"]["around"]), lab.spec["grid"])
+    holes = [w.enlarged(hole, hole) for w in wells]
+    inner = pya.DBox()
+    for h in holes:
+        inner = inner + h
+    gap = r["frame"]["tap_inside"]
+    opening = inner.enlarged(gap, gap)
+    env = {"IW": snap(opening.width(), lab.spec["grid"]), "IL": snap(opening.height(), lab.spec["grid"]), "GRW": r["grw_nominal"]}
+    cid = lab.variant(r["pcell"], {**r["fixed"], **{k: round(ev(v, env), 6) for k, v in r["map"].items()}})
+    t = pya.DTrans(opening.left - ev(r["opening"]["x0"], env), opening.bottom - ev(r["opening"]["y0"], env))
+    parent.insert(pya.DCellInstArray(cid, t))
+    tap = layer_bbox(lab, lab.ly.cell(cid), r["tap_layer"]).transformed(t)
+    for f in r["fill"]:
+        reg = pya.Region(tap.enlarged(f["enclosure"], f["enclosure"]).to_itype(lab.ly.dbu))
+        if f.get("holes"):
+            for h in holes:
+                reg -= pya.Region(h.to_itype(lab.ly.dbu))
+        parent.shapes(lab.ly.layer(*f["layer"])).insert(reg)
+
+
+def fx_frame_wall(lab: Lab, ring: str) -> int:
+    """Two structures (two p-wells) in one deep n-well, apart by the spec's n-well wall."""
+    f = lab.spec["guard_rings"][ring]["frame"]
+    hole = f["tap_to_well"] - ring_inset(lab, f["around"])
+    cell = lab.new_cell()
+    a = place(lab, cell, structure(lab, f["around"]), 0.0, 0.0)
+    b = place(lab, cell, structure(lab, f["around"]), snap(a.right + f["wall"] + 2 * hole, lab.spec["grid"]), 0.0)
+    add_frame(lab, cell, ring, [a, b])
+    return cell.cell_index()
 
 
 def _generous_clr() -> dict:
@@ -576,10 +613,13 @@ def structure(lab: Lab, name: str, edge: bool = False) -> int:
     if (name, edge) not in lab._structs:
         cell = lab.new_cell("S")
         if name in lab.spec["guard_rings"]:
-            model = lab.ring_sample(name)
-            t = lab.tight["models"][model]
-            b = place(lab, cell, lab.device(model), 0.0, 0.0)
-            add_ring(lab, cell, name, b, t["clearance"], *lab.tight["rings"][name])
+            r = lab.spec["guard_rings"][name]
+            if "frame" in r:
+                add_frame(lab, cell, name, [place(lab, cell, structure(lab, r["frame"]["around"]), 0.0, 0.0)])
+            else:
+                model = lab.ring_sample(name)
+                b = place(lab, cell, lab.device(model), 0.0, 0.0)
+                add_ring(lab, cell, name, b, lab.tight["models"][model]["clearance"], *lab.tight["rings"][name])
             if edge:
                 e = lab.spec["block_edge"]
                 bb = cell.dbbox()
@@ -626,6 +666,8 @@ def phase1_scans(lab: Lab) -> dict:
     """key -> (lo, hi, builder(value) -> cell index)."""
     scans: dict = {}
     for ring, r in lab.spec["guard_rings"].items():
+        if "frame" in r:            # fixed by rules, checked in verify
+            continue
         model = lab.ring_sample(ring)
         grw, fill = _ring_nominal(lab, ring)
         scans[f"grw_min/{ring}"] = (grw, _RANGE_GRW_MAX, lambda v, m=model, f=fill:
@@ -864,6 +906,7 @@ def verify(lab: Lab, pdk: dict) -> dict:
             jobs.append((f"structure_gap/{key}", fx_struct_gap(lab, sa, sb, g["min"])))
         if sa == sb and "shared_edge_gap" in g:
             jobs.append((f"shared_edge/{key}", fx_struct_gap(lab, sa, sb, g["shared_edge_gap"])))
+    jobs += [(f"frame_wall/{n}", fx_frame_wall(lab, n)) for n, r in lab.spec["guard_rings"].items() if "frame" in r]
     for key, g in pdk["block_gap"].items():
         jobs.append((f"block_gap/{key}", fx_struct_gap(lab, *key.split("|"), g["min"], edge=True)))
     fails = run_drc(lab, [c for _, c in jobs], "verify")
@@ -894,6 +937,7 @@ def characterize(spec: dict) -> dict:
         pdk["guard_rings"][ring] = {
             **{k: r[k] for k in ("pcell", "fixed", "map", "opening", "tap_layer", "tap_band", "for_class")},
             "footprint": fit_footprint(lab, r, {}),
+            **({"frame": r["frame"]} if "frame" in r else {}),
         }
     logger.info("footprints fitted: %d devices, %d rings", len(pdk["devices"]), len(pdk["guard_rings"]))
 
@@ -907,9 +951,12 @@ def characterize(spec: dict) -> dict:
     lab.tight = {"rings": {}, "models": {}}
     for ring, r in spec["guard_rings"].items():
         g = pdk["guard_rings"][ring]
-        g["grw_min"] = _min(raw, f"grw_min/{ring}")
-        g["fill"] = [{**f, "enclosure": _min(raw, f"fill_enclosure/{ring}"), "relative_to": "tap_layer"}
-                     for f in r["fill"]]
+        if "frame" in r:
+            g["grw_min"], g["fill"] = r["grw_nominal"], [{**f, "relative_to": "tap_layer"} for f in r["fill"]]
+        else:
+            g["grw_min"] = _min(raw, f"grw_min/{ring}")
+            g["fill"] = [{**f, "enclosure": _min(raw, f"fill_enclosure/{ring}"), "relative_to": "tap_layer"}
+                         for f in r["fill"]]
         lab.tight["rings"][ring] = (g["grw_min"], g["fill"][0]["enclosure"] if g["fill"] else 0.0)
         g["tap_inset"] = ring_inset(lab, ring)
     for model in lab.ringed_models():
@@ -931,7 +978,8 @@ def characterize(spec: dict) -> dict:
             continue
         section, pair = key.split("/", 1)
         sa, sb = pair.split("|")
-        if section == "structure_gap" and sa == sb and sa in spec["guard_rings"]:
+        rings = spec["guard_rings"]
+        if section == "structure_gap" and sa == sb and sa in rings and "frame" not in rings[sa]:
             v["shared_edge_gap"] = shared_edge_gap(lab, sa)
         pdk[section][pair] = v
     for section in ("structure_gap", "block_gap"):       # rules the checkers do not (fully) have
@@ -958,6 +1006,9 @@ def place_diagnostics(pdk: dict, scans: dict, checks: dict) -> None:
         return {"pass_intervals": scans[key]["pass_intervals"], "limited_by": scans[key]["limited_by"]}
 
     for ring, g in pdk["guard_rings"].items():
+        if "frame" in g:
+            g["verification"] = checks[f"frame_wall/{ring}"]
+            continue
         g["scans"] = {"grw_min": diag(f"grw_min/{ring}")}
         if f"fill_enclosure/{ring}" in scans:
             g["scans"]["fill_enclosure"] = diag(f"fill_enclosure/{ring}")

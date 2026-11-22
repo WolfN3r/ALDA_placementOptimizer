@@ -517,6 +517,17 @@ def digital_variant(pdk: dict, rows: list) -> dict:
             "slots": slots, "guard_ring": None, "guard_rings": rings, "is_used": True}
 
 
+def ring_pins(ring: dict, net: str) -> list:
+    """A guard ring's band (met1) as power pins on its four sides."""
+    o, g = ring["opening"], ring["grw"]
+    sides = {"bottom": (o["x_min"] - g, o["y_min"] - g, o["x_max"] + g, o["y_min"]),
+             "top": (o["x_min"] - g, o["y_max"], o["x_max"] + g, o["y_max"] + g),
+             "left": (o["x_min"] - g, o["y_min"], o["x_min"], o["y_max"]),
+             "right": (o["x_max"], o["y_min"], o["x_max"] + g, o["y_max"])}
+    return [{"net": net, "layer": "met1", "rect": [round(q, _ROUND) for q in r], "side": s, "type": "power"}
+            for s, r in sides.items()]
+
+
 def _shift_routing(rt: dict, dx: float, dy: float, part: int) -> dict:
     """Routing lists of one part moved by (dx, dy) and tagged with the part index
     (block_router.apply_access splits a composite's routing by it)."""
@@ -533,17 +544,27 @@ def _shift_routing(rt: dict, dx: float, dy: float, part: int) -> dict:
     }
 
 
-def compose_wells(pdk: dict, parts: list, rows: list) -> dict:
+def compose_wells(pdk: dict, parts: list, rows: list, frame: tuple | None = None) -> dict:
     """One structure from several single-ring structures, one per well (bulk net).
     parts: routed variants with guard_ring["tie"]; rows: bottom first, each a list of
     part indices left to right. Every row is centred on one vertical axis, so a row
     [L, R] of two equal parts mirrors them about it. Parts sit apart by the PDK
     ring-to-ring gap: different bulk nets, so a shared ring edge is never legal.
     Slots, rings and routing of the parts are moved into the composite's frame and
-    tagged with their part index."""
+    tagged with their part index.
+    frame = (ring name, net): all parts share one deep n-well: they sit apart by its n-well
+    wall, the frame is the last ring (holes = the parts' p-wells) with power pins of its net."""
     sg, grid = pdk["structure_gap"], pdk["grid"]
+    hole = band = 0.0
+    if frame:
+        fr = pdk["guard_rings"][frame[0]]
+        spec = fr["frame"]
+        hole = pcell.snap(spec["tap_to_well"] - pdk["guard_rings"][spec["around"]]["tap_inset"], grid)
+        band = round(2 * spec["tap_inside"] + fr["grw_min"], _ROUND)
 
     def gap(a: int, b: int) -> float:
+        if frame:
+            return spec["wall"] + 2 * hole
         ra, rb = parts[a]["guard_ring"]["ring"], parts[b]["guard_ring"]["ring"]
         return (sg.get(f"{ra}|{rb}") or sg[f"{rb}|{ra}"])["min"]
 
@@ -561,6 +582,9 @@ def compose_wells(pdk: dict, parts: list, rows: list) -> dict:
             pos[i] = (pcell.snap(x, grid), pcell.snap(y0 + (h - parts[i]["height_um"]) / 2, grid))
             x += parts[i]["width_um"]
         y0 = pcell.snap(y0 + h, grid)
+    margin = round(band + hole, _ROUND)
+    pos = {i: (round(x + margin, _ROUND), round(y + margin, _ROUND)) for i, (x, y) in pos.items()}
+    width, y0 = round(width + 2 * margin, _ROUND), round(y0 + 2 * margin, _ROUND)
 
     slots, rings, merged = [], [], {}
     for i, v in enumerate(parts):
@@ -575,6 +599,17 @@ def compose_wells(pdk: dict, parts: list, rows: list) -> dict:
             for key, items in _shift_routing(v["routing"], dx, dy, i).items():
                 merged.setdefault(key, []).extend(items)
             merged.setdefault("rules", v["routing"]["rules"])
+    if frame:
+        a = round(band - spec["tap_inside"], _ROUND)       # opening of the tap ring
+        rings.append({"ring": frame[0], "tie": frame[1], "part": len(parts), "grw": fr["grw_min"],
+                      "in_w": round(width - 2 * a, _ROUND), "in_l": round(y0 - 2 * a, _ROUND),
+                      "opening": {"x_min": a, "y_min": a, "x_max": round(width - a, _ROUND), "y_max": round(y0 - a, _ROUND)},
+                      "bbox": {"x_min": 0.0, "y_min": 0.0, "x_max": width, "y_max": y0},
+                      "holes": [{"x_min": round(r["bbox"]["x_min"] - hole, _ROUND), "y_min": round(r["bbox"]["y_min"] - hole, _ROUND),
+                                 "x_max": round(r["bbox"]["x_max"] + hole, _ROUND), "y_max": round(r["bbox"]["y_max"] + hole, _ROUND)}
+                                for r in rings]})
+        if merged:
+            merged["power_pins"] += [{**p, "part": len(parts)} for p in ring_pins(rings[-1], frame[1])]
     out = {"kind": parts[0]["kind"], "matching_type": "wells", "rows": len(rows), "cols": max(len(r) for r in rows),
            "width_um": width, "height_um": y0, "slots": slots, "guard_ring": None, "guard_rings": rings,
            "unit_pcell": parts[0]["unit_pcell"],
