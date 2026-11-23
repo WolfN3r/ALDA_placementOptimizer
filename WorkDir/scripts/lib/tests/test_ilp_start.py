@@ -138,3 +138,26 @@ def test_only_x_y_s_r_have_a_start(monkeypatch, tmp_path):
     assert not any(n.startswith("x_sym") for n in is_set)
     assert {n: starts[n] for n in ("s_5_0", "s_5_1", "s_7_0", "s_7_1")} == {
         "s_5_0": 0.0, "s_5_1": 1.0, "s_7_0": 0.0, "s_7_1": 1.0}
+
+
+# ── no solution ───────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("start", [True, False])
+def test_no_solution_keeps_the_variants_of_the_start(start, monkeypatch, tmp_path):
+    """Regression OPEN-044: the fallback layout gets wrong block sizes; cause: without a
+    Gurobi solution the warm positions were returned with variant 0 for every block."""
+    blocks, pos, vmap, sym = VARIANT
+
+    class InfeasibleModel(gp.Model):
+        def optimize(self, *a, **k):
+            self.update()
+            self.addConstr(self.getVarByName("W") <= -1.0)
+            super().optimize(*a, **k)
+
+    monkeypatch.setattr(gp, "Model", InfeasibleModel)
+    got_pos, got_vmap, term = _solve_mip_gurobi(
+        list(blocks), blocks, NETS, sym, 1.0, 1.0, 1.0, 1.0, pos if start else None,
+        GurobiParams(verbose=False, debug=False, log_file=""), variant_map=vmap if start else None)
+    assert term == "infeasible"
+    # no start: the topology's row-pack is used, which is built with variant 0
+    assert (got_pos, got_vmap) == ((pos, vmap) if start else (None, {"1": 0, "2": 0, "3": 0}))

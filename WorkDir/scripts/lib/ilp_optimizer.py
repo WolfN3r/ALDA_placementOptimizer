@@ -294,7 +294,7 @@ def _solve_mip_gurobi(
     Returns (positions, variant_map, termination) where termination is
     "optimal", "feasible", or "infeasible".
     warm_positions None → no MIP start. When the solver finds no feasible point the
-    positions are warm_positions (empty without a start) and termination "infeasible".
+    positions are warm_positions (None without a start) and termination "infeasible".
 
     evaluator/observer (both optional): when observer has a `record` method
     (lib/cost_trace.TraceObserver), a Gurobi MIPSOL callback is registered
@@ -664,7 +664,10 @@ def _solve_mip_gurobi(
             "start (or the row-pack without one)",
             status,
         )
-        return warm_positions, {bid: 0 for bid in bids}, "infeasible"
+        # Same variants as the returned positions; without a start the caller uses the
+        # row-pack, which is built with variant 0.
+        start_vmap = (variant_map or {}) if warm_positions is not None else {}
+        return warm_positions, {bid: start_vmap.get(bid, 0) for bid in bids}, "infeasible"
 
     positions: dict[str, tuple[float, float]] = {}
     variant_map: dict[str, int] = {}
