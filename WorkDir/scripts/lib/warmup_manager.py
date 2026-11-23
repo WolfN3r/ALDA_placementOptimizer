@@ -42,6 +42,7 @@ class WarmupResult:
     is_selected: bool = False
     variant_map: dict = dataclasses.field(default_factory=dict)  # {bid: variant_idx}
     trace_samples: list = dataclasses.field(default_factory=list)  # cost-over-time samples, empty unless trace=True
+    time_s:      float = 0.0   # wall time of the run in its worker
 
 
 @dataclasses.dataclass
@@ -243,11 +244,11 @@ def _worker(
     evaluator:       CostEvaluator,
     t0:              float | None = None,
     trace:           bool = False,
-) -> tuple[dict, float, dict, list]:
+) -> tuple[dict, float, dict, list, float]:
     """
     Executed in a subprocess.  Imports are done inside to keep the pickling
     boundary clean — only JSON-native data crosses between processes.
-    Returns (positions_with_dims, cost, variant_map, trace_samples) where
+    Returns (positions_with_dims, cost, variant_map, trace_samples, time_s) where
         positions_with_dims: {bid: (x_bl, y_bl, w, h)}
         trace_samples: [] unless trace=True and the strategy supports it.
 
@@ -259,6 +260,8 @@ def _worker(
     from pathlib import Path
     sys.path.insert(0, str(Path(__file__).parent))
 
+    import time
+    t_start = time.perf_counter()
     strategy = strategy_cls(**strategy_kwargs)
     positions_with_dims = strategy.run_single(blocks, nets, seed, evaluator, t0=t0, trace=trace)
     variant_map         = strategy.get_variant_map()
@@ -276,7 +279,7 @@ def _worker(
     if violations:
         raise ValueError(f"{strategy_cls.__name__} seed {seed}: illegal layout: " + "; ".join(violations[:5]))
     cost = evaluator.evaluate(positions_2d, variant_map)
-    return positions_with_dims, cost, variant_map, trace_samples
+    return positions_with_dims, cost, variant_map, trace_samples, time.perf_counter() - t_start
 
 
 # =============================================================================
@@ -289,6 +292,9 @@ class WarmupManager:
     def __init__(self, config: WarmupConfig) -> None:
         self._cfg          = config
         self._strategy_cls = self._resolve_strategy(config.strategy)
+        # One row per run of the last run() / run_all_strategies(), lowest cost first,
+        # rejected runs last: strategy, run, seed, time_s, cost, legal, selected, note.
+        self.summary: list[dict] = []
 
     @staticmethod
     def _resolve_strategy(name: str) -> type:
@@ -348,7 +354,8 @@ class WarmupManager:
             cfg.strategy, cfg.n_runs, cfg.master_seed,
         )
 
-        raw: list[tuple[int, dict, float, int, dict, list]] = []  # (run_idx, positions, cost, seed, variant_map, trace_samples)
+        raw: list[tuple[int, dict, float, int, dict, list, float]] = []  # (..., trace_samples, time_s)
+        failed: list[dict] = []
 
         with ProcessPoolExecutor(max_workers=cfg.n_runs) as pool:
             futures = {
@@ -368,8 +375,8 @@ class WarmupManager:
             for future in as_completed(futures):
                 run_idx, seed = futures[future]
                 try:
-                    positions_with_dims, cost, variant_map, trace_samples = future.result(timeout=120.0)
-                    raw.append((run_idx, positions_with_dims, cost, seed, variant_map, trace_samples))
+                    positions_with_dims, cost, variant_map, trace_samples, time_s = future.result(timeout=120.0)
+                    raw.append((run_idx, positions_with_dims, cost, seed, variant_map, trace_samples, time_s))
                     logger.debug(
                         "Warmup run %d (seed=%d) done: cost=%.4f", run_idx, seed, cost
                     )
@@ -377,7 +384,13 @@ class WarmupManager:
                     logger.warning(
                         "Warmup run %d (seed=%d) failed: %s", run_idx, seed, exc
                     )
+                    # legal None: the run failed before its layout could be checked
+                    failed.append({"strategy": cfg.strategy, "run": run_idx, "seed": seed,
+                                   "time_s": None, "cost": None,
+                                   "legal": False if "illegal layout" in str(exc) else None,
+                                   "selected": False, "note": str(exc)})
 
+        self.summary = failed
         if not raw:
             raise RuntimeError(
                 "All warmup runs failed — cannot provide warm start to ILP"
@@ -392,13 +405,19 @@ class WarmupManager:
                 seed          = seed,
                 variant_map   = vm,
                 trace_samples = samples,
+                time_s        = time_s,
             )
-            for idx, pos, cost, seed, vm, samples in raw
+            for idx, pos, cost, seed, vm, samples, time_s in raw
         ]
 
         sorted_results = sorted(results, key=lambda r: r.cost)
         selected       = sorted_results[0]   # best of N
         selected.is_selected = True
+        self.summary = [
+            {"strategy": r.strategy, "run": r.run_index, "seed": r.seed, "time_s": round(r.time_s, 3),
+             "cost": round(r.cost, 4), "legal": True, "selected": r.is_selected, "note": ""}
+            for r in sorted_results
+        ] + failed
 
         logger.info(
             "WarmupManager: selected run %d (seed=%d, cost=%.4f) from %d runs",
@@ -427,11 +446,15 @@ class WarmupManager:
         is logged and skipped rather than aborting the whole batch.
         """
         results: list[WarmupResult] = []
+        self.summary = []
         for name in ALL_STRATEGY_NAMES:
             per_strategy_cfg = dataclasses.replace(self._cfg, strategy=name, all_strategies=False)
             try:
                 mgr = WarmupManager(per_strategy_cfg)
-                _, strategy_results, _ = mgr.run(blocks, nets, evaluator, t0=t0, trace=trace)
+                try:
+                    _, strategy_results, _ = mgr.run(blocks, nets, evaluator, t0=t0, trace=trace)
+                finally:
+                    self.summary += mgr.summary
                 selected = next(r for r in strategy_results if r.is_selected)
                 results.append(selected)
             except Exception as exc:

@@ -135,6 +135,7 @@ class PipelineResult:
     t_total_ms:       float           = 0.0
     error_message:    str             = ""
     warmup_runs:      list            = field(default_factory=list)
+    warmup_summary:   list            = field(default_factory=list)   # WarmupManager.summary
     trace_file:       str             = ""   # cost-over-time JSONL path; "" unless save_trace=True
 
     def to_dict(self) -> dict:
@@ -258,6 +259,7 @@ class OptimizationPipeline:
             if warmup_cfg is not None:
                 from warmup_manager import WarmupManager
                 # A warmup only saves time: if it fails, the ILP runs without a start.
+                mgr = None
                 try:
                     mgr = WarmupManager(warmup_cfg)
                     if warmup_cfg.all_strategies:
@@ -278,6 +280,8 @@ class OptimizationPipeline:
                     logger.warning("Warmup %r failed (%s) — ILP runs without a start",
                                    warmup_cfg.strategy, exc)
                     warmup_positions, warmup_results, warmup_variant_map = None, [], {}
+                if mgr is not None:
+                    result.warmup_summary = mgr.summary
                 if warmup_cfg.visualize:
                     warmup_runs_data = [
                         {

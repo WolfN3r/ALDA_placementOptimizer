@@ -545,6 +545,8 @@ class SimulationWindow(QMainWindow):
             self._log.append(f"\n[viewer] Expected output not found: {out}")
             return
 
+        self._log_warmup_table(out)
+
         if self._cb_routing.isChecked():
             self._placement_out = out
             self._log.append(f"\n[viewer] Placement done: {out.name}  — starting router…")
@@ -558,6 +560,26 @@ class SimulationWindow(QMainWindow):
         self._log.append(f"\n[viewer] Loading: {out.name}")
         self._maybe_beep()
         self.result_ready.emit(out)
+
+    def _log_warmup_table(self, out: Path) -> None:
+        """Warmup runs of the ILP (placement.warmup_summary), lowest cost first."""
+        try:
+            with open(out, encoding="utf-8") as f:
+                rows = json.load(f).get("placement", {}).get("warmup_summary", [])
+        except (OSError, ValueError):
+            return
+        if not rows:
+            return
+        rows = sorted(rows, key=lambda r: (r["cost"] is None, r["cost"] or 0.0))
+        lines = ["", "Warmup runs (lowest cost first; legal = the ILP can use it as a start):",
+                 f"{'strategy':<9} {'run':>3} {'seed':>7} {'time':>8} {'cost':>11}  {'legal':<6} note"]
+        for r in rows:
+            time_s = f"{r['time_s']:.2f} s" if r["time_s"] is not None else "-"
+            cost   = f"{r['cost']:.3f}" if r["cost"] is not None else "-"
+            legal  = {True: "yes", False: "no", None: "failed"}[r["legal"]]
+            note   = "ILP start" if r["selected"] else r["note"]
+            lines.append(f"{r['strategy']:<9} {r['run']:>3} {r['seed']:>7} {time_s:>8} {cost:>11}  {legal:<6} {note}")
+        self._log.append("\n".join(lines))
 
     def _start_router(self, py101_path: Path) -> None:
         s = self._routing_settings

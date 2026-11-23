@@ -767,6 +767,11 @@ def optimize(data: dict) -> dict:
         if best.warmup_runs:
             placement_meta["warmup_runs"] = best.warmup_runs
 
+    # Warmup runs of the ILP (time, cost, legal, used as start) for the viewer's output log.
+    summary = next((r.warmup_summary for r in all_results if r.warmup_summary), None)
+    if summary:
+        placement_meta["warmup_summary"] = summary
+
     if SAVE_COST_TRACE and trace_dir:
         _write_trace_manifest(trace_dir, session_id, netlist_id, sym_mode, all_results, weights)
 
