@@ -135,36 +135,6 @@ logger = get_logger(__name__, DEBUG)
 # 4. ALGORITHM
 # =============================================================================
 
-def _mirror_positions(
-    positions: dict[str, tuple[float, float]],
-    dims:      dict[str, tuple[float, float]],
-    axis:      int,
-) -> dict[str, tuple[float, float]]:
-    """
-    Mirror a bottom-left-corner layout about the centre of its own extent along
-    `axis` (0 = x, 1 = y). Overlap-freedom and spacing are preserved, so a
-    DRC-clean warm start stays DRC-clean.
-    """
-    extent = max(positions[b][axis] + dims[b][axis] for b in positions)
-    mirrored: dict[str, tuple[float, float]] = {}
-    for b, p in positions.items():
-        q = list(p)
-        q[axis] = round(extent - p[axis] - dims[b][axis], 6)
-        mirrored[b] = (q[0], q[1])
-    return mirrored
-
-
-def _anchor_in_lower_half(
-    positions: dict[str, tuple[float, float]],
-    dims:      dict[str, tuple[float, float]],
-    anchor:    str,
-    axis:      int,
-) -> bool:
-    """True when `anchor`'s centre lies in the left (axis=0) / bottom (axis=1) half."""
-    extent = max(positions[b][axis] + dims[b][axis] for b in positions)
-    return 2.0 * positions[anchor][axis] + dims[anchor][axis] <= extent + 1e-9
-
-
 def _start_directions(
     bids:      list[str],
     positions: dict[str, tuple[float, float]],
@@ -508,18 +478,11 @@ def _solve_mip_gurobi(
     if warm_positions is not None:
         _vmap = variant_map or {}
 
-        # The warm start must satisfy the mirror anchors or Gurobi rejects it as an
-        # incumbent — flip it onto the anchored side (its mirror costs the same).
+        # The warmups hold the mirror anchors themselves; a start on the wrong side is rejected.
         start_dims: dict[str, tuple[float, float]] = {}
         for bid in bids:
             k = _vmap.get(bid, 0)
             start_dims[bid] = all_dims[bid][k] if k < len(all_dims[bid]) else all_dims[bid][0]
-        for axis, anchor in ((0, anchor_x), (1, anchor_y)):
-            if anchor is None or _anchor_in_lower_half(warm_positions, start_dims, anchor, axis):
-                continue
-            warm_positions = _mirror_positions(warm_positions, start_dims, axis)
-            logger.debug("ILP: warm start mirrored along %s to satisfy anchor %s", "xy"[axis], anchor)
-
         for bid in bids:
             x[bid].Start = warm_positions[bid][0]
             y[bid].Start = warm_positions[bid][1]

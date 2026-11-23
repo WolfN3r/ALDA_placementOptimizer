@@ -266,6 +266,15 @@ def _worker(
 
     # Strip to (x, y) for CostEvaluator — it expects 2-tuples
     positions_2d = {bid: (v[0], v[1]) for bid, v in positions_with_dims.items()}
+
+    # A warmup produces a legal layout itself (L1-L7); an illegal one is a bug in that
+    # warmup, and the manager skips the run with a warning.
+    from placement_rules import check_legal, mirror_anchors
+    valid = {b: blk for b, blk in blocks.items() if "error" not in blk}
+    anchors = mirror_anchors(valid, strategy_kwargs.get("sym_groups", []), evaluator.has_rail_pins)
+    violations = check_legal(positions_2d, variant_map, valid, strategy_kwargs.get("sym_groups", []), anchors)
+    if violations:
+        raise ValueError(f"{strategy_cls.__name__} seed {seed}: illegal layout: " + "; ".join(violations[:5]))
     cost = evaluator.evaluate(positions_2d, variant_map)
     return positions_with_dims, cost, variant_map, trace_samples
 

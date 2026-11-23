@@ -114,13 +114,15 @@ def test_legal_start_is_accepted_with_its_cost(name, rails, monkeypatch, tmp_pat
     assert _loaded_objective(log) == pytest.approx(expected, rel=1e-4)
 
 
-def test_start_on_the_wrong_side_is_flipped_and_accepted(monkeypatch, tmp_path):
-    # until phase 5: mirrored in x, block 1's centre 4.2 is right of W/2 = 3.1
+def test_start_on_the_wrong_side_costs_a_wider_canvas(monkeypatch, tmp_path):
+    # Mirrored in x, block 1's centre 4.2 is right of W/2 = 3.1. The ILP no longer flips the
+    # start (the warmups hold the anchors since phase 5). Gurobi completes it with W = 2 * 4.2
+    # = 8.4 instead of 6.2 (mirror_x: 2x + w <= W): area term +2.2, AR term (W - H) +2.2.
     blocks, pos, vmap, sym = VARIANT
     mirrored = {"1": (2.2, 0.0), "2": (0.0, 0.0), "3": (5.2, 2.3)}
     assert check_legal(mirrored, vmap, blocks, sym, mirror_anchors(blocks, sym, True)) != []
     log, _ = _solve(monkeypatch, tmp_path, blocks, mirrored, vmap, sym)
-    expected = CostEvaluator(blocks, NETS, W).evaluate(mirrored, vmap)     # mirror costs the same
+    expected = CostEvaluator(blocks, NETS, W).evaluate(mirrored, vmap) + 2.2 + 2.2
     assert _loaded_objective(log) == pytest.approx(expected, rel=1e-4)
 
 

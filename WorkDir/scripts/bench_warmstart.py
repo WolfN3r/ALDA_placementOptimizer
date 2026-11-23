@@ -37,6 +37,8 @@ from gurobipy import GRB
 
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
 import ilp_optimizer                         # noqa: E402  (patched below)
+from cost_evaluator import objective_terms  # noqa: E402
+from placement_rules import check_legal, mirror_anchors  # noqa: E402
 import warmup_manager                        # noqa: E402  (patched below)
 from log_setup import get_logger             # noqa: E402
 
@@ -59,11 +61,6 @@ DEFAULT_NRUNS    = 7         # parallel warmup runs per type
 DEFAULT_SEEDS    = 3         # Gurobi Seed values per combination
 
 TARGET_TOLS  = (0.01, 0.05)  # "reached target" = incumbent within 1 % / 5 % of best known
-VIOL_TOL     = 1e-5          # start-check feasibility tolerance (µm)
-CONSTR_CATS  = ("no_sum", "no", "bnd_x", "bnd_y", "sym_x", "sym_y", "sym_left", "sym_var",
-                "sym_self", "var_sel", "hpwl_xlo", "hpwl_xhi", "hpwl_ylo", "hpwl_yhi",
-                "mirror_x", "mirror_y", "ar_deadband", "bbox_area_lb", "gx_on_grid",
-                "gy_on_grid")
 
 # =============================================================================
 # 3. LOGGING
@@ -85,72 +82,9 @@ def _load_script(filename: str):
     return mod
 
 
-def _constr_cat(name: str) -> str:
-    best = ""
-    for c in CONSTR_CATS:
-        if name.startswith(c + "_") and len(c) > len(best):
-            best = c
-    return best or name
-
-
-def _start_violations(m: gp.Model) -> dict[str, int]:
-    """
-    Count model rows (by name prefix) and variable bounds violated by the MIP start.
-    Unset gx/gy are derived from x/y; a row with one unset continuous variable (x_sym,
-    excess_ar) is checked for consistency of the value it implies.
-    """
-    vs = m.getVars()
-    st = {v.VarName: v.Start for v in vs}
-    unset = lambda val: val >= GRB.UNDEFINED / 10
-    viol: dict[str, int] = {}
-
-    def bump(k: str) -> None:
-        viol[k] = viol.get(k, 0) + 1
-
-    grid = ilp_optimizer.GRID
-    for v in vs:
-        n, val = v.VarName, st[v.VarName]
-        if n.startswith(("gx_", "gy_")) and unset(val):
-            q = st[("x_" if n[1] == "x" else "y_") + n[3:]] / grid
-            if abs(q - round(q)) > 1e-6:
-                bump("offgrid")
-            st[n] = q
-        elif not unset(val) and (val < v.LB - VIOL_TOL or val > v.UB + VIOL_TOL):
-            bump("bound:" + n.split("_", 1)[0])
-
-    implied: dict[str, list[tuple[str, float]]] = {}
-    for c in m.getConstrs():
-        row = m.getRow(c)
-        rest, unk = 0.0, []
-        for i in range(row.size()):
-            n = row.getVar(i).VarName
-            if unset(st[n]):
-                unk.append((n, row.getCoeff(i)))
-            else:
-                rest += row.getCoeff(i) * st[n]
-        if not unk:
-            r, s = c.RHS, c.Sense
-            if (s == "<" and rest > r + VIOL_TOL) or (s == ">" and rest < r - VIOL_TOL) \
-                    or (s == "=" and abs(rest - r) > VIOL_TOL):
-                bump(_constr_cat(c.ConstrName))
-        elif len(unk) == 1 and unk[0][0] != "excess_ar":
-            n, coef = unk[0]
-            sense = c.Sense if coef > 0 or c.Sense == "=" else {"<": ">", ">": "<"}[c.Sense]
-            implied.setdefault(n, []).append((sense, (c.RHS - rest) / coef))
-    for lst in implied.values():
-        eqs = [v for s, v in lst if s == "="]
-        lo = max([v for s, v in lst if s == ">"], default=-1e30)
-        hi = min([v for s, v in lst if s == "<"], default=1e30)
-        if eqs and max(eqs) - min(eqs) > VIOL_TOL:
-            bump("sym_axis_conflict")
-        elif (eqs and not lo - VIOL_TOL <= eqs[0] <= hi + VIOL_TOL) or lo > hi + VIOL_TOL:
-            bump("sym_left")
-    return viol
-
-
 class _BenchModel(gp.Model):
-    """gurobipy Model that sets the bench seed, optionally drops the MIP start, checks the
-    start against the model and records every incumbent (time, objective, bound)."""
+    """gurobipy Model that sets the bench seed, optionally drops the MIP start and records
+    every incumbent (time, objective, bound)."""
 
     def optimize(self, callback=None):
         self.update()
@@ -158,9 +92,6 @@ class _BenchModel(gp.Model):
         self.Params.Seed = _CTX["seed"]
         if _CTX["nostart"]:
             self.Params.StartNodeLimit = -3
-            _CTX["start_viol"] = {}
-        else:
-            _CTX["start_viol"] = _start_violations(self)
         incumbents: list = []
 
         def _cb(model, where):
@@ -216,8 +147,7 @@ def _solve(args: tuple, kwargs: dict, params, seed: int, nostart: bool,
     _CTX.update(seed=seed, nostart=nostart)
     t0 = time.perf_counter()
     result = _ORIG_SOLVE(*a, **kwargs)
-    rec = dict(_CTX["solve"], ilp_wall=round(time.perf_counter() - t0, 3), grb_seed=seed,
-               start_viol=_CTX["start_viol"])
+    rec = dict(_CTX["solve"], ilp_wall=round(time.perf_counter() - t0, 3), grb_seed=seed)
     rec["start_result"], rec["start_obj"], rec["start_why"] = (
         ("off", None, "") if nostart else _parse_start(log_path))
     return result, rec
@@ -294,12 +224,20 @@ def run(netlists: list[str], modes: list[str], warmups: list[str], tl: float, nr
                     a, k = cap["args"], cap["kwargs"]
                     bids, blocks, nets_, sym_groups = a[0], a[1], a[2], a[3]
                     vmap = k.get("variant_map") or {}
+                    start_viol: dict[str, int] = {}
+                    if a[8] is not None:
+                        rails = objective_terms(nets_, set(bids), k["use_power_rails"]).n_rail_pins > 0
+                        anchors = mirror_anchors({b: blocks[b] for b in bids}, sym_groups, rails)
+                        for v in check_legal(a[8], {b: vmap.get(b, 0) for b in bids},
+                                             {b: blocks[b] for b in bids}, sym_groups, anchors):
+                            start_viol[v[:2]] = start_viol.get(v[:2], 0) + 1
                     base = {
                         "net": net, "pdk": SKY_PDK if sky else "gpdk090", "mode": mode,
                         "warmup": wu, "tl": tl, "nruns": 0 if nostart else nruns,
                         "t_warmup": round(timing.get("warmup", 0.0), 3),
                         "n_var_nonzero": sum(1 for b in bids if vmap.get(b, 0) != 0),
                         **_features(bids, blocks, nets_, sym_groups),
+                        "start_viol": start_viol,
                     }
                     solves = [cap["rec"]]
                     for seed in range(1, grb_seeds):
