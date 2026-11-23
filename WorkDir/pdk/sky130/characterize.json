@@ -114,7 +114,12 @@
   "_comment_structure_gap_range": "Scan range of structure-to-structure gaps (um): above the largest spacing between structures, deep n-well (photodiode): dnwell.3 6.3, dnwell to nwell 4.5.",
   "structure_gap_range": [0.0, 8.0],
   "_comment_structure_gap_min": "Gaps raised by hand, pair names as in structure_gap: hvi.5 (hvi to n-well 0.70) is in no KLayout deck and magic measures it from the diffusion (0.64).",
-  "structure_gap_min": {"n_ring|p_ring_hv": 0.7},
+  "structure_gap_min": {
+    "n_ring|p_ring_hv": 0.7,
+    "p_ring_hv|dnw_frame": 0.7,
+    "p_ring_hv|riso": 0.7,
+    "p_ring_hv|var": 0.7
+  },
   "_comment_block_edge": "block_gap scan: wire frame along the outer edge of every ringed structure (routed blocks have met3 pins and access up to their edge; met3 minimum width m3.1).",
   "block_edge": {"layer": "@met3", "width": 0.3},
   "_comment_extract_classes": "Classes whose models magic must extract under their own name in the baseline pass (else layers are missing).",
