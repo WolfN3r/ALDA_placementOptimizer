@@ -165,34 +165,33 @@ def _anchor_in_lower_half(
     return 2.0 * positions[anchor][axis] + dims[anchor][axis] <= extent + 1e-9
 
 
-def _r_hints(
+def _start_directions(
     bids:      list[str],
     positions: dict[str, tuple[float, float]],
+    dims:      dict[str, tuple[float, float]],
     blocks:    dict,
+    skip:      set[tuple[str, str]],
 ) -> dict[tuple[str, str], int]:
     """
-    Return {(bi, bj): k} where k ∈ {0,1,2,3} is the best-satisfied direction
-    for the seed positions. Used as MIP start hint for the r-flag variables.
+    Return {(bi, bj): k}, k ∈ {0,1,2,3}: the direction with the largest gap − spacing
+    (the r-flag the MIP start sets). Pairs in `skip` have no r-variables.
     """
-    hints: dict[tuple[str, str], int] = {}
-    n = len(bids)
-    for ai in range(n):
-        for aj in range(ai + 1, n):
-            bi, bj = bids[ai], bids[aj]
-            xi, yi = positions.get(bi, (0.0, 0.0))
-            xj, yj = positions.get(bj, (0.0, 0.0))
-            wi = _variant_dims(blocks[bi])[0][0]
-            hi = _variant_dims(blocks[bi])[0][1]
-            wj = _variant_dims(blocks[bj])[0][0]
-            hj = _variant_dims(blocks[bj])[0][1]
-            gaps = [
-                xj - (xi + wi),   # k=0: i left of j
-                yj - (yi + hi),   # k=1: i below j
-                xi - (xj + wj),   # k=2: j left of i
-                yi - (yj + hj),   # k=3: j below i
+    directions: dict[tuple[str, str], int] = {}
+    for ai, bi in enumerate(bids):
+        for bj in bids[ai + 1:]:
+            if (bi, bj) in skip:
+                continue
+            sr = compute_block_spacing(blocks[bi], blocks[bj])
+            (xi, yi), (xj, yj) = positions[bi], positions[bj]
+            (wi, hi), (wj, hj) = dims[bi], dims[bj]
+            slack = [
+                xj - (xi + wi) - sr.x_spacing,   # k=0: i left of j
+                yj - (yi + hi) - sr.y_spacing,   # k=1: i below j
+                xi - (xj + wj) - sr.x_spacing,   # k=2: j left of i
+                yi - (yj + hj) - sr.y_spacing,   # k=3: j below i
             ]
-            hints[(bi, bj)] = int(max(range(4), key=lambda k: gaps[k]))
-    return hints
+            directions[(bi, bj)] = max(range(4), key=lambda k: slack[k])
+    return directions
 
 
 def _corp_row_pack(
@@ -577,10 +576,8 @@ def _solve_mip_gurobi(
         GRB.MINIMIZE,
     )
 
-    # Complete MIP warm start from warm_positions (a DRC-clean feasible layout).
-    # Setting ALL variables (binary + continuous) lets Gurobi accept the start as a
-    # verified incumbent at node 0, tightening pruning from the first B&B split.
-    # Incomplete starts (missing s-vars, W, H, HPWL) are silently ignored by Gurobi.
+    # MIP start from warm_positions: x, y, s and r only. Gurobi completes W, H, HPWL,
+    # x_sym, excess_ar and the grid integers; an illegal layout is rejected.
     # No warm_positions → no MIP start at all.
     if warm_positions is not None:
         _vmap = variant_map or {}
@@ -601,27 +598,15 @@ def _solve_mip_gurobi(
             x[bid].Start = warm_positions[bid][0]
             y[bid].Start = warm_positions[bid][1]
 
-        hints = _r_hints(bids, warm_positions, blocks)
-        for (bi, bj), k_best in hints.items():
-            if (bi, bj) in r_vars:
-                for k in range(4):
-                    r_vars[(bi, bj)][k].Start = 1 if k == k_best else 0
+        directions = _start_directions(bids, warm_positions, start_dims, blocks, sym_pair_skip)
+        for pair, k_best in directions.items():
+            for k in range(4):
+                r_vars[pair][k].Start = 1 if k == k_best else 0
 
         for bid in bids:
             chosen_k = _vmap.get(bid, 0)
             for k, sv in enumerate(s[bid]):
                 sv.Start = 1.0 if k == chosen_k else 0.0
-
-        W_start = max(warm_positions[bid][0] + all_dims[bid][0][0] for bid in bids)
-        H_start = max(warm_positions[bid][1] + all_dims[bid][0][1] for bid in bids)
-        W.Start = W_start
-        H.Start = H_start
-
-        for ei, nbids in hpwl_bids.items():
-            cxs = [warm_positions[nb][0] + all_dims[nb][0][0] / 2.0 for nb in nbids]
-            cys = [warm_positions[nb][1] + all_dims[nb][0][1] / 2.0 for nb in nbids]
-            x_lo[ei].Start = min(cxs);  x_hi[ei].Start = max(cxs)
-            y_lo[ei].Start = min(cys);  y_hi[ei].Start = max(cys)
 
     logger.debug("ILP: model has %d vars, %d constrs", m.NumVars, m.NumConstrs)
 
