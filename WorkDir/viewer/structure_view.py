@@ -77,8 +77,8 @@ class StructureScene(QGraphicsScene):
         frame = QGraphicsRectItem(0.0, 0.0, W, H)
         frame.setPen(QPen(QColor("#9aa0a6"), 0))
         self.addItem(frame)
-        ring = v.get("guard_ring")
-        if ring:
+        rings = list(filter(None, v.get("guard_rings") or [v.get("guard_ring")]))
+        for ring in rings:
             o = ring["opening"]
             grw = ring["grw"]
             outer = QPainterPath()
@@ -89,9 +89,15 @@ class StructureScene(QGraphicsScene):
             band = QGraphicsPathItem(outer.subtracted(inner))
             band.setBrush(QBrush(QColor(_RING.get(ring["ring"], "#888888"))))
             band.setPen(QPen(Qt.PenStyle.NoPen))
+            if ring.get("tie"):
+                band.setToolTip(f"guard ring ({ring['ring']}, tie {ring['tie']})")
             self.addItem(band)
             if ring["ring"] == "n_ring":
-                nw = QGraphicsRectItem(0.0, 0.0, W, H)
+                # a well's n-well = its part's bbox; without one: the whole frame (single ring) or the ring's outer edge
+                b = ring.get("bbox") or ({"x_min": 0.0, "y_min": 0.0, "x_max": W, "y_max": H} if len(rings) == 1 else
+                                         {"x_min": o["x_min"] - grw, "y_min": o["y_min"] - grw,
+                                          "x_max": o["x_max"] + grw, "y_max": o["y_max"] + grw})
+                nw = QGraphicsRectItem(b["x_min"], y(b["y_max"]), b["x_max"] - b["x_min"], b["y_max"] - b["y_min"])
                 pen = QPen(QColor(_NWELL), 0)
                 pen.setStyle(Qt.PenStyle.DashLine)
                 nw.setPen(pen)
@@ -193,8 +199,8 @@ class StructurePanel(QWidget):
             parts.append(f"S/D sides on different nets: {v['facing_mismatches']}")
         if v.get("dummies"):
             parts.append(f"dummies: {v['dummies']['count']} row ends + {v['dummies']['inner_full_size']} inner")
-        if v.get("guard_ring"):
-            parts.append(f"ring {v['guard_ring']['ring']} grw {v['guard_ring']['grw']}")
+        for r in filter(None, v.get("guard_rings") or [v.get("guard_ring")]):
+            parts.append(f"ring {r['ring']} grw {r['grw']}" + (f" tie {r['tie']}" if r.get("tie") else ""))
         if v.get("rotation_deg") == 90:
             parts.append("rotated 90° CW")
         self.summary.setText("  ·  ".join(parts))

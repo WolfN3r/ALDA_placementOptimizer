@@ -133,16 +133,16 @@ def draw_variant(scene, v: dict, names: dict, place, mode: str, device_labels: b
         c.setAlpha(alpha)
         return c
 
-    # guard ring band
-    ring = v.get("guard_ring")
-    if ring:
+    # guard ring bands: one ring, or one per well / digital row in a composite ("guard_rings")
+    for ring in filter(None, v.get("guard_rings") or [v.get("guard_ring")]):
         o, g = ring["opening"], ring["grw"]
         rc = translucent(RING.get(ring["ring"], "#888888") if mode == "abstract" else ACTIVE, 130)
+        tie = f", tie {ring['tie']}" if ring.get("tie") else ""
         for r in ((o["x_min"] - g, o["y_min"] - g, o["x_max"] + g, o["y_min"]),
                   (o["x_min"] - g, o["y_max"], o["x_max"] + g, o["y_max"] + g),
                   (o["x_min"] - g, o["y_min"], o["x_min"], o["y_max"]),
                   (o["x_max"], o["y_min"], o["x_max"] + g, o["y_max"])):
-            box(r, QBrush(rc), tip=f"guard ring ({ring['ring']})")
+            box(r, QBrush(rc), tip=f"guard ring ({ring['ring']}{tie})")
 
     # devices
     for s in v["slots"]:
