@@ -6,9 +6,7 @@ approximate layout {bid: (x, y)}. The swarm is intentionally short
 (max_iter=500 default) — it only needs to hand ILP a reasonable 2D
 arrangement, not a fully converged result.
 
-The raw PSO output is returned as-is (no row-packing / post-processing):
-ILP's own MILP solve already enforces hard DRC non-overlap, so any residual
-PSO overlap is resolved by the solver itself, not by this warm-start stage.
+PSOOptimizer settles its result, so the layout is legal.
 """
 from __future__ import annotations
 
@@ -88,6 +86,7 @@ class PSOWarmup(WarmupStrategy):
             swarm_size    = PSO_WARMUP_SWARM_SIZE,
             max_iter      = PSO_WARMUP_MAX_ITER,
             use_corp_init = PSO_WARMUP_USE_CORP_INIT,
+            seed          = seed,
         )
         observer = None
         if trace and t0 is not None:

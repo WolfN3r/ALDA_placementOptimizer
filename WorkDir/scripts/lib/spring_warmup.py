@@ -1,8 +1,8 @@
 """
 Spring-embedding (FDGD) warm-start placer — faithful implementation of Grus et al. (ICORES 2023).
 
-Places blocks via force-directed graph drawing to produce connectivity-aware centroid
-positions that are used as r-variable hints and variant hints for the ILP solver.
+Places units (symmetry islands and single blocks, see warmup_units) via force-directed
+graph drawing; a final settle step makes the result legal and keeps its relative order.
 Registered under strategy names "spring" and "fdgd".
 """
 from __future__ import annotations
@@ -18,9 +18,12 @@ from pathlib import Path
 from typing import Callable
 
 sys.path.insert(0, str(Path(__file__).parent))
-from spacing        import compute_block_spacing
 from cost_evaluator import CostEvaluator
+from placement_rules import mirror_anchors
 from warmup_manager import WarmupStrategy, register_strategy
+from warmup_units   import (
+    build_units, orient, place_members, settle_units, unit_anchors, unit_gap, warmup_variants,
+)
 from log_setup      import get_logger
 
 # =============================================================================
@@ -38,7 +41,6 @@ DT_COOL       = 0.992            # δ multiplied each step (geometric cooling)
 N_ITER        = 600              # maximum iterations per run
 N_RUNS        = 5                # independent runs; best by connectivity cost is kept
 CONV_THRESH   = 1e-4             # stop early when max |Q| falls below this
-ROT_PROB      = 0.5              # probability of selecting the "rotated" variant — paper §4
 
 # =============================================================================
 # 3. LOGGING
@@ -49,46 +51,6 @@ logger = get_logger(__name__, DEBUG)
 # =============================================================================
 # 4. ALGORITHM
 # =============================================================================
-
-def _best_variant(block: dict, rng: random.Random) -> tuple[int, float, float]:
-    """
-    Return (variant_idx, w, h) for the variant closest to square aspect ratio.
-    With probability ROT_PROB, the alternative (transposed-dims) variant is chosen instead.
-    Implements paper §4: "best aspect-ratio-wise variant; with prob 0.5 rotated variant."
-    """
-    variants = block.get("variants", [])
-    if not variants:
-        return 0, 0.0, 0.0
-
-    scored: list[tuple[float, int, float, float]] = []
-    for k, v in enumerate(variants):
-        bb = v.get("main_bbox", {})
-        w  = bb.get("x_max", 0.0)
-        h  = bb.get("y_max", 0.0)
-        if w > 0.0 and h > 0.0:
-            ar = min(w, h) / max(w, h)   # 1.0 = square (best)
-            scored.append((ar, k, w, h))
-
-    if not scored:
-        return 0, 0.0, 0.0
-
-    scored.sort(reverse=True)   # best (most square) first
-    _, k_best, w_best, h_best = scored[0]
-
-    if rng.random() < ROT_PROB and len(scored) >= 2:
-        # Look for the variant with dimensions closest to (h_best, w_best) — transposed
-        target_w, target_h = h_best, w_best
-        best_dist = float("inf")
-        k_rot, w_rot, h_rot = k_best, w_best, h_best
-        for _, k, w, h in scored[1:]:
-            dist = (w - target_w) ** 2 + (h - target_h) ** 2
-            if dist < best_dist:
-                best_dist = dist
-                k_rot, w_rot, h_rot = k, w, h
-        return k_rot, w_rot, h_rot
-
-    return k_best, w_best, h_best
-
 
 def _connectivity_cost(
     cx:   dict[str, float],
@@ -211,13 +173,13 @@ def _run_once(
 
 class SpringWarmup(WarmupStrategy):
     """
-    Paper-faithful FDGD warm start (Grus et al., ICORES 2023).
-    Selects one variant per block (best aspect ratio ± rotation), runs N_RUNS independent
-    spring simulations, keeps the best by connectivity cost, converts centroids to
-    bottom-left corners, and exposes the chosen variant indices via get_variant_map().
+    FDGD warm start (Grus et al., ICORES 2023). Random variants, N_RUNS independent spring
+    simulations of the units, the best by connectivity cost, then settled and mirrored onto
+    the ILP's anchors.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, sym_groups: list | None = None) -> None:
+        self._sym_groups  = sym_groups or []
         self._variant_map: dict[str, int] = {}
         self._trace_samples: list[dict] = []
 
@@ -236,51 +198,46 @@ class SpringWarmup(WarmupStrategy):
         t0:     float | None = None,
         trace:  bool = False,
     ) -> dict[str, tuple[float, float, float, float]]:
-        bids = [b for b in blocks if "error" not in blocks[b]]
-        if not bids:
+        valid_blocks = {b: blk for b, blk in blocks.items() if "error" not in blk}
+        if not valid_blocks:
             self._variant_map = {}
             return {}
 
-        rng = random.Random(seed)
-
-        # --- Step 1: select one variant per block (fixed before simulation) ---
-        v_idx: dict[str, int]   = {}
-        bw:    dict[str, float] = {}
-        bh:    dict[str, float] = {}
-        for bid in sorted(bids):   # sorted for stable RNG consumption order
-            k, w, h = _best_variant(blocks[bid], rng)
-            v_idx[bid] = k
-            bw[bid]    = w
-            bh[bid]    = h
+        # --- Step 1: variants and units (fixed before simulation) ---
+        rng     = random.Random(seed)
+        vmap    = warmup_variants(valid_blocks, self._sym_groups, seed, rng)
+        anchors = mirror_anchors(valid_blocks, self._sym_groups, evaluator.has_rail_pins)
+        units   = build_units(valid_blocks, self._sym_groups, vmap, rng, anchors)
+        keys    = list(range(len(units)))
+        bw      = {k: units[k].w for k in keys}
+        bh      = {k: units[k].h for k in keys}
+        unit_of = {b: k for k in keys for b in units[k].members}
 
         # --- Step 2: build connectivity weights ---
-        bid_set = set(bids)
-        conn: dict[tuple[str, str], float] = {}
+        conn: dict[tuple[int, int], float] = {}
         for net in nets:
-            net_bids: list[str] = []
+            on_net: list[int] = []
             for pin in net.get("pins", []):
                 if pin.startswith("B"):
-                    b = pin[1:].split("_", 1)[0]
-                    if b in bid_set and b not in net_bids:
-                        net_bids.append(b)
-            for i in range(len(net_bids)):
-                for j in range(i + 1, len(net_bids)):
-                    key = (min(net_bids[i], net_bids[j]), max(net_bids[i], net_bids[j]))
+                    k = unit_of.get(pin[1:].split("_", 1)[0])
+                    if k is not None and k not in on_net:
+                        on_net.append(k)
+            for i in range(len(on_net)):
+                for j in range(i + 1, len(on_net)):
+                    key = (min(on_net[i], on_net[j]), max(on_net[i], on_net[j]))
                     conn[key] = conn.get(key, 0.0) + 1.0
 
         # --- Step 3: pre-compute centroid separation thresholds ---
-        n = len(bids)
-        thresh_x: dict[tuple[str, str], float] = {}
-        thresh_y: dict[tuple[str, str], float] = {}
-        for ai in range(n):
-            for aj in range(ai + 1, n):
-                bi, bj = bids[ai], bids[aj]
-                sr = compute_block_spacing(blocks[bi], blocks[bj])
-                thresh_x[(bi, bj)] = (bw[bi] + bw[bj]) / 2.0 + sr.x_spacing
-                thresh_y[(bi, bj)] = (bh[bi] + bh[bj]) / 2.0 + sr.y_spacing
+        thresh_x: dict[tuple[int, int], float] = {}
+        thresh_y: dict[tuple[int, int], float] = {}
+        for i in keys:
+            for j in keys[i + 1:]:
+                gx, gy = unit_gap(units[i], units[j], valid_blocks)
+                thresh_x[(i, j)] = (bw[i] + bw[j]) / 2.0 + gx
+                thresh_y[(i, j)] = (bh[i] + bh[j]) / 2.0 + gy
 
         # --- Step 4: canvas (paper §4: 125% of total block area) ---
-        total_area = sum(bw[b] * bh[b] for b in bids)
+        total_area = sum(bw[k] * bh[k] for k in keys)
         canvas     = math.sqrt(max(total_area, 1.0)) * CANVAS_FACTOR
 
         # --- Step 5: N_RUNS independent simulations; keep best by connectivity cost ---
@@ -290,8 +247,8 @@ class SpringWarmup(WarmupStrategy):
         # convention used by WarmupManager for its own N-seed selection.
         # The evaluator only feeds the trace, never the run-selection criterion
         # below (_connectivity_cost).
-        best_cx:      dict[str, float] | None = None
-        best_cy:      dict[str, float] | None = None
+        best_cx:      dict[int, float] | None = None
+        best_cy:      dict[int, float] | None = None
         best_cost     = float("inf")
         best_samples: list[dict] = []
 
@@ -303,39 +260,33 @@ class SpringWarmup(WarmupStrategy):
                 trace_obs = TraceObserver("spring_warmup", t0, path="", auto_flush=False)
 
                 def on_step(step: int, positions: dict, _obs=trace_obs) -> None:
-                    _obs.record(step, evaluator.evaluate_breakdown(positions, v_idx))
+                    _obs.record(step, evaluator.evaluate_breakdown(place_members(positions, units), vmap))
 
             cx, cy = _run_once(
-                bids, bw, bh, conn, thresh_x, thresh_y,
+                keys, bw, bh, conn, thresh_x, thresh_y,
                 canvas, seed=seed + run_idx, n_iter=N_ITER, on_step=on_step,
             )
             cost = _connectivity_cost(cx, cy, conn)
-            if cost < best_cost:
+            if best_cx is None or cost < best_cost:
                 best_cost = cost
                 best_cx   = dict(cx)
                 best_cy   = dict(cy)
                 best_samples = trace_obs.samples if trace_obs is not None else []
 
-        assert best_cx is not None and best_cy is not None
         self._trace_samples = best_samples
 
         logger.info(
-            "SpringWarmup: %d runs  best_cost=%.2f  canvas=%.1f µm  n=%d  connections=%d",
-            N_RUNS, best_cost, canvas, n, len(conn),
+            "SpringWarmup: %d runs  best_cost=%.2f  canvas=%.1f µm  units=%d  connections=%d",
+            N_RUNS, best_cost, canvas, len(units), len(conn),
         )
 
-        # --- Step 6: convert centroids → bottom-left corners ---
-        positions: dict[str, tuple[float, float, float, float]] = {}
-        for bid in bids:
-            x_bl = best_cx[bid] - bw[bid] / 2.0
-            y_bl = best_cy[bid] - bh[bid] / 2.0
-            positions[bid] = (x_bl, y_bl, bw[bid], bh[bid])
-
-        # --- Step 7: store variant map for ILP hint ---
-        self._variant_map = dict(v_idx)
-
-        logger.debug("SpringWarmup: placed %d blocks (seed=%d)", len(positions), seed)
-        return positions
+        # --- Step 6: settle the simulated arrangement, then put the anchors on their side ---
+        corners = {k: (best_cx[k] - bw[k] / 2.0, best_cy[k] - bh[k] / 2.0) for k in keys}
+        settled = settle_units(corners, units, valid_blocks)
+        settled = orient(settled, {k: (bw[k], bh[k]) for k in keys}, unit_anchors(units, anchors))
+        self._variant_map = vmap
+        return {b: (x, y, *units[unit_of[b]].dims[b])
+                for b, (x, y) in place_members(settled, units).items()}
 
 
 register_strategy("spring", SpringWarmup)

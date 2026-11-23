@@ -2,16 +2,13 @@
 Greedy skyline (contour-line) warm-start placer.
 
 Adapted from ALDA_placementAnalyzer/scripts/03_initial_placer.py.
-Places blocks in random order onto a growing skyline contour, using
-DRC-aware spacing from spacing.py for clearance checks.
+Places units (symmetry islands and single blocks, see warmup_units) in random
+order onto a growing skyline contour, using the ILP's spacing (spacing.py).
+The anchors' units come first, so the layout satisfies the ILP's mirror anchors.
 
 Each call with the same seed produces exactly the same placement.
-Different seeds produce different block orderings and variant choices,
+Different seeds produce different unit orderings, islands and variant choices,
 giving the WarmupManager diversity across N parallel runs.
-
-Composite / grouped blocks are already atomic units entering this stage;
-they carry their own device_type and variants and are treated like any
-other block.
 """
 from __future__ import annotations
 
@@ -22,10 +19,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from spacing        import compute_block_spacing
 from cost_evaluator import CostEvaluator
+from placement_rules import mirror_anchors
 from warmup_manager import WarmupStrategy, register_strategy
+from warmup_units   import Unit, anchor_units, build_units, warmup_variants
 from log_setup      import get_logger
 
 DEBUG = False
+_TOL  = 1e-9
 logger = get_logger(__name__, DEBUG)
 
 
@@ -33,55 +33,38 @@ logger = get_logger(__name__, DEBUG)
 # INTERNAL HELPERS
 # =============================================================================
 
-def _get_block_dims(block: dict, variant_idx: int) -> tuple[float, float]:
-    variants = block.get("variants", [])
-    if not variants:
-        return 0.0, 0.0
-    v  = variants[variant_idx]
-    bb = v.get("main_bbox", {})
-    return bb.get("x_max", 0.0), bb.get("y_max", 0.0)
-
-
 def _y_floor(
-    bid:     str,
-    w:       float,
-    x_try:   float,
-    blocks:  dict,
-    placed:  list[tuple[str, float, float, float, float]],
+    unit:   Unit,
+    x_try:  float,
+    blocks: dict,
+    placed: list[tuple[str, float, float, float, float]],
 ) -> float:
     """
-    Minimum y such that block bid (width=w) placed at x=x_try does not
-    violate DRC spacing against any already-placed block.
-
-    placed entries: (p_bid, xp, yp, wp, hp)
+    Minimum y of `unit` at x = x_try that keeps every member's spacing to the already
+    placed blocks. placed entries: (p_bid, xp, yp, wp, hp)
     """
     y_min = 0.0
-    new_block = blocks[bid]
-    for (p_bid, xp, yp, wp, hp) in placed:
-        sp = compute_block_spacing(blocks[p_bid], new_block)
-        sx, sy = sp.x_spacing, sp.y_spacing
-        # Check whether new block and placed block are within x-spacing of each
-        # other (i.e. they would overlap or violate x clearance if stacked).
-        x_overlap = x_try < xp + wp + sx and x_try + w + sx > xp
-        if x_overlap:
-            y_min = max(y_min, yp + hp + sy)
+    for m, (mx, my) in unit.members.items():
+        x, w = x_try + mx, unit.dims[m][0]
+        for (p_bid, xp, yp, wp, hp) in placed:
+            sx, sy = compute_block_spacing(blocks[p_bid], blocks[m])
+            if x < xp + wp + sx - _TOL and x + w + sx > xp + _TOL:
+                y_min = max(y_min, yp + hp + sy - my)
     return y_min
 
 
 def _candidate_xs(
-    bid:    str,
-    w:      float,
+    unit:   Unit,
     blocks: dict,
     placed: list[tuple[str, float, float, float, float]],
 ) -> list[float]:
     """
-    Candidate x-positions to try for the new block: origin plus one position
-    flush to the right of each placed block (with DRC x-spacing).
+    Candidate x-positions to try for the new unit: origin plus one position
+    flush to the right of each placed block (with x-spacing to every member).
     """
     candidates = [0.0]
-    new_block = blocks[bid]
-    for (p_bid, xp, yp, wp, hp) in placed:
-        sx = compute_block_spacing(blocks[p_bid], new_block).x_spacing
+    for (p_bid, xp, _yp, wp, _hp) in placed:
+        sx = max(compute_block_spacing(blocks[p_bid], blocks[m]).x_spacing for m in unit.members)
         candidates.append(xp + wp + sx)
     return candidates
 
@@ -99,14 +82,19 @@ class ContourWarmup(WarmupStrategy):
     """
     Greedy skyline placer.
 
-    For each block (in random order):
+    For each unit (the anchors' ones first, the rest in random order):
       1. Try a set of candidate x-positions (origin + right-edge of each placed block).
-      2. For each candidate x, find the minimum DRC-clean y using _y_floor().
+      2. For each candidate x, find the minimum legal y using _y_floor().
       3. Place at the (x, y) that minimises the bounding-box area score.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, sym_groups: list | None = None) -> None:
+        self._sym_groups  = sym_groups or []
+        self._variant_map: dict[str, int] = {}
         self._trace_samples: list[dict] = []
+
+    def get_variant_map(self) -> dict[str, int]:
+        return self._variant_map
 
     def get_trace_samples(self) -> list[dict]:
         return self._trace_samples
@@ -120,30 +108,23 @@ class ContourWarmup(WarmupStrategy):
         t0:     float | None = None,
         trace:  bool = False,
     ) -> dict[str, tuple[float, float, float, float]]:
-        bids = [b for b in blocks if "error" not in blocks[b]]
-        if not bids:
+        valid_blocks = {b: blk for b, blk in blocks.items() if "error" not in blk}
+        if not valid_blocks:
             return {}
 
-        rng = random.Random(seed)
-
-        # Randomly pick one variant per block (or composite group)
-        variant_choices: dict[str, int] = {}
-        block_dims:      dict[str, tuple[float, float]] = {}
-        for bid in sorted(bids):   # sorted for stable RNG consumption order
-            variants = blocks[bid].get("variants", [])
-            n_v = len(variants) if variants else 1
-            idx = rng.randrange(n_v) if n_v > 1 else 0
-            variant_choices[bid] = idx
-            block_dims[bid] = _get_block_dims(blocks[bid], idx)
-
-        # Shuffle determines placement order; this is the source of diversity
-        rng.shuffle(bids)
+        rng     = random.Random(seed)
+        vmap    = warmup_variants(valid_blocks, self._sym_groups, seed, rng)
+        anchors = mirror_anchors(valid_blocks, self._sym_groups, evaluator.has_rail_pins)
+        units   = build_units(valid_blocks, self._sym_groups, vmap, rng, anchors)
+        first   = anchor_units(units, anchors)
+        rest    = [u for u in units if u not in first]
+        rng.shuffle(rest)      # the placement order is the source of diversity
 
         # Tracing (when enabled): log the shared-CostEvaluator breakdown on
-        # the *partial* placement after each block is placed. CostEvaluator's
+        # the *partial* placement after each unit is placed. CostEvaluator's
         # bbox/AR terms tolerate a partial positions dict directly, and HPWL
-        # skips any net with fewer than 2 placed pins — so this gives a real
-        # N-block-point curve, not just a start/end pair.
+        # skips any net with fewer than 2 placed blocks — so this gives a real
+        # curve, not just a start/end pair.
         # The evaluator only feeds the trace, never a placement decision.
         trace_obs = None
         if trace and t0 is not None:
@@ -152,39 +133,24 @@ class ContourWarmup(WarmupStrategy):
 
         placed: list[tuple[str, float, float, float, float]] = []
         positions: dict[str, tuple[float, float, float, float]] = {}
-        step = 0
 
-        for bid in bids:
-            w, h = block_dims[bid]
-            if w == 0.0 or h == 0.0:
-                logger.warning("ContourWarmup: block %s has zero dimension, skipping", bid)
-                continue
-
-            if not placed:
-                # First block always goes to the origin
-                positions[bid] = (0.0, 0.0, w, h)
-                placed.append((bid, 0.0, 0.0, w, h))
-            else:
-                best_x    = 0.0
-                best_y    = _y_floor(bid, w, 0.0, blocks, placed)
-                best_score = _score(best_x, best_y, w, h)
-
-                for x_try in _candidate_xs(bid, w, blocks, placed):
-                    y_try = _y_floor(bid, w, x_try, blocks, placed)
-                    s     = _score(x_try, y_try, w, h)
-                    if s < best_score:
-                        best_score = s
-                        best_x     = x_try
-                        best_y     = y_try
-
-                positions[bid] = (best_x, best_y, w, h)
-                placed.append((bid, best_x, best_y, w, h))
+        for step, u in enumerate(first + rest):
+            tries = [(x, _y_floor(u, x, valid_blocks, placed))
+                     for x in _candidate_xs(u, valid_blocks, placed)]
+            if u in first:
+                # x anchor (placed first) at the origin, y anchor on the bottom edge
+                tries = [(x, y) for x, y in tries if y == 0.0]
+            x, y = min(tries, key=lambda p: _score(p[0], p[1], u.w, u.h))
+            for m, (mx, my) in u.members.items():
+                mw, mh = u.dims[m]
+                positions[m] = (round(x + mx, 6), round(y + my, 6), mw, mh)
+                placed.append((m, *positions[m]))
 
             if trace_obs is not None:
                 positions_2d = {b: (v[0], v[1]) for b, v in positions.items()}
-                trace_obs.record(step, evaluator.evaluate_breakdown(positions_2d, variant_choices))
-                step += 1
+                trace_obs.record(step, evaluator.evaluate_breakdown(positions_2d, vmap))
 
+        self._variant_map   = vmap
         self._trace_samples = trace_obs.samples if trace_obs is not None else []
 
         logger.debug(

@@ -137,6 +137,10 @@ class CostEvaluator:
         self._use_power_rails = use_power_rails
         self._terms           = objective_terms(nets, blocks, use_power_rails)
 
+    @property
+    def has_rail_pins(self) -> bool:
+        return self._terms.n_rail_pins > 0
+
     # ------------------------------------------------------------------
     def evaluate(
         self,

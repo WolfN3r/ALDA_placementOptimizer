@@ -11,21 +11,35 @@ When sym_groups are provided the topology enforces symmetric-feasibility
     pairs are not frozen at the front of both sequences.
   - M1/M2 are group-aware: picking a symmetric cell relocates the ENTIRE group
     as an indivisible unit in one sequence, preserving condition S by construction.
-  - decode() applies the three-phase x-sweep (discover axis, sweep right,
-    sweep left — covers both real pairs and lone self-symmetric cells) and
-    forces y-equality on symmetric pairs.
+  - decode() raises coordinates to a fixed point of the DAG constraints and the
+    symmetry constraints (axis per group, equal y per pair). States without one, or
+    outside the ILP's canvas bound, are refused: perturb() undoes such a move.
+
+pair[0] is always on the left, and the ILP's mirror anchors (if given) lie in the left /
+bottom half of every decoded layout.
 """
 from __future__ import annotations
 
 import random
-from collections import defaultdict, deque
+from collections import defaultdict
 from typing import Any, Callable
 
 from topology_base import TopologyBase, SAMixin
-from spacing import compute_block_spacing, is_wpe_pair
+from log_setup import get_logger
+from placement_rules import canvas_bound
+from spacing import GRID, compute_block_spacing, is_wpe_pair
+from warmup_units import orient
+
+DEBUG = False
 
 _WEIGHTS_SYM   = [0.40, 0.40, 0.20]   # M1 M2 M3
 _WEIGHTS_NOSYM = [0.40, 0.40, 0.20]   # M1 M2 M3 — kept separate for future tuning
+
+_SEED_TRIES      = 50     # random sequence pairs tried before the one-column fallback
+_SYM_ITER_FACTOR = 4      # fixed-point iterations per block; interlocked groups never converge
+_TOL             = 1e-9
+
+logger = get_logger(__name__, DEBUG)
 
 
 class SequencePairTopology(TopologyBase, SAMixin):
@@ -35,7 +49,11 @@ class SequencePairTopology(TopologyBase, SAMixin):
         blocks: dict,
         nets: list,
         sym_groups: list | None = None,
+        anchors: tuple[str | None, str | None] = (None, None),
     ) -> None:
+        self._anchors             = anchors
+        self._decoded_key: Any    = None    # state of the cached decode
+        self._decoded: tuple[dict[str, tuple[float, float]], bool] = ({}, True)
         self._blocks: dict        = blocks
         self._nets:   list        = nets
         self._r_plus:  list[str]  = []
@@ -83,76 +101,83 @@ class SequencePairTopology(TopologyBase, SAMixin):
         self._blocks = blocks
         ids = [bid for bid, b in blocks.items() if "error" not in b]
         self._variant = {bid: self._default_variant_idx(bid) for bid in ids}
+        self._bound   = canvas_bound(ids, blocks) if ids else (0.0, 0.0)
 
-        if not self._sym_groups:
-            self._r_plus  = list(ids)
-            self._r_minus = list(ids)
-            if mode == "random":
-                random.shuffle(self._r_plus)
-                random.shuffle(self._r_minus)
-            return
+        for _ in range(_SEED_TRIES if mode == "random" else 1):
+            self._build_sequences(ids, mode)
+            if self._feasible():
+                return
+        self._build_column(ids)
+        if not self._feasible():
+            logger.warning("SP seed: no feasible start found, not even one column")
 
-        # Symmetric-feasible initial SP.
-        # Pass 1: collect all symmetric block IDs so asym list is correct.
-        id_set   = set(ids)
-        assigned: set[str] = set()
-        for group in self._sym_groups:
-            for pair in group.get("pairs", []):
-                if isinstance(pair, (list, tuple)) and len(pair) >= 2:
-                    a_id, b_id = str(pair[0]), str(pair[1])
-                    if a_id in id_set and b_id in id_set:
-                        assigned.add(a_id); assigned.add(b_id)
-            for s in group.get("self_symmetric", []):
-                s_id = str(s)
-                if s_id in id_set:
-                    assigned.add(s_id)
-
-        asym  = [bid for bid in ids if bid not in assigned]
-        asym2 = list(asym)
-        if mode == "random":
-            random.shuffle(asym); random.shuffle(asym2)
-        alpha: list[str] = list(asym)
-        beta:  list[str] = list(asym2)
-
-        # Pass 2: insert each group's nested-brackets block at a random position.
-        for group in self._sym_groups:
-            a_list: list[str] = []
-            b_list: list[str] = []
-            c_list: list[str] = []
-            for pair in group.get("pairs", []):
-                if not isinstance(pair, (list, tuple)) or len(pair) < 2:
-                    continue
-                a_id, b_id = str(pair[0]), str(pair[1])
-                if a_id in id_set and b_id in id_set:
-                    a_list.append(a_id); b_list.append(b_id)
-            for s in group.get("self_symmetric", []):
-                s_id = str(s)
-                if s_id in id_set:
-                    c_list.append(s_id)
-            if not a_list and not c_list:
+    def _group_blocks(self, group: dict, id_set: set[str]) -> tuple[list[str], list[str]]:
+        """A group's nested-brackets order in α and β (empty when no member is present)."""
+        a_list: list[str] = []
+        b_list: list[str] = []
+        c_list: list[str] = []
+        for pair in group.get("pairs", []):
+            if not isinstance(pair, (list, tuple)) or len(pair) < 2:
                 continue
-            blk_a = a_list + c_list + list(reversed(b_list))
-            blk_b = a_list + list(reversed(c_list)) + list(reversed(b_list))
+            a_id, b_id = str(pair[0]), str(pair[1])
+            if a_id in id_set and b_id in id_set:
+                a_list.append(a_id); b_list.append(b_id)
+        for s in group.get("self_symmetric", []):
+            s_id = str(s)
+            if s_id in id_set:
+                c_list.append(s_id)
+        return (a_list + c_list + list(reversed(b_list)),
+                a_list + list(reversed(c_list)) + list(reversed(b_list)))
+
+    def _build_sequences(self, ids: list[str], mode: str) -> None:
+        """Symmetric-feasible initial SP: free blocks, each group inserted at a random position."""
+        id_set = set(ids)
+        groups = [self._group_blocks(g, id_set) for g in self._sym_groups]
+        assigned = {bid for blk_a, _ in groups for bid in blk_a}
+        alpha = [bid for bid in ids if bid not in assigned]
+        beta  = list(alpha)
+        if mode == "random":
+            random.shuffle(alpha); random.shuffle(beta)
+        for blk_a, blk_b in groups:
             k_a = random.randint(0, len(alpha))
             k_b = random.randint(0, len(beta))
-            for bid in reversed(blk_a): alpha.insert(k_a, bid)
-            for bid in reversed(blk_b): beta.insert(k_b, bid)
-
+            alpha[k_a:k_a] = blk_a
+            beta[k_b:k_b]  = blk_b
         self._r_plus  = alpha
         self._r_minus = beta
 
+    def _build_column(self, ids: list[str]) -> None:
+        """All groups and free blocks above each other (first one at the bottom)."""
+        id_set = set(ids)
+        groups = [self._group_blocks(g, id_set) for g in self._sym_groups]
+        assigned = {bid for blk_a, _ in groups for bid in blk_a}
+        units = groups + [([bid], [bid]) for bid in ids if bid not in assigned]
+        self._r_plus  = [bid for blk_a, _ in units for bid in blk_a]
+        self._r_minus = [bid for _, blk_b in reversed(units) for bid in blk_b]
+
     def decode(self) -> dict[str, tuple[float, float]]:
+        return dict(self._packed()[0])
+
+    def _feasible(self) -> bool:
+        return self._packed()[1]
+
+    def _packed(self) -> tuple[dict[str, tuple[float, float]], bool]:
+        """(positions, feasible) of the current state; cached because perturb() needs it too."""
+        key = (tuple(self._r_plus), tuple(self._r_minus), tuple(self._variant.items()))
+        if key != self._decoded_key:
+            self._decoded_key, self._decoded = key, self._pack()
+        return self._decoded
+
+    def _pack(self) -> tuple[dict[str, tuple[float, float]], bool]:
         """
-        Build H-DAG and V-DAG; run DAG longest-path for coordinates.
-        With symmetry groups: apply x-sweeps after H-DAG and y-force after V-DAG.
+        Build H-DAG and V-DAG and take the smallest coordinates that satisfy them (longest
+        path). With symmetry groups: the smallest fixed point that also satisfies those.
         """
         if not self._r_plus:
-            return {}
+            return {}, True
 
         bids = self._r_plus
         n    = len(bids)
-
-        pos_plus  = {bid: i for i, bid in enumerate(self._r_plus)}
         pos_minus = {bid: i for i, bid in enumerate(self._r_minus)}
 
         def _dims(bid: str) -> tuple[float, float, str]:
@@ -161,233 +186,116 @@ class SequencePairTopology(TopologyBase, SAMixin):
             bb      = variant["main_bbox"]
             return bb["x_max"], bb["y_max"], block.get("device_type", "")
 
-        SRC, SNK = n, n + 1
+        # Edges run from a lower to a higher r_plus index, so index order is topological.
         h_graph: dict[int, list[tuple[int, float]]] = defaultdict(list)
         v_graph: dict[int, list[tuple[int, float]]] = defaultdict(list)
-
         for i in range(n):
             a = bids[i]
             wa, ha, dta = _dims(a)
             for j in range(i + 1, n):
                 b = bids[j]
                 _, _, dtb = _dims(b)
-                sp = compute_block_spacing({"device_type": dta}, {"device_type": dtb})
-
-                pa_p, pa_m = pos_plus[a],  pos_minus[a]
-                pb_p, pb_m = pos_plus[b],  pos_minus[b]
-
+                sp  = compute_block_spacing({"device_type": dta}, {"device_type": dtb})
                 wpe = is_wpe_pair({"device_type": dta}, {"device_type": dtb})
                 req = max(sp.x_spacing, sp.y_spacing) if wpe else None
+                if pos_minus[a] < pos_minus[b]:
+                    h_graph[i].append((j, wa + (req if wpe else sp.x_spacing)))
+                else:
+                    v_graph[i].append((j, ha + (req if wpe else sp.y_spacing)))
 
-                if pa_p < pb_p and pa_m < pb_m:
-                    eff_x = req if wpe else sp.x_spacing
-                    h_graph[pa_p].append((pb_p, wa + eff_x))
-                elif pa_p < pb_p and pa_m > pb_m:
-                    eff_y = req if wpe else sp.y_spacing
-                    v_graph[pa_p].append((pb_p, ha + eff_y))
+        dims = {bid: _dims(bid)[:2] for bid in bids}
+        idx  = {bid: i for i, bid in enumerate(bids)}
+        groups = [self._members(g, idx) for g in self._sym_groups]
+        x, ok_x = self._fixed_point(n, h_graph, lambda x: self._raise_x(x, groups, bids, idx, dims))
+        y, ok_y = self._fixed_point(n, v_graph, lambda y: self._raise_y(y, groups, idx))
 
-        for i in range(n):
-            h_graph[SRC].append((i, 0.0))
-            v_graph[SRC].append((i, 0.0))
-            h_graph[i].append((SNK, _dims(bids[i])[0]))
-            v_graph[i].append((SNK, _dims(bids[i])[1]))
-
-        x_coords = _dag_longest_path(n + 2, h_graph, SRC)
-
-        if self._sym_groups:
-            x_coords = self._sym_sweep_x(x_coords, bids, pos_plus, pos_minus, h_graph, n)
-
-        y_coords = _dag_longest_path(n + 2, v_graph, SRC)
-
-        if self._sym_groups:
-            self._enforce_y_symmetry(y_coords, bids, v_graph, n)
-
-        return {bids[i]: (x_coords[i], y_coords[i]) for i in range(n)}
+        positions = {bids[i]: (round(x[i], 6), round(y[i], 6)) for i in range(n)}
+        for pairs, _ in groups:
+            for a, b in pairs:      # same dims, so the sides can be exchanged
+                if positions[a][0] > positions[b][0]:
+                    positions[a], positions[b] = positions[b], positions[a]
+        feasible = ok_x and ok_y and all(
+            positions[b][k] + dims[b][k] <= self._bound[k] + 1e-6 for b in bids for k in (0, 1))
+        return orient(positions, dims, self._anchors), feasible
 
     # ------------------------------------------------------------------
-    # Symmetry coordinate post-processing
+    # Symmetry: raise coordinates to the fixed point
     # ------------------------------------------------------------------
 
-    def _sym_sweep_x(
+    @staticmethod
+    def _members(group: dict, idx: dict[str, int]) -> tuple[list[tuple[str, str]], list[str]]:
+        pairs = [(str(p[0]), str(p[1])) for p in group.get("pairs", [])
+                 if isinstance(p, (list, tuple)) and len(p) >= 2
+                 and str(p[0]) in idx and str(p[1]) in idx]
+        return pairs, [str(s) for s in group.get("self_symmetric", []) if str(s) in idx]
+
+    @staticmethod
+    def _fixed_point(
+        n:     int,
+        graph: dict[int, list[tuple[int, float]]],
+        raise_symmetric: Callable[[list[float]], bool],
+    ) -> tuple[list[float], bool]:
+        """
+        Alternate DAG relaxation and the symmetry constraints until nothing moves. Both only
+        raise coordinates, so a fixed point is reached unless groups interlock.
+        Returns (coordinates, converged).
+        """
+        c = [0.0] * n
+        for _ in range(_SYM_ITER_FACTOR * n + 1):
+            for u in range(n):
+                for v, w in graph.get(u, []):
+                    if c[u] + w > c[v] + _TOL:
+                        c[v] = c[u] + w
+            if not raise_symmetric(c):
+                return c, True
+        return c, False
+
+    def _raise_x(
         self,
-        x_coords:  list[float],
-        bids:      list[str],
-        pos_plus:  dict[str, int],
-        pos_minus: dict[str, int],
-        h_graph:   dict,
-        n_blocks:  int,
-    ) -> list[float]:
+        x:      list[float],
+        groups: list,
+        bids:   list[str],
+        idx:    dict[str, int],
+        dims:   dict[str, tuple[float, float]],
+    ) -> bool:
         """
-        Balasa-Lampaert x-sweep (§IV), restructured into three phases so a
-        group's axis is fully known before any position is touched:
-
-          Phase 1 — discover the axis (read-only): each pair contributes its
-                    facing-edge midpoint, each lone self-symmetric cell
-                    contributes its own centre; sym_axis = max over all of them.
-          Phase 2 — sweep right (α order): push right-partners / self-symmetric
-                    cells that sit short of the axis, propagate downstream.
-          Phase 3 — sweep left (reverse α order): pull left-partners /
-                    self-symmetric cells that overshot the axis, propagate
-                    upstream.
-
-        Discovering the axis in its own upfront pass (rather than growing it
-        incrementally while also correcting positions, as a merged pass would)
-        matters once a group has more than one pair and/or self-symmetric
-        cell: a member visited early in α-order must not be judged against a
-        not-yet-final axis that a later member will still grow — every
-        member's correction always targets the group's true final axis.
-        Operates on x_coords[0..n-1]; SRC/SNK entries are preserved unchanged.
+        Put every group on its axis: the axis is the rightmost one any member asks for, right
+        partners and self cells are raised to it. Returns True when something moved.
         """
-        x = list(x_coords)
-        n = len(bids)
-        idx = {bid: i for i, bid in enumerate(bids)}
+        moved = False
+        for pairs, selfs in groups:
+            sides = [(a, b) if idx[a] < idx[b] else (b, a) for a, b in pairs]    # (left, right)
+            axis2 = max([x[idx[l]] + dims[l][0] + x[idx[r]] for l, r in sides]
+                        + [2.0 * x[idx[s]] + dims[s][0] for s in selfs], default=0.0)
+            if selfs:
+                # 2 * origin = axis2 - w: the origin is on the grid for matching parity only
+                # (101 pads self widths to an even number of grid steps)
+                k = round(axis2 / GRID + 0.5 - 1e-6)
+                k += (k - round(dims[selfs[0]][0] / GRID)) % 2
+                axis2 = k * GRID
+            for l, r in sides:
+                target = axis2 - x[idx[l]] - dims[l][0]
+                if target > x[idx[r]] + _TOL:
+                    x[idx[r]] = target
+                    moved = True
+            for s in selfs:
+                target = (axis2 - dims[s][0]) / 2.0
+                if target > x[idx[s]] + _TOL:
+                    x[idx[s]] = target
+                    moved = True
+        return moved
 
-        def _w(bid: str) -> float:
-            v = self._blocks[bid]["variants"][self._variant[bid]]
-            return v["main_bbox"]["x_max"]
-
-        for group in self._sym_groups:
-            members: set[str] = set()
-            for pair in group.get("pairs", []):
-                if not isinstance(pair, (list, tuple)) or len(pair) < 2:
-                    continue
-                a_id, b_id = str(pair[0]), str(pair[1])
-                if a_id in idx and b_id in idx:
-                    members.add(a_id)
-                    members.add(b_id)
-            for s in group.get("self_symmetric", []):
-                s_id = str(s)
-                if s_id in idx:
-                    members.add(s_id)
-            if not members:
-                continue
-
-            # Phase 1 — discover the axis. Order doesn't matter: nothing is
-            # written yet, so every contribution reads the same pre-sweep x.
-            sym_axis = 0.0
-            seen_pairs: set[frozenset] = set()
-            for j in members:
-                k = self._sym_partner.get(j)
-                if k is None:
-                    continue
-                if k == j:
-                    sym_axis = max(sym_axis, x[idx[j]] + _w(j) / 2)
-                elif k in idx:
-                    pair_key = frozenset((j, k))
-                    if pair_key in seen_pairs:
-                        continue
-                    seen_pairs.add(pair_key)
-                    left, right = (k, j) if pos_plus[k] < pos_plus[j] else (j, k)
-                    midpoint = (x[idx[left]] + _w(left) + x[idx[right]]) / 2
-                    sym_axis = max(sym_axis, midpoint)
-
-            # Phase 2 — sweep right (α order).
-            for rp_i in range(n):
-                j = self._r_plus[rp_i]
-                if j not in members:
-                    continue
-                k = self._sym_partner.get(j)
-                if k is None:
-                    continue
-                j_i = idx[j]
-                w_j = _w(j)
-                if k == j:
-                    d = sym_axis - (x[j_i] + w_j / 2)
-                elif k in idx and pos_plus[k] < pos_plus[j]:
-                    # j is the right partner, k is the left partner already placed
-                    k_i = idx[k]
-                    d   = (2 * sym_axis - (x[k_i] + _w(k))) - x[j_i]
-                else:
-                    continue
-                if d > 0:
-                    x[j_i] += d
-                    for m_i in range(n):
-                        m = self._r_plus[m_i]
-                        if (pos_plus[j] < pos_plus[m]
-                                and pos_minus[j] < pos_minus[m]):
-                            x[idx[m]] += d
-
-            # Phase 3 — sweep left (reverse α order).
-            for rp_i in range(n - 1, -1, -1):
-                j = self._r_plus[rp_i]
-                if j not in members:
-                    continue
-                k = self._sym_partner.get(j)
-                if k is None:
-                    continue
-                j_i = idx[j]
-                w_j = _w(j)
-                if k == j:
-                    d = sym_axis - (x[j_i] + w_j / 2)
-                elif k in idx and pos_plus[k] > pos_plus[j]:
-                    # j is the left partner, k is to its right
-                    k_i = idx[k]
-                    d   = (2 * sym_axis - (x[j_i] + w_j)) - x[k_i]
-                else:
-                    continue
-                if d < 0:
-                    x[j_i] += d
-                    for m_i in range(n):
-                        m = self._r_plus[m_i]
-                        if (pos_plus[m] < pos_plus[j]
-                                and pos_minus[m] < pos_minus[j]):
-                            x[idx[m]] += d
-
-        # Final H-graph relaxation. Phase 2/3's downstream/upstream propagation
-        # only shifts blocks with a DIRECT H-relationship to the member being
-        # corrected — it does not re-check every other pairwise spacing
-        # requirement that a shift may have silently broken (e.g. two
-        # unrelated blocks that were each individually consistent with a
-        # composite's pre-sweep position can end up too close once the
-        # composite is pulled onto the axis, if only one of the two counts as
-        # "downstream" of it). h_graph already encodes every pairwise spacing
-        # requirement from decode()'s main loop, and its edges always run from
-        # a lower r_plus index to a higher one (same property _enforce_y_
-        # symmetry relies on for the V-graph), so one forward pass re-relaxes
-        # every H-constraint against the post-sweep positions and closes any
-        # such gap without perturbing blocks that need no correction.
-        for u in range(n_blocks):
-            for v, w in h_graph.get(u, []):
-                if v < n_blocks and x[u] + w > x[v]:
-                    x[v] = x[u] + w
-
-        return x
-
-    def _enforce_y_symmetry(
-        self,
-        y_coords: list[float],
-        bids: list[str],
-        v_graph: dict,
-        n: int,
-    ) -> None:
-        """Force each symmetric pair to share the same y-coordinate (in-place).
-
-        Takes max(y_A, y_B) so neither block is pulled below its V-DAG lower
-        bound, then re-propagates V-constraints forward (r_plus topological
-        order) to repair any blocks above that were pushed up.
-        """
-        idx = {bid: i for i, bid in enumerate(bids)}
-
-        # Step 1: equalise y for each pair using the higher of the two DAG values.
-        for group in self._sym_groups:
-            for pair in group.get("pairs", []):
-                if not isinstance(pair, (list, tuple)) or len(pair) < 2:
-                    continue
-                a_id, b_id = str(pair[0]), str(pair[1])
-                if a_id in idx and b_id in idx:
-                    a_i, b_i = idx[a_id], idx[b_id]
-                    y_both = max(y_coords[a_i], y_coords[b_i])
-                    y_coords[a_i] = y_both
-                    y_coords[b_i] = y_both
-
-        # Step 2: forward propagation — re-apply all V-constraints so blocks
-        # above a raised pair are pushed up to maintain their spacing.
-        # V-graph edges always go from lower to higher r_plus index, so r_plus
-        # order is a valid topological order for one-pass propagation.
-        for u in range(n):
-            for v, w in v_graph.get(u, []):
-                if v < n and y_coords[u] + w > y_coords[v]:
-                    y_coords[v] = y_coords[u] + w
+    @staticmethod
+    def _raise_y(y: list[float], groups: list, idx: dict[str, int]) -> bool:
+        """Same y for both partners (the higher one). Returns True when something moved."""
+        moved = False
+        for pairs, _ in groups:
+            for a, b in pairs:
+                top = max(y[idx[a]], y[idx[b]])
+                if top - min(y[idx[a]], y[idx[b]]) > _TOL:
+                    y[idx[a]] = y[idx[b]] = top
+                    moved = True
+        return moved
 
     def copy_state(self) -> Any:
         return (list(self._r_plus), list(self._r_minus), dict(self._variant))
@@ -409,7 +317,11 @@ class SequencePairTopology(TopologyBase, SAMixin):
         if not self._r_plus:
             return lambda: None
         w = _WEIGHTS_SYM if self._sym_groups else _WEIGHTS_NOSYM
-        return random.choices([self._op_m1, self._op_m2, self._op_m3], weights=w)[0]()
+        undo = random.choices([self._op_m1, self._op_m2, self._op_m3], weights=w)[0]()
+        if not self._feasible():
+            undo()
+            return lambda: None
+        return undo
 
     def _op_m1(self) -> Callable[[], None]:
         """
@@ -552,37 +464,3 @@ class SequencePairTopology(TopologyBase, SAMixin):
             if v.get("is_used"):
                 return i
         return 0
-
-
-# =============================================================================
-# DAG LONGEST-PATH (topological sort + relaxation)
-# =============================================================================
-
-def _dag_longest_path(
-    n_nodes: int,
-    graph:   dict[int, list[tuple[int, float]]],
-    source:  int,
-) -> list[float]:
-    """
-    Returns longest-path distance from source to each node in a DAG.
-    graph[u] = [(v, weight), ...]. Uses Kahn's algorithm for topological sort.
-    """
-    in_deg = [0] * n_nodes
-    for u, edges in graph.items():
-        for v, _ in edges:
-            in_deg[v] += 1
-
-    dist = [-1.0] * n_nodes
-    dist[source] = 0.0
-
-    queue = deque([i for i in range(n_nodes) if in_deg[i] == 0])
-    while queue:
-        u = queue.popleft()
-        for v, w in graph.get(u, []):
-            if dist[u] >= 0 and dist[u] + w > dist[v]:
-                dist[v] = dist[u] + w
-            in_deg[v] -= 1
-            if in_deg[v] == 0:
-                queue.append(v)
-
-    return [max(0.0, d) for d in dist]

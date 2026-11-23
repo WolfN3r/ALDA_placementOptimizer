@@ -99,12 +99,16 @@ class WarmupStrategy(ABC):
 
 class CORPWarmup(WarmupStrategy):
     """
-    CORP (Connectivity-Ordered Row Placement) warm start.
-    Runs the spring-embedding phase via corp_placer.run_corp_spring() to get
-    connectivity-aware centroids, then row-packs them into a DRC-clean layout
-    via _corp_row_pack() from ilp_optimizer.py.
-    Uses the provided seed so N parallel runs explore different orderings.
+    CORP (Connectivity-Ordered Row Placement) warm start: corp_placer.corp_rows().
+    The seed picks the variants, the islands and the row width.
     """
+
+    def __init__(self, sym_groups: list | None = None) -> None:
+        self._sym_groups  = sym_groups or []
+        self._variant_map: dict[str, int] = {}
+
+    def get_variant_map(self) -> dict[str, int]:
+        return self._variant_map
 
     def run_single(
         self,
@@ -115,25 +119,17 @@ class CORPWarmup(WarmupStrategy):
         t0:     float | None = None,
         trace:  bool = False,
     ) -> dict[str, tuple[float, float, float, float]]:
-        # evaluator/t0/trace unused: CORP is a single-shot spring-embed
-        # + row-pack with no iterative loop to sample (v1 scope, see
-        # get_trace_samples docstring).
-        from corp_placer   import run_corp_spring
-        from ilp_optimizer import _corp_row_pack, _variant_dims
+        # t0/trace unused: no iterative loop to sample (see get_trace_samples docstring).
+        from corp_placer     import corp_rows
+        from placement_rules import mirror_anchors, variant_dims
 
-        bids = [b for b in blocks if "error" not in blocks[b]]
-        if not bids:
+        valid_blocks = {bid: b for bid, b in blocks.items() if "error" not in b}
+        if not valid_blocks:
             return {}
-
-        centroids    = run_corp_spring(blocks, nets, seed=seed)
-        positions_2d = _corp_row_pack(bids, blocks, centroids)
-
-        result: dict[str, tuple[float, float, float, float]] = {}
-        for bid, (x, y) in positions_2d.items():
-            dims = _variant_dims(blocks[bid])
-            w, h = (dims[0][0], dims[0][1]) if dims else (0.0, 0.0)
-            result[bid] = (x, y, w, h)
-        return result
+        anchors = mirror_anchors(valid_blocks, self._sym_groups, evaluator.has_rail_pins)
+        positions, self._variant_map = corp_rows(valid_blocks, nets, self._sym_groups, seed, anchors)
+        return {bid: (x, y, *variant_dims(valid_blocks[bid])[self._variant_map[bid]])
+                for bid, (x, y) in positions.items()}
 
 
 # =============================================================================
@@ -170,6 +166,7 @@ class SPSAWarmup(WarmupStrategy):
         # scope (see plan).
         import random
         from seqpair_topology import SequencePairTopology
+        from placement_rules import mirror_anchors
         from sa_optimizer     import (
             SimulatedAnnealingOptimizer, SAConfig,
             calibrate_initial_temperature,
@@ -184,7 +181,8 @@ class SPSAWarmup(WarmupStrategy):
         if not valid_blocks:
             return {}
 
-        topo = SequencePairTopology(valid_blocks, nets, sym_groups=self._sym_groups or None)
+        anchors = mirror_anchors(valid_blocks, self._sym_groups, evaluator.has_rail_pins)
+        topo = SequencePairTopology(valid_blocks, nets, sym_groups=self._sym_groups or None, anchors=anchors)
         topo.seed(valid_blocks, mode="random")
 
         initial_temp = calibrate_initial_temperature(topo, evaluator)
@@ -333,7 +331,7 @@ class WarmupManager:
                 "timeout_sec": cfg.spsa_timeout_sec,
                 "sym_groups":  cfg.sym_groups,
             }
-        elif cfg.strategy in ("pso", "bstar"):
+        else:
             strategy_kwargs = {"sym_groups": cfg.sym_groups}
 
         logger.info(

@@ -69,6 +69,7 @@ class BStarWarmup(WarmupStrategy):
     ) -> dict[str, tuple[float, float, float, float]]:
         import random
         from bstar_topology import BStarTopology
+        from placement_rules import mirror_anchors
         from sa_optimizer   import (
             SimulatedAnnealingOptimizer, SAConfig,
             calibrate_initial_temperature,
@@ -81,7 +82,8 @@ class BStarWarmup(WarmupStrategy):
         if not valid_blocks:
             return {}
 
-        topo = BStarTopology(valid_blocks, nets, sym_groups=self._sym_groups or None)
+        anchors = mirror_anchors(valid_blocks, self._sym_groups, evaluator.has_rail_pins)
+        topo = BStarTopology(valid_blocks, nets, sym_groups=self._sym_groups or None, anchors=anchors)
         topo.seed(valid_blocks, mode="random")
 
         epoch_size = max(len(valid_blocks) * 8, BSTAR_WARMUP_MIN_EPOCH)

@@ -52,7 +52,9 @@ import random
 from typing import Any, Callable
 
 from topology_base import TopologyBase, SAMixin
+from placement_rules import canvas_bound
 from spacing import compute_block_spacing, is_wpe_pair, snap_up_to_grid, SpacingResult
+from warmup_units import orient
 
 
 # =============================================================================
@@ -60,6 +62,7 @@ from spacing import compute_block_spacing, is_wpe_pair, snap_up_to_grid, Spacing
 # =============================================================================
 _HIERARCHY_MOVE_WEIGHT = 0.2   # Lin 2009 §V-A: moving/swapping a whole island
                                 # is "a big jump" — down-weight its selection.
+_SEED_TRIES = 50                # random trees tried for one inside the canvas bound
 
 
 # =============================================================================
@@ -93,14 +96,13 @@ def _contour_query(
     x_l: float,
     x_r: float,
     dts_new: frozenset[str],
-    ch: float,
 ) -> float:
     """
-    2-D contour query — return the y-floor for a new node (candidate device
+    Contour query — return the y-floor for a new node (candidate device
     types dts_new — a single-element set for a regular block, or the full
     set of device types present in the symmetry island when the incoming
-    node is the hierarchy node) whose x-range is [x_l, x_r] and height ch,
-    satisfying *all* pairwise DRC spacing against every existing segment.
+    node is the hierarchy node) whose x-range is [x_l, x_r], satisfying
+    *all* pairwise spacing against every existing segment.
 
     Each contour segment is a 5-tuple (x_l, x_r, y_bot, y_top, dt). For
     dts_new with more than one member (island case), the effective height is
@@ -110,30 +112,19 @@ def _contour_query(
     §5.2). For a single-block query this degenerates to the original
     single-device-type computation.
 
-    Three cases per (segment, dt_new) pair:
+    Per (segment, dt_new) pair, as the ILP (L4: full x-spacing or full y-spacing):
 
-    x-overlap (x_gap == 0):
-        Standard 1-D skyline — y_floor = y_top + y_spacing.
+    x_gap < x_spacing: y_floor = y_top + y_spacing.
 
-    x-gap (x_gap > 0), WPE pair (different_bulks / different_deviceGroups):
-        Well boundary requires Euclidean corner clearance:
-            sqrt(x_gap² + y_gap²) ≥ req = max(WPE_active, WPE_poly)
-        Solved for y_gap:
-            y_floor = y_top + sqrt(req² - x_gap²) + 1e-6
+    WPE pair (different_bulks / different_deviceGroups) within the corner radius:
+        sqrt(x_gap² + y_gap²) ≥ req = max(WPE_active, WPE_poly), also when the
+        x-spacing holds: y_floor = y_top + sqrt(req² - x_gap²) + 1e-6
         The +1e-6 guards against IEEE rounding where the computed sqrt is
         fractionally below req, which would cause the DRC checker to flag a
         spurious violation at exactly the limit.
-
-    x-gap (x_gap > 0), non-WPE pair:
-        The DRC checker has no diagonal constraint for non-WPE pairs, BUT it
-        does fire an "active" (x-direction) violation when x_gap < req_active
-        AND the blocks share a y-band.  To prevent sharing a y-band we push
-        the new block above the segment: y_floor = y_top + 1e-6.
-        y_bot is checked against the running max_h to avoid pushing when the
-        new block's y-range cannot actually overlap the segment.
     """
     max_h = 0.0
-    for (cx_l, cx_r, cy_bot, cy_top, cy_dt) in contour:
+    for (cx_l, cx_r, _cy_bot, cy_top, cy_dt) in contour:
         blk_seg = {"device_type": cy_dt}
         x_gap   = max(0.0, max(x_l - cx_r, cx_l - x_r))
 
@@ -141,32 +132,13 @@ def _contour_query(
             blk_new = {"device_type": dt_new}
             sp      = compute_block_spacing(blk_seg, blk_new)
 
-            if x_gap < 1e-9:
-                effective = cy_top + sp.y_spacing
+            if x_gap < sp.x_spacing - 1e-9:
+                max_h = max(max_h, cy_top + sp.y_spacing)
 
-            elif is_wpe_pair(blk_seg, blk_new):
+            if x_gap > 1e-9 and is_wpe_pair(blk_seg, blk_new):
                 req_corner = max(sp.x_spacing, sp.y_spacing)
                 if x_gap < req_corner:
-                    effective = (
-                        cy_top
-                        + math.sqrt(max(0.0, req_corner ** 2 - x_gap ** 2))
-                        + 1e-6
-                    )
-                else:
-                    effective = 0.0
-
-            elif x_gap < sp.x_spacing:
-                y_overlap = min(max_h + ch, cy_top) - max(max_h, cy_bot)
-                if y_overlap > 1e-9:
-                    effective = cy_top + 1e-6
-                else:
-                    effective = 0.0
-
-            else:
-                effective = 0.0
-
-            if effective > max_h:
-                max_h = effective
+                    max_h = max(max_h, cy_top + math.sqrt(req_corner ** 2 - x_gap ** 2) + 1e-6)
     # up, never down: the sqrt corner clearance and the 1e-6 nudges are off grid
     return snap_up_to_grid(max_h)
 
@@ -227,7 +199,15 @@ class BStarTopology(TopologyBase, SAMixin):
 
     _ISLAND_ID = "__ISLAND__"   # sentinel outer block_id for the hierarchy node
 
-    def __init__(self, blocks: dict, nets: list, sym_groups: list | None = None) -> None:
+    def __init__(
+        self,
+        blocks: dict,
+        nets: list,
+        sym_groups: list | None = None,
+        anchors: tuple[str | None, str | None] = (None, None),
+    ) -> None:
+        self._anchors = anchors
+        self._decoded: tuple[dict[str, tuple[float, float]], bool] | None = None   # cached decode
         self._blocks: dict = blocks
         self._nets:   list = nets
         self._root:  _Node | None = None
@@ -242,6 +222,7 @@ class BStarTopology(TopologyBase, SAMixin):
         self._partner:     dict[str, str | None] = {}
         self._is_rep:      dict[str, bool]        = {}
         self._is_self_sym: dict[str, bool]        = {}
+        self._left_of_pair: set[str]              = set()   # pair[0] of every pair
         self._build_sym_lookups()
 
     # ------------------------------------------------------------------
@@ -275,6 +256,7 @@ class BStarTopology(TopologyBase, SAMixin):
                     self._partner[id_b] = id_a
                     self._is_rep[id_a]  = True   # default representative
                     self._is_rep[id_b]  = False  # mirror — no tree node
+                    self._left_of_pair.add(id_a)
             for ss_idx in group.get("self_symmetric", []):
                 bid = str(ss_idx)
                 if bid in self._blocks:
@@ -344,11 +326,11 @@ class BStarTopology(TopologyBase, SAMixin):
             if node is parent.left:
                 sp = compute_block_spacing({"device_type": p_dt}, {"device_type": c_dt})
                 cx = px + pw + sp.x_spacing
-                cy = _contour_query(contour, cx, cx + cw, frozenset({c_dt}), ch)
+                cy = _contour_query(contour, cx, cx + cw, frozenset({c_dt}))
                 cy = max(cy, py)
             else:
                 cx = px
-                cy = _contour_query(contour, cx, cx + cw, frozenset({c_dt}), ch)
+                cy = _contour_query(contour, cx, cx + cw, frozenset({c_dt}))
 
             rep_pos[node.block_id]  = (cx, cy)
             node_geom[node.block_id] = (cx, cy, cw, ch)
@@ -376,10 +358,10 @@ class BStarTopology(TopologyBase, SAMixin):
             if self._is_self_sym.get(bid, False):
                 all_pos[bid] = (axis_mid - w / 2.0, y)
                 continue
-            all_pos[bid] = (x + axis_x + gap_x, y)
             partner = self._partner.get(bid)
-            if partner and partner != bid:
-                all_pos[partner] = (axis_x - (x + w), y)
+            left, right = (bid, partner) if bid in self._left_of_pair else (partner, bid)
+            all_pos[right] = (x + axis_x + gap_x, y)
+            all_pos[left]  = (axis_x - (x + w), y)
 
         # 4. Normalize to the island's own bottom-left corner and build the
         #    per-member segment list (root is always at local y=0, so
@@ -480,7 +462,15 @@ class BStarTopology(TopologyBase, SAMixin):
         sym_ids   = {bid for bid in valid_ids if self._partner.get(bid) is not None}
         rep_ids   = [bid for bid in valid_ids if bid in sym_ids and self._is_rep.get(bid, True)]
         free_ids  = [bid for bid in valid_ids if bid not in sym_ids]
+        self._bound = canvas_bound(valid_ids, blocks) if valid_ids else (0.0, 0.0)
 
+        for _ in range(_SEED_TRIES if mode == "random" else 1):
+            self._build_trees(rep_ids, free_ids, mode)
+            if self._feasible():
+                return
+
+    def _build_trees(self, rep_ids: list[str], free_ids: list[str], mode: str) -> None:
+        self._decoded = None
         self._seed_inner(rep_ids, mode)
 
         outer_nodes: list[_Node] = []
@@ -499,6 +489,23 @@ class BStarTopology(TopologyBase, SAMixin):
         self._root  = self._random_binary_tree(outer_nodes, mode)
 
     def decode(self) -> dict[str, tuple[float, float]]:
+        return dict(self._packed()[0])
+
+    def _feasible(self) -> bool:
+        return self._packed()[1]
+
+    def _packed(self) -> tuple[dict[str, tuple[float, float]], bool]:
+        """(positions, inside the canvas bound) of the current state; cached because
+        perturb() needs it too. The layout is mirrored onto the ILP's anchors (if given)."""
+        if self._decoded is None:
+            pos  = {b: (round(x, 6), round(y, 6)) for b, (x, y) in self._pack().items()}
+            vmap = self.get_variant_map()
+            dims = {b: self._block_dims(b, vmap[b])[:2] for b in pos}
+            feasible = all(pos[b][k] + dims[b][k] <= self._bound[k] + 1e-6 for b in pos for k in (0, 1))
+            self._decoded = (orient(pos, dims, self._anchors) if pos else pos, feasible)
+        return self._decoded
+
+    def _pack(self) -> dict[str, tuple[float, float]]:
         """
         DFS pre-order traversal over the outer tree → block (x, y) positions.
         The hierarchy node (if any) is packed once via _pack_island() before
@@ -556,11 +563,11 @@ class BStarTopology(TopologyBase, SAMixin):
             if node is parent.left:
                 sp = _spacing_multi(p_dts, c_dts)
                 cx = px + pw + sp.x_spacing
-                cy = _contour_query(contour, cx, cx + cw, c_dts, ch)
+                cy = _contour_query(contour, cx, cx + cw, c_dts)
                 cy = max(cy, py)   # x-child must not fall below parent's baseline
             else:
                 cx = px
-                cy = _contour_query(contour, cx, cx + cw, c_dts, ch)
+                cy = _contour_query(contour, cx, cx + cw, c_dts)
 
             _place(node, cx, cy, cw, ch)
             node_geom[_key(node)] = (cx, cy, cw, ch)
@@ -610,6 +617,7 @@ class BStarTopology(TopologyBase, SAMixin):
         self._nodes, self._root             = self._deserialize_tree(outer)
         self._inner_nodes, self._inner_root = self._deserialize_tree(inner)
         self._is_rep = dict(is_rep_snap)
+        self._decoded = None
 
     def capabilities(self) -> set[str]:
         return {"SA"}
@@ -659,7 +667,17 @@ class BStarTopology(TopologyBase, SAMixin):
             if r <= cumulative:
                 chosen = op
                 break
-        return chosen()
+        undo = chosen()
+        self._decoded = None
+
+        def _undo() -> None:
+            undo()
+            self._decoded = None
+
+        if not self._feasible():
+            _undo()
+            return lambda: None
+        return _undo
 
     def _op_variant(self) -> Callable[[], None]:
         """Change the active variant of a random block — free or representative.

@@ -1,13 +1,11 @@
 """
-CORP placer — spring-embedding phase.
+CORP placer (Connectivity-Ordered Row Placement).
 
-CORP (Connectivity-Ordered Row Placement) uses a spring-embedding simulation
-to determine a connectivity-aware ordering of blocks.  The resulting centroids
-are sorted by x-position and row-packed by _corp_row_pack() in ilp_optimizer.py
-to produce a DRC-clean feasible starting layout for the ILP solver.
+corp_rows(): greedy cluster growth gives the order, rows are filled in that order, and
+every block takes the variant whose height fits its row. No physics.
 
-The simulation does NOT need to produce a DRC-clean layout — any coarse
-arrangement that separates connected blocks is enough to guide the ordering.
+run_corp_spring(): spring-embedding centroids, used by pso_optimizer as a start particle.
+The simulation does NOT need to produce a DRC-clean layout.
 """
 from __future__ import annotations
 
@@ -17,8 +15,10 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+from placement_rules import variant_dims
 from spacing import compute_block_spacing
 from log_setup import get_logger
+from warmup_units import Unit, anchor_units, build_units, single_unit, unit_gap, warmup_variants
 
 # =============================================================================
 # CONSTANTS  (tuned for analog blocks: 1–15 µm dims, 2–13 µm spacings)
@@ -36,6 +36,8 @@ _N_RUNS        = 3      # number of independent runs; best by connectivity cost 
 _DT_INIT       = 0.60   # initial time step (µm)
 _DT_COOL       = 0.995  # dt multiplied by this each step
 _CONV_THRESH   = 5e-4   # stop early when max velocity falls below this
+
+_ROW_WIDTH_RANGE = (0.7, 1.6)   # row width limit, × sqrt(total area), drawn per seed
 
 logger = get_logger(__name__, DEBUG)
 
@@ -182,9 +184,6 @@ def run_corp_spring(
     Run spring-embedding (n_runs independent runs, keep best by connectivity cost)
     and return centroid positions {bid: (cx, cy)}.
 
-    The x-ordering of centroids is used by _corp_row_pack() in ilp_optimizer.py
-    to produce a connectivity-aware row layout as the ILP warm start.
-
     Forces applied each step:
       - Attractive  : connected blocks pulled together (spring, F ∝ distance)
       - Repulsive   : underspaced pairs pushed apart along the tighter axis
@@ -193,7 +192,7 @@ def run_corp_spring(
 
     Returns centroid positions.  Convert to bottom-left corner with:
         bl_x = cx - w/2,  bl_y = cy - h/2
-    before passing to _r_hints() or _solve_mip().
+    before passing to _solve_mip().
     """
     bids = [b for b in blocks if "error" not in blocks[b]]
     n    = len(bids)
@@ -259,3 +258,105 @@ def run_corp_spring(
     )
     assert best_cx is not None and best_cy is not None
     return {b: (best_cx[b], best_cy[b]) for b in bids}
+
+
+def connectivity_order(
+    keys:    list,
+    nets:    list,
+    unit_of: dict | None = None,
+    start:   list | None = None,
+) -> list:
+    """
+    Greedy cluster growth: start at the key with the most connections (or with `start`),
+    then always append the key with the most connections to the placed ones. Ties: more
+    connections in total, then the order of `keys`. A net links every two keys on it once;
+    power nets don't count (no HPWL). unit_of maps block ids to keys.
+    """
+    links: dict = {k: {} for k in keys}
+    for net in nets:
+        if net.get("net_type") == "power":
+            continue
+        on_net: list = []
+        for pin in net.get("pins", []):
+            if pin.startswith("B"):
+                bid = pin[1:].partition("_")[0]
+                k = unit_of.get(bid) if unit_of is not None else bid
+                if k in links and k not in on_net:
+                    on_net.append(k)
+        for a in on_net:
+            for b in on_net:
+                if a != b:
+                    links[a][b] = links[a].get(b, 0) + 1
+    degree = {k: sum(links[k].values()) for k in keys}
+    order  = list(start or [])
+    rest   = [k for k in keys if k not in order]
+    while rest:
+        best = max(rest, key=lambda k: (sum(links[k].get(o, 0) for o in order), degree[k]))
+        order.append(best)
+        rest.remove(best)
+    return order
+
+
+def corp_rows(
+    blocks:     dict,
+    nets:       list,
+    sym_groups: list,
+    seed:       int,
+    anchors:    tuple[str | None, str | None],
+) -> tuple[dict[str, tuple[float, float]], dict[str, int]]:
+    """
+    Rows of units in connectivity order, from the bottom up; returns (positions, variant map).
+    The anchors' units come first: the x anchor at x = 0, the y anchor in the bottom row.
+    """
+    rng   = random.Random(seed)
+    vmap  = warmup_variants(blocks, sym_groups, seed, rng)
+    units = build_units(blocks, sym_groups, vmap, rng, anchors)
+    unit_of = {b: i for i, u in enumerate(units) for b in u.members}
+    first   = [unit_of[next(iter(u.members))] for u in anchor_units(units, anchors)]
+    order   = connectivity_order(list(range(len(units))), nets, unit_of, first)
+
+    area  = sum(u.w * u.h for u in units)
+    limit = max([math.sqrt(area) * rng.uniform(*_ROW_WIDTH_RANGE)] + [u.w for u in units])
+
+    done: list[tuple[Unit, float, float]] = []      # units of the finished rows, with x, y
+    row:  list[tuple[Unit, float]] = []
+
+    def _close_row() -> None:
+        y = max([0.0] + [uy + u.h + unit_gap(u, v, blocks)[1] for u, _, uy in done for v, _ in row])
+        done.extend((v, x, y) for v, x in row)
+        row.clear()
+
+    def _heights(u: Unit) -> list[float]:
+        if len(u.members) > 1:
+            return [u.h]
+        (bid,) = u.members
+        return [h for _, h in variant_dims(blocks[bid])]
+
+    def _fitted(u: Unit, row_h: float) -> Unit:
+        """Single blocks: the variant whose height is closest to the row height."""
+        if len(u.members) > 1:
+            return u
+        (bid,) = u.members
+        heights = _heights(u)
+        vmap[bid] = min(range(len(heights)), key=lambda k: abs(heights[k] - row_h))
+        return single_unit(bid, blocks, vmap)
+
+    # The row height is drawn from all variant heights still to place: taking it from the
+    # row's first block makes some variants unreachable.
+    row_h = 0.0
+    for n, i in enumerate(order):
+        if not row:
+            row_h = rng.choice([h for j in order[n:] for h in _heights(units[j])])
+        u = _fitted(units[i], row_h)
+        x = max([0.0] + [ux + v.w + unit_gap(v, u, blocks)[0] for v, ux in row])
+        if row and x + u.w > limit and i not in first:
+            _close_row()
+            x = 0.0
+            row_h = rng.choice([h for j in order[n:] for h in _heights(units[j])])
+            u = _fitted(units[i], row_h)
+        row.append((u, x))
+    _close_row()
+
+    positions = {b: (round(x + lx, 6), round(y + ly, 6))
+                 for u, x, y in done for b, (lx, ly) in u.members.items()}
+    return positions, vmap
