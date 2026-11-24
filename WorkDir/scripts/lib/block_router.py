@@ -861,6 +861,7 @@ def _apply_access_wells(v: dict, chosen: list) -> dict:
         mine = [{**c, "point": [c["point"][0] - dx, c["point"][1] - dy]} for c, k in zip(chosen, owner) if k == i]
         for key, items in sp._shift_routing(apply_access(sub, mine)["routing"], dx, dy, i).items():
             merged.setdefault(key, []).extend(items)
+    merged["power_pins"] += [p for p in rt["power_pins"] if p["part"] >= len(v["parts"])]     # deep n-well frame
     for p in merged.get("pins", []):        # the shift there and back rounds; callers match points exactly
         for c in chosen:
             if "point" in p and c["net"] == p["net"] and math.dist(p["point"], c["point"]) < _POINT_TOL:
@@ -946,12 +947,7 @@ def _power_pins(v: dict, rail: str) -> list:
     ring = v.get("guard_ring")
     if not ring:
         return []
-    o, g = ring["opening"], ring["grw"]
-    sides = {"bottom": (o["x_min"] - g, o["y_min"] - g, o["x_max"] + g, o["y_min"]),
-             "top": (o["x_min"] - g, o["y_max"], o["x_max"] + g, o["y_max"] + g),
-             "left": (o["x_min"] - g, o["y_min"], o["x_min"], o["y_max"]),
-             "right": (o["x_max"], o["y_min"], o["x_max"] + g, o["y_max"])}
-    return [{"net": rail, "layer": "met1", "rect": list(_r(*r)), "side": s, "type": "power"} for s, r in sides.items()]
+    return sp.ring_pins(ring, rail)
 
 
 # --- entry ---------------------------------------------------------------------------------

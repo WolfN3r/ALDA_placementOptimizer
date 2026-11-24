@@ -74,6 +74,24 @@ quit -noprompt
     return out
 
 
+def magic_devices(chk: dict, gds: str, tops: list, workdir: str) -> dict:
+    """{top cell: device models magic extracts from it} (chk: the magic checker)."""
+    tcl = f"{workdir}/extract_magic.tcl"
+    with open(tcl, "w") as f:
+        f.write(f"drc off\ngds read {gds}\n" + "".join(f"load {t}\nextract do local\nextract all\n" for t in tops)
+                + "quit -noprompt\n")
+    for t in tops:                      # a failed extraction must not read an older run's file
+        if os.path.exists(f"{workdir}/{t}.ext"):
+            os.remove(f"{workdir}/{t}.ext")
+    subprocess.run(["magic", "-dnull", "-noconsole", "-rcfile", os.path.expandvars(chk["rcfile"]), tcl], cwd=workdir,
+                   check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=DRC_TIMEOUT_S)
+    out = {}
+    for t in tops:
+        with open(f"{workdir}/{t}.ext") as f:
+            out[t] = {m.group(1) for m in map(re.compile(r"^device \S+ (\S+)").match, f) if m}
+    return out
+
+
 def all_markers(checkers: list, gds: str, top: str, top_width_um: float, tag: str, workdir: str) -> list:
     """Markers of every checker in the spec's container.drc list."""
     markers = []

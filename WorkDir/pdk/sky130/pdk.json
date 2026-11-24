@@ -1,5 +1,6 @@
 {
   "@refs": {
+    "dnwell": [64, 18],
     "hvi": [75, 20],
     "hvntm": [125, 20],
     "hvtp": [78, 44],
@@ -33,10 +34,10 @@
     "via2": [69, 44],
     "scans": {
       "clearance": {
-        "left": {"pass_intervals": [[0.18, 2.0]], "limited_by": ["klayout:hvdifftap.23"]},
-        "right": {"pass_intervals": [[0.18, 2.0]], "limited_by": ["klayout:hvdifftap.23"]},
-        "bottom": {"pass_intervals": [[0.18, 2.0]], "limited_by": ["klayout:hvdifftap.23"]},
-        "top": {"pass_intervals": [[0.18, 2.0]], "limited_by": ["klayout:hvdifftap.23"]}
+        "left": {"pass_intervals": [[0.0, 2.0]], "limited_by": ["@magic:diff/tap.15b"]},
+        "right": {"pass_intervals": [[0.0, 2.0]], "limited_by": ["@magic:diff/tap.15b"]},
+        "bottom": {"pass_intervals": [[-0.015, 2.0]], "limited_by": ["@magic:diff/tap.15b"]},
+        "top": {"pass_intervals": [[-0.05, 2.0]]}
       },
       "gap": {
         "x": {
@@ -44,17 +45,11 @@
           "limited_by": ["klayout:hvdifftap.15a", "@magic:diff/tap.15a"]
         },
         "y": {
-          "r0_r0": {
-            "pass_intervals": [[-0.05, 0.0], [0.7, 2.0]],
-            "limited_by": ["klayout:hvi.2", "klayout:hvi.2a"]
-          },
-          "r0_r180": {
-            "pass_intervals": [[-0.1, 0.0], [0.7, 2.0]],
-            "limited_by": ["klayout:hvi.2", "klayout:hvi.2a"]
-          },
+          "r0_r0": {"pass_intervals": [[-0.05, 2.0]], "limited_by": ["klayout:hvntm.2", "@magic:hvntm.2"]},
+          "r0_r180": {"pass_intervals": [[-0.1, 2.0]]},
           "m0_r0": {
-            "pass_intervals": [[-0.83, -0.77], [0.7, 2.0]],
-            "limited_by": ["klayout:hvi.2", "klayout:hvi.2a"]
+            "pass_intervals": [[-0.83, -0.77], [0.3, 2.0]],
+            "limited_by": ["klayout:hvntm.2", "@magic:hvntm.2"]
           }
         },
         "x_routed": {
@@ -73,8 +68,8 @@
       "footprint": {"w": {"1": 22.49}, "h": {"1": 23.05}},
       "pins": "@pins"
     },
-    "res_xhigh_po_1p41.scans": {"clearance": "@scans.clearance#4", "gap": {"x": "@gap.x#2", "y": "@gap.y"}},
-    "res_high_po_1p41.scans": {"clearance": "@scans.clearance#4", "gap": {"x": "@gap.x#2", "y": "@gap.y#2"}},
+    "res_xhigh_po_1p41.scans": {"clearance": "@scans.clearance#5", "gap": {"x": "@gap.x#2", "y": "@y"}},
+    "res_high_po_1p41.scans": {"clearance": "@scans.clearance#5", "gap": {"x": "@gap.x#2", "y": "@gap.y"}},
     "pins": {
       "c0": {
         "rects": [
@@ -99,32 +94,32 @@
       "sub": "@sub"
     },
     "clearance": {
-      "left": {"pass_intervals": [[-0.035, 2.0]], "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#2"]},
-      "right": {"pass_intervals": [[-0.035, 2.0]], "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#2"]},
-      "bottom": {
-        "pass_intervals": [[-0.11, 2.0]],
-        "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#2", "@magic:diff/tap.3"]
-      },
-      "top": {
-        "pass_intervals": [[-0.09, 2.0]],
-        "limited_by": ["klayout:licon.14", "magic:poly contact spacing to diffusion < 0.19um (licon.14)"]
-      }
+      "left": {"pass_intervals": [[0.145, 2.0]], "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#3"]},
+      "right": {"pass_intervals": [[0.145, 2.0]], "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#3"]},
+      "bottom": {"pass_intervals": [[0.145, 2.0]], "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#3"]},
+      "top": {"pass_intervals": [[0.145, 2.0]], "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#3"]}
     },
     "scans.clearance": {
-      "left": {"pass_intervals": [[0.145, 2.0]], "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#2"]},
-      "right": {"pass_intervals": [[0.145, 2.0]], "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#2"]},
+      "left": {"pass_intervals": [[-0.035, 2.0]], "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#3"]},
+      "right": {"pass_intervals": [[-0.035, 2.0]], "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#3"]},
+      "bottom": {
+        "pass_intervals": [[-0.11, 2.0]],
+        "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#3", "@magic:diff/tap.3#2"]
+      },
+      "top": {"pass_intervals": [[-0.09, 2.0]]}
+    },
+    "scans.clearance#2": {
+      "left": {"pass_intervals": [[0.145, 2.0]], "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#3"]},
+      "right": {"pass_intervals": [[0.145, 2.0]], "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#3"]},
       "bottom": {
         "pass_intervals": [[0.07, 2.0]],
         "limited_by": [
           "klayout:difftap.3",
-          "@magic:diff/tap.3#2",
+          "@magic:diff/tap.3#3",
           "magic:nFET cannot abut P-diffusion (diff/tap.3)"
         ]
       },
-      "top": {
-        "pass_intervals": [[0.135, 2.0]],
-        "limited_by": ["magic:poly contact spacing to P-diffusion < 0.235um (licon.9 + psdm.5a)"]
-      }
+      "top": {"pass_intervals": [[0.135, 2.0]]}
     },
     "ndiode.pins": {
       "n": {
@@ -162,19 +157,19 @@
       "footprint": {"w": {"1": 11.45}, "h": {"1": 24.31}, "x0": {"1": -0.02}, "y0": {"1": -0.02}},
       "pins": "@cap_vpp_11p5x11p7_l1m1m2m3m4_shieldpom5_x9.pins"
     },
-    "scans.clearance#2": {
+    "scans.clearance#3": {
       "left": {"pass_intervals": [[0.155, 2.0]], "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]},
       "right": {"pass_intervals": [[0.155, 2.0]], "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]},
       "bottom": {"pass_intervals": [[0.415, 2.0]], "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]},
       "top": {"pass_intervals": [[0.415, 2.0]], "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]}
     },
-    "scans.clearance#3": {
+    "scans.clearance#4": {
       "left": {"pass_intervals": [[0.325, 2.0]], "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]},
       "right": {"pass_intervals": [[0.325, 2.0]], "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]},
       "bottom": {"pass_intervals": [[0.415, 2.0]], "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]},
       "top": {"pass_intervals": [[0.415, 2.0]], "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]}
     },
-    "scans.clearance#4": {
+    "scans.clearance#5": {
       "left": {"pass_intervals": [[0.415, 2.0]], "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]},
       "right": {"pass_intervals": [[0.415, 2.0]], "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]},
       "bottom": {"pass_intervals": [[0.415, 2.0]], "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]},
@@ -194,16 +189,23 @@
       "footprint": {"w": {"1": 11.41}, "h": {"1": 11.69}},
       "pins": "@cap_vpp_11p5x11p7_l1m1m2m3m4_shieldpom5.pins"
     },
-    "y": {
-      "r0_r0": {"pass_intervals": [[0.38, 2.0]], "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]},
-      "r0_r180": {"pass_intervals": [[0.38, 2.0]], "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]},
-      "m0_r0": {"pass_intervals": [[0.38, 2.0]], "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]}
-    },
     "cap_vpp_11p5x11p7_l1m1m2m3m4_shieldpom5_x9.pins": {
       "c0": {"rects": [[4.83, 11.475, 4.985, 11.62], [5.095, 11.37, 5.245, 11.51]]},
       "c1": {"layer": "@met2.pin", "rects": [[5.605, 11.235, 5.815, 11.49]]},
       "m5a": {"layer": "@met5.pin", "rects": [[8.075, 3.64, 8.53, 4.095]]},
       "sub": {"layer": "@li1.pin", "rects": [[0.29, 23.9, 0.37, 24.04]]}
+    },
+    "p_ring|n_ring_hv": {
+      "min": 0.305,
+      "pass_intervals": [[0.305, 8.0]],
+      "limited_by": "@limited_by",
+      "verification": "clean"
+    },
+    "n_ring_hv|npn": {
+      "min": 0.26,
+      "pass_intervals": [[0.26, 8.0]],
+      "limited_by": "@limited_by",
+      "verification": "clean"
     },
     "sd": {
       "layer": "@met1",
@@ -236,12 +238,12 @@
       "klayout:psdm_OFFGRID",
       "klayout:tap_OFFGRID"
     ],
-    "gap.y": {
+    "y": {
       "r0_r0": {"pass_intervals": [[0.84, 2.0]], "limited_by": ["klayout:urpm.2"]},
       "r0_r180": {"pass_intervals": [[0.84, 2.0]], "limited_by": ["klayout:urpm.2"]},
       "m0_r0": {"pass_intervals": [[0.84, 2.0]], "limited_by": ["klayout:urpm.2"]}
     },
-    "gap.y#2": {
+    "gap.y": {
       "r0_r0": {"pass_intervals": [[0.84, 2.0]], "limited_by": ["klayout:rpm.2"]},
       "r0_r180": {"pass_intervals": [[0.84, 2.0]], "limited_by": ["klayout:rpm.2"]},
       "m0_r0": {"pass_intervals": [[0.84, 2.0]], "limited_by": ["klayout:rpm.2"]}
@@ -258,6 +260,13 @@
       "magic:Metal4 > 3um spacing to unrelated m4 < 0.4um (met4.5b)",
       "magic:Spacing of metal4 features attached to and within 0.40um of large metal4 < 0.4um (met4.5a)"
     ],
+    "p_ring|dnw_frame": {
+      "min": 0.005,
+      "pass_intervals": [[0.005, 8.0]],
+      "limited_by": ["klayout:difftap.11", "@magic:nwell.5a, 7"],
+      "verification": "clean"
+    },
+    "limited_by": ["klayout:hvdifftap.20", "@magic:diff/tap.20 + diff/tap.17,19", "@magic:diff/tap.18,20"],
     "sub": {
       "layer": "@pwell.pin",
       "rects": [
@@ -298,6 +307,12 @@
         [9.73, 11.605, 9.99, 11.785]
       ]
     },
+    "dnw_frame|dnw_frame": {
+      "min": 5.5,
+      "pass_intervals": [[5.5, 8.0]],
+      "limited_by": ["klayout:dnwell.2", "klayout:dnwell.3", "@magic:dnwell.3"],
+      "verification": "clean"
+    },
     "x": {
       "pass_intervals": [[-0.71, 2.0]],
       "limited_by": ["klayout:poly.2", "@magic:poly.2", "@magic:poly.2#2"]
@@ -310,16 +325,46 @@
       "pass_intervals": [[-0.19, 2.0]],
       "limited_by": ["klayout:poly.2", "@magic:poly.2", "@magic:poly.2#2"]
     },
+    "p_ring|cap": {
+      "min": 1.14,
+      "pass_intervals": [[1.14, 8.0]],
+      "limited_by": ["klayout:capm.2b_a", "@magic:capm.11"],
+      "verification": "clean"
+    },
     "p_ring|var": {
       "min": 0.005,
       "pass_intervals": [[0.005, 8.0]],
       "limited_by": ["klayout:difftap.11", "@magic:diff/tap.10"],
       "verification": "clean"
     },
+    "p_ring_hv|dnw_frame": {
+      "min": 0.645,
+      "pass_intervals": [[0.645, 8.0]],
+      "limited_by": ["@magic:hvi.5 + nsd/psd.5"],
+      "verification": "clean"
+    },
+    "n_ring|p_ring_hv": {
+      "min": 0.7,
+      "pass_intervals": [[0.645, 8.0]],
+      "limited_by": ["@magic:hvi.5 + nsd/psd.5"],
+      "verification": "clean"
+    },
     "p_ring|vpp": {
       "min": 0.025,
       "pass_intervals": [[0.025, 8.0]],
       "limited_by": ["klayout:li.3", "@magic:li.3"],
+      "verification": "clean"
+    },
+    "dnw_frame|photodiode": {
+      "min": 5.02,
+      "pass_intervals": [[5.02, 8.0]],
+      "limited_by": ["klayout:dnwell.3", "@magic:dnwell.3"],
+      "verification": "clean"
+    },
+    "n_ring|dnw_frame": {
+      "min": 4.1,
+      "pass_intervals": [[0.0, 0.0], [4.1, 8.0]],
+      "limited_by": ["@magic:nwell.7"],
       "verification": "clean"
     },
     "n_ring|pdiode": {
@@ -353,7 +398,13 @@
     "magic:nwell.5a, 7": "magic:N-well overlap of Deep N-well < 0.4um outside, 1.03um inside (nwell.5a, 7)",
     "magic:diff/tap.18,20": "magic:Spacing of N-Diffusion or P-tap to MV nwell < 0.43um (diff/tap.18,20)",
     "magic:licon.7": "magic:N-tap overlap of N-tap contact < 0.12um in one direction (licon.7)",
+    "magic:hvi.5 + nsd/psd.5": "magic:MV diffusion to LV nwell spacing < 0.825um (hvi.5 + nsd/psd.5)",
+    "magic:diff/tap.15b": "magic:MV P-Diffusion to MV N-tap spacing < 0.37um (diff/tap.15b)",
     "magic:poly.2": "magic:Distance between precision resistors < 0.21um (poly.2)",
+    "magic:capm.11": "magic:MiM cap spacing to unrelated metal3 < 1.34um (capm.11)",
+    "magic:diff/tap.3": "magic:MV Diffusion to MV tap spacing < 0.27um (diff/tap.3)",
+    "magic:nwell.8": "magic:Spacing of HV nwell to LV nwell < 2.0um (nwell.8)",
+    "magic:nwell.8#2": "magic:Spacing of HV nwell to HV nwell < 2.0um (nwell.8)",
     "magic:nwell.7": "magic:Deep N-well spacing to N-well < 4.5um (nwell.7)",
     "magic:diff/tap.11": "magic:P-tap spacing to N-well < 0.005um (diff/tap.11)",
     "magic:diff/tap.10": "magic:N-well overlap of N-tap < 0.18um (diff/tap.10)",
@@ -363,17 +414,19 @@
     "magic:li.3": "magic:Local interconnect spacing < 0.17um (li.3)",
     "magic:nsd.10b": "magic:N-tap minimum area < 0.07011um^2 (nsd.10b)",
     "magic:psd.10b": "magic:P-tap minimum area < 0.07011um^2 (psd.10b)",
-    "magic:diff/tap.3": "magic:pFET cannot abut N-diffusion (diff/tap.3)",
+    "magic:diff/tap.3#2": "magic:pFET cannot abut N-diffusion (diff/tap.3)",
     "area/(perim/4+sqrt(max(p": "area/(perim/4+sqrt(max(perim*perim/16-area,0)))",
-    "magic:diff/tap.3#2": "magic:Diffusion spacing < 0.27um (diff/tap.3)",
+    "magic:diff/tap.3#3": "magic:Diffusion spacing < 0.27um (diff/tap.3)",
+    "magic:dnwell.3": "magic:Deep N-well spacing < 6.3um (dnwell.3)",
     "perim/4+sqrt(max(perim*p": "perim/4+sqrt(max(perim*perim/16-area,0))",
     "magic:nwell.2a": "magic:N-well spacing < 1.27um (nwell.2a)",
     "magic:rpm.1": "magic:Width of RPM/URPM < 1.27um (rpm.1)",
     "magic:met1.2": "magic:Metal1 spacing < 0.14um (met1.2)",
     "magic:hvntm.2": "magic:HVNTM spacing < 0.7um (hvntm.2)",
+    "magic:met3.2": "magic:Metal3 spacing < 0.3um (met3.2)",
     "magic:poly.2#2": "magic:poly spacing < 0.21um (poly.2)"
   },
-  "_generated": {"by": "characterize_pdk.py", "spec": "characterize.json", "date": "2026-11-10 20:38"},
+  "_generated": {"by": "characterize_pdk.py", "spec": "characterize.json", "date": "2026-11-23 18:37"},
   "pdk": "sky130A",
   "library": "skywater130",
   "technology": null,
@@ -381,7 +434,7 @@
   "grid": 0.005,
   "netlist_defaults": {"nf": 1},
   "netlist_copies": ["m", "mult", "mf", "vm"],
-  "layout_policy": {"row_gap_poly_min": 1.0, "row_gap_round": 0.1},
+  "layout_policy": {"row_gap_poly_min": 1.0, "row_gap_round": 0.1, "tap_distance_max": 15.0},
   "routing": {
     "layers": {
       "met1": {
@@ -452,6 +505,7 @@
           "@set": {
             "device_group": "LV",
             "merge_layers": ["@nsdm", "@npc"],
+            "ring": "p_ring",
             "footprint": {
               "w": {"1": 0.35},
               "h": {"1": 0.75},
@@ -463,18 +517,18 @@
             "clearance": {"left": 0.145, "right": 0.145, "bottom": 0.07, "top": 0.135},
             "gap": {"x": 0.02, "y": {"r0_r0": 0.19, "r0_r180": 0.27, "m0_r0": 0.23}, "x_routed": 0.02},
             "scans": {
-              "clearance": "@scans.clearance",
+              "clearance": "@scans.clearance#2",
               "gap": {
                 "x": {
                   "pass_intervals": [[-0.55, -0.55], [0.02, 2.0]],
-                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#2"]
+                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#3"]
                 },
                 "y": {
                   "r0_r0": {
                     "pass_intervals": [[-0.11, -0.02], [0.19, 2.0]],
                     "limited_by": ["klayout:poly.2", "@magic:poly.2#2"]
                   },
-                  "r0_r180": {"pass_intervals": [[0.27, 2.0]], "limited_by": ["klayout:npc.2"]},
+                  "r0_r180": {"pass_intervals": [[0.27, 2.0]]},
                   "m0_r0": {
                     "pass_intervals": [[-0.46, -0.4], [0.23, 2.0]],
                     "limited_by": ["klayout:n/psdm.1", "klayout:nsdm.1"]
@@ -482,7 +536,7 @@
                 },
                 "x_routed": {
                   "pass_intervals": [[-0.55, -0.55], [0.02, 2.0]],
-                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#2"]
+                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#3"]
                 }
               }
             }
@@ -492,6 +546,7 @@
           "@set": {
             "device_group": "LV",
             "merge_layers": ["@nsdm", "@npc", "@lvtn"],
+            "ring": "p_ring",
             "footprint": {
               "w": {"1": 0.35},
               "h": {"1": 0.75},
@@ -503,23 +558,23 @@
             "clearance": {"left": 0.145, "right": 0.145, "bottom": 0.07, "top": 0.135},
             "gap": {"x": 0.02, "y": {"r0_r0": 0.19, "r0_r180": 0.27, "m0_r0": 0.34}, "x_routed": 0.02},
             "scans": {
-              "clearance": "@scans.clearance",
+              "clearance": "@scans.clearance#2",
               "gap": {
                 "x": {
                   "pass_intervals": [[-0.55, -0.55], [0.02, 2.0]],
-                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#2"]
+                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#3"]
                 },
                 "y": {
                   "r0_r0": {
                     "pass_intervals": [[0.19, 2.0]],
                     "limited_by": ["klayout:poly.2", "@magic:poly.2#2"]
                   },
-                  "r0_r180": {"pass_intervals": [[0.27, 2.0]], "limited_by": ["klayout:npc.2"]},
+                  "r0_r180": {"pass_intervals": [[0.27, 2.0]]},
                   "m0_r0": {"pass_intervals": [[-0.46, -0.4], [0.34, 2.0]], "limited_by": ["klayout:lvtn.2"]}
                 },
                 "x_routed": {
                   "pass_intervals": [[-0.55, -0.55], [0.02, 2.0]],
-                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#2"]
+                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#3"]
                 }
               }
             }
@@ -529,6 +584,7 @@
           "@set": {
             "device_group": "HV",
             "merge_layers": ["@nsdm", "@npc", "@lvtn", "@hvi", "@hvntm"],
+            "ring": "p_ring_hv",
             "footprint": {
               "w": {"1": 0.84},
               "h": {"1": 1.12},
@@ -538,8 +594,8 @@
               "inset_top": {"1": 0.205}
             },
             "pins": {"gate": {"w_min": 0.365, "w": {"1": -0.281189, "l": 0.950192}, "samples": 364}},
-            "clearance": {"left": 0.18, "right": 0.18, "bottom": 0.18, "top": 0.18},
-            "gap": {"x": -0.44, "y": {"r0_r0": 0.7, "r0_r180": 0.7, "m0_r0": 0.7}, "x_routed": -0.44},
+            "clearance": {"left": 0.0, "right": 0.0, "bottom": -0.015, "top": -0.05},
+            "gap": {"x": -0.44, "y": {"r0_r0": -0.05, "r0_r180": -0.1, "m0_r0": 0.3}, "x_routed": -0.44},
             "scans": "@scans"
           }
         },
@@ -547,6 +603,7 @@
           "@set": {
             "device_group": "HV",
             "merge_layers": ["@nsdm", "@npc", "@lvtn", "@hvi", "@hvntm"],
+            "ring": "p_ring_hv",
             "footprint": {
               "w": {"1": 0.84},
               "h": {"1": 1.12},
@@ -556,8 +613,8 @@
               "inset_top": {"1": 0.205}
             },
             "pins": {"gate": {"w_min": 0.65, "w": {"1": -0.402562, "l": 1.042684}, "samples": 284}},
-            "clearance": {"left": 0.18, "right": 0.18, "bottom": 0.18, "top": 0.18},
-            "gap": {"x": -0.44, "y": {"r0_r0": 0.7, "r0_r180": 0.7, "m0_r0": 0.7}, "x_routed": -0.44},
+            "clearance": {"left": 0.0, "right": 0.0, "bottom": -0.015, "top": -0.05},
+            "gap": {"x": -0.44, "y": {"r0_r0": -0.05, "r0_r180": -0.1, "m0_r0": 0.3}, "x_routed": -0.44},
             "scans": "@scans"
           }
         },
@@ -565,6 +622,7 @@
           "@set": {
             "device_group": "HV",
             "merge_layers": ["@nsdm", "@npc", "@hvi", "@hvntm"],
+            "ring": "p_ring_hv",
             "footprint": {
               "w": {"1": 0.84},
               "h": {"1": 1.12},
@@ -574,8 +632,8 @@
               "inset_top": {"1": 0.205}
             },
             "pins": {"gate": {"w_min": 0.365, "w": {"1": -0.281189, "l": 0.950192}, "samples": 364}},
-            "clearance": {"left": 0.18, "right": 0.18, "bottom": 0.18, "top": 0.18},
-            "gap": {"x": -0.44, "y": {"r0_r0": 0.7, "r0_r180": 0.7, "m0_r0": 0.7}, "x_routed": -0.44},
+            "clearance": {"left": 0.0, "right": 0.0, "bottom": -0.015, "top": -0.05},
+            "gap": {"x": -0.44, "y": {"r0_r0": -0.05, "r0_r180": -0.1, "m0_r0": 0.3}, "x_routed": -0.44},
             "scans": "@scans"
           }
         }
@@ -593,7 +651,6 @@
       },
       "map": {"w": "W/nf", "l": "L", "nf": "nf"},
       "snap_params": {"w": 0.005, "l": 0.005},
-      "ring": "p_ring",
       "footprint": {
         "w": {"nf": 0.5, "nf*l": 1.0},
         "h": {"w": 1.0},
@@ -620,8 +677,17 @@
       "clearance": {},
       "gap": {"y": {}},
       "scans": {
-        "clearance": {"left": {}, "right": {}, "bottom": {}, "top": {}},
-        "gap": {"x": {}, "y": {"r0_r0": {}, "r0_r180": {}, "m0_r0": {}}, "x_routed": {}}
+        "clearance": {
+          "left": {},
+          "right": {},
+          "bottom": {},
+          "top": {"limited_by": ["magic:poly contact spacing to P-diffusion < 0.235um (licon.9 + psdm.5a)"]}
+        },
+        "gap": {
+          "x": {},
+          "y": {"r0_r0": {}, "r0_r180": {"limited_by": ["klayout:npc.2"]}, "m0_r0": {}},
+          "x_routed": {}
+        }
       },
       "verification": {"tight_ring_2x2": "clean", "routed_pair": "clean"}
     },
@@ -632,6 +698,7 @@
           "@set": {
             "device_group": "LV",
             "merge_layers": ["@psdm", "@npc"],
+            "ring": "n_ring",
             "footprint": {
               "w": {"1": 0.71},
               "h": {"1": 1.11},
@@ -644,18 +711,15 @@
             "clearance": {"left": -0.035, "right": -0.035, "bottom": -0.11, "top": -0.09},
             "gap": {"x": -0.34, "y": {"r0_r0": -0.17, "r0_r180": -0.09, "m0_r0": -0.13}, "x_routed": -0.34},
             "scans": {
-              "clearance": "@clearance",
+              "clearance": "@scans.clearance",
               "gap": {
                 "x": {
                   "pass_intervals": [[-0.34, 2.0]],
-                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#2"]
+                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#3"]
                 },
                 "y": {
-                  "r0_r0": {
-                    "pass_intervals": [[-0.425, -0.38], [-0.17, 2.0]],
-                    "limited_by": ["klayout:poly.2", "@magic:poly.2#2"]
-                  },
-                  "r0_r180": {"pass_intervals": [[-0.09, 2.0]], "limited_by": ["klayout:npc.2"]},
+                  "r0_r0": {"pass_intervals": [[-0.425, -0.38], [-0.17, 2.0]]},
+                  "r0_r180": {"pass_intervals": [[-0.09, 2.0]]},
                   "m0_r0": {
                     "pass_intervals": [[-0.82, -0.76], [-0.13, 2.0]],
                     "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
@@ -663,7 +727,7 @@
                 },
                 "x_routed": {
                   "pass_intervals": [[-0.34, 2.0]],
-                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#2"]
+                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#3"]
                 }
               }
             }
@@ -673,6 +737,7 @@
           "@set": {
             "device_group": "LV",
             "merge_layers": ["@psdm", "@npc", "@lvtn"],
+            "ring": "n_ring",
             "footprint": {
               "w": {"1": 0.71},
               "h": {"1": 1.11},
@@ -685,18 +750,15 @@
             "clearance": {"left": -0.035, "right": -0.035, "bottom": -0.11, "top": -0.09},
             "gap": {"x": -0.34, "y": {"r0_r0": -0.17, "r0_r180": -0.09, "m0_r0": -0.02}, "x_routed": -0.34},
             "scans": {
-              "clearance": "@clearance",
+              "clearance": "@scans.clearance",
               "gap": {
                 "x": {
                   "pass_intervals": [[-0.34, 2.0]],
-                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#2"]
+                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#3"]
                 },
                 "y": {
-                  "r0_r0": {
-                    "pass_intervals": [[-0.17, 2.0]],
-                    "limited_by": ["klayout:poly.2", "@magic:poly.2#2"]
-                  },
-                  "r0_r180": {"pass_intervals": [[-0.09, 2.0]], "limited_by": ["klayout:npc.2"]},
+                  "r0_r0": {"pass_intervals": [[-0.17, 2.0]]},
+                  "r0_r180": {"pass_intervals": [[-0.09, 2.0]]},
                   "m0_r0": {
                     "pass_intervals": [[-0.82, -0.76], [-0.02, 2.0]],
                     "limited_by": ["klayout:lvtn.2"]
@@ -704,7 +766,7 @@
                 },
                 "x_routed": {
                   "pass_intervals": [[-0.34, 2.0]],
-                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#2"]
+                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#3"]
                 }
               }
             }
@@ -714,6 +776,7 @@
           "@set": {
             "device_group": "LV",
             "merge_layers": ["@psdm", "@npc", "@hvtp"],
+            "ring": "n_ring",
             "footprint": {
               "w": {"1": 0.71},
               "h": {"1": 1.11},
@@ -726,18 +789,15 @@
             "clearance": {"left": -0.035, "right": -0.035, "bottom": -0.11, "top": -0.09},
             "gap": {"x": -0.34, "y": {"r0_r0": -0.17, "r0_r180": -0.09, "m0_r0": -0.02}, "x_routed": -0.34},
             "scans": {
-              "clearance": "@clearance",
+              "clearance": "@scans.clearance",
               "gap": {
                 "x": {
                   "pass_intervals": [[-0.34, 2.0]],
-                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#2"]
+                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#3"]
                 },
                 "y": {
-                  "r0_r0": {
-                    "pass_intervals": [[-0.17, 2.0]],
-                    "limited_by": ["klayout:poly.2", "@magic:poly.2#2"]
-                  },
-                  "r0_r180": {"pass_intervals": [[-0.09, 2.0]], "limited_by": ["klayout:npc.2"]},
+                  "r0_r0": {"pass_intervals": [[-0.17, 2.0]]},
+                  "r0_r180": {"pass_intervals": [[-0.09, 2.0]]},
                   "m0_r0": {
                     "pass_intervals": [[-0.82, -0.76], [-0.02, 2.0]],
                     "limited_by": ["klayout:hvtp.2"]
@@ -745,7 +805,7 @@
                 },
                 "x_routed": {
                   "pass_intervals": [[-0.34, 2.0]],
-                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#2"]
+                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#3"]
                 }
               }
             }
@@ -755,6 +815,7 @@
           "@set": {
             "device_group": "HV",
             "merge_layers": ["@psdm", "@npc", "@hvi"],
+            "ring": "n_ring_hv",
             "footprint": {
               "w": {"1": 1.03},
               "h": {"1": 1.43},
@@ -764,14 +825,23 @@
               "inset_top": {"1": 0.36}
             },
             "pins": {"gate": {"w": {"1": -0.281189, "l": 0.950192}, "samples": 364}},
-            "clearance": {"left": 0.43, "right": 0.43, "bottom": 0.43, "top": 0.43},
-            "gap": {"x": -0.63, "y": {"r0_r0": 0.7, "r0_r180": 0.7, "m0_r0": 0.7}, "x_routed": -0.63},
+            "clearance": {"left": -0.195, "right": -0.195, "bottom": -0.27, "top": -0.25},
+            "gap": {"x": -0.63, "y": {"r0_r0": -0.49, "r0_r180": -0.41, "m0_r0": -0.45}, "x_routed": -0.63},
             "scans": {
               "clearance": {
-                "left": {"pass_intervals": [[0.43, 2.0]], "limited_by": ["klayout:hvdifftap.20"]},
-                "right": {"pass_intervals": [[0.43, 2.0]], "limited_by": ["klayout:hvdifftap.20"]},
-                "bottom": {"pass_intervals": [[0.43, 2.0]], "limited_by": ["klayout:hvdifftap.20"]},
-                "top": {"pass_intervals": [[0.43, 2.0]], "limited_by": ["klayout:hvdifftap.20"]}
+                "left": {
+                  "pass_intervals": [[-0.195, 2.0]],
+                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3"]
+                },
+                "right": {
+                  "pass_intervals": [[-0.195, 2.0]],
+                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3"]
+                },
+                "bottom": {
+                  "pass_intervals": [[-0.27, 2.0]],
+                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3", "@magic:diff/tap.3#2"]
+                },
+                "top": {"pass_intervals": [[-0.25, 2.0]]}
               },
               "gap": {
                 "x": {
@@ -779,17 +849,11 @@
                   "limited_by": ["klayout:hvdifftap.15a", "@magic:diff/tap.15a"]
                 },
                 "y": {
-                  "r0_r0": {
-                    "pass_intervals": [[-0.745, -0.7], [-0.49, 0.0], [0.7, 2.0]],
-                    "limited_by": ["klayout:hvi.2", "klayout:hvi.2a"]
-                  },
-                  "r0_r180": {
-                    "pass_intervals": [[-0.41, 0.0], [0.7, 2.0]],
-                    "limited_by": ["klayout:hvi.2", "klayout:hvi.2a"]
-                  },
+                  "r0_r0": {"pass_intervals": [[-0.745, -0.7], [-0.49, 2.0]]},
+                  "r0_r180": {"pass_intervals": [[-0.41, 2.0]]},
                   "m0_r0": {
-                    "pass_intervals": [[-0.45, 0.0], [0.7, 2.0]],
-                    "limited_by": ["klayout:hvi.2", "klayout:hvi.2a"]
+                    "pass_intervals": [[-0.45, 2.0]],
+                    "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
                   }
                 },
                 "x_routed": {
@@ -814,7 +878,6 @@
       },
       "map": {"w": "W/nf", "l": "L", "nf": "nf"},
       "snap_params": {"w": 0.005, "l": 0.005},
-      "ring": "n_ring",
       "footprint": {
         "w": {"nf": 0.5, "nf*l": 1.0},
         "h": {"w": 1.0},
@@ -842,8 +905,23 @@
       "clearance": {},
       "gap": {"y": {}},
       "scans": {
-        "clearance": {"left": {}, "right": {}, "bottom": {}, "top": {}},
-        "gap": {"x": {}, "y": {"r0_r0": {}, "r0_r180": {}, "m0_r0": {}}, "x_routed": {}}
+        "clearance": {
+          "left": {},
+          "right": {},
+          "bottom": {},
+          "top": {
+            "limited_by": ["klayout:licon.14", "magic:poly contact spacing to diffusion < 0.19um (licon.14)"]
+          }
+        },
+        "gap": {
+          "x": {},
+          "y": {
+            "r0_r0": {"limited_by": ["klayout:poly.2", "@magic:poly.2#2"]},
+            "r0_r180": {"limited_by": ["klayout:npc.2"]},
+            "m0_r0": {}
+          },
+          "x_routed": {}
+        }
       },
       "verification": {"tight_ring_2x2": "clean", "routed_pair": "clean"}
     },
@@ -858,6 +936,7 @@
             "snap_params": {"len": 0.01},
             "merge_layers": ["@rpm", "@psdm", "@npc"],
             "series": {"rcon": 589.99, "r_per_um": 1112.41, "L_min": 0.62},
+            "ring": "p_ring",
             "footprint": {
               "w": {"1": 1.27},
               "h": {"1": 4.72},
@@ -870,7 +949,7 @@
             },
             "clearance": {"left": 0.155, "right": 0.155, "bottom": 0.415, "top": 0.415},
             "gap": {"x": -0.71, "y": {"r0_r0": 0.84, "r0_r180": 0.84, "m0_r0": 0.84}},
-            "scans": {"clearance": "@scans.clearance#2", "gap": {"x": "@x", "y": "@gap.y#2"}}
+            "scans": {"clearance": "@scans.clearance#3", "gap": {"x": "@x", "y": "@gap.y"}}
           }
         },
         "res_high_po_0p69": {
@@ -881,6 +960,7 @@
             "snap_params": {"len": 0.01},
             "merge_layers": ["@rpm", "@psdm", "@npc"],
             "series": {"rcon": 389.9, "r_per_um": 491.36, "L_min": 0.62},
+            "ring": "p_ring",
             "footprint": {
               "w": {"1": 1.27},
               "h": {"1": 4.72},
@@ -893,7 +973,7 @@
             },
             "clearance": {"left": 0.325, "right": 0.325, "bottom": 0.415, "top": 0.415},
             "gap": {"x": -0.37, "y": {"r0_r0": 0.84, "r0_r180": 0.84, "m0_r0": 0.84}},
-            "scans": {"clearance": "@scans.clearance#3", "gap": {"x": "@gap.x", "y": "@gap.y#2"}}
+            "scans": {"clearance": "@scans.clearance#4", "gap": {"x": "@gap.x", "y": "@gap.y"}}
           }
         },
         "res_high_po_1p41": {
@@ -904,6 +984,7 @@
             "snap_params": {"len": 0.01},
             "merge_layers": ["@rpm", "@psdm", "@npc"],
             "series": {"rcon": 254.77, "r_per_um": 230.05, "L_min": 0.62},
+            "ring": "p_ring",
             "footprint": {
               "w": {"1": 1.81},
               "h": {"1": 4.72},
@@ -927,6 +1008,7 @@
             "snap_params": {"len": 0.01},
             "merge_layers": ["@rpm", "@psdm", "@npc"],
             "series": {"rcon": 130.36, "r_per_um": 113.56, "L_min": 0.62},
+            "ring": "p_ring",
             "footprint": {
               "w": {"1": 3.25},
               "h": {"1": 4.72},
@@ -950,6 +1032,7 @@
             "snap_params": {"len": 0.01},
             "merge_layers": ["@rpm", "@psdm", "@npc"],
             "series": {"rcon": 68.05, "r_per_um": 56.46, "L_min": 0.62},
+            "ring": "p_ring",
             "footprint": {
               "w": {"1": 6.13},
               "h": {"1": 4.72},
@@ -973,6 +1056,7 @@
             "snap_params": {"len": 0.01},
             "merge_layers": ["@urpm", "@psdm", "@npc"],
             "series": {"rcon": 587.8046, "r_per_um": 5714.2857, "L_min": 0.62},
+            "ring": "p_ring",
             "footprint": {
               "w": {"1": 1.27},
               "h": {"1": 4.72},
@@ -985,7 +1069,7 @@
             },
             "clearance": {"left": 0.155, "right": 0.155, "bottom": 0.415, "top": 0.415},
             "gap": {"x": -0.71, "y": {"r0_r0": 0.84, "r0_r180": 0.84, "m0_r0": 0.84}},
-            "scans": {"clearance": "@scans.clearance#2", "gap": {"x": "@x", "y": "@gap.y"}}
+            "scans": {"clearance": "@scans.clearance#3", "gap": {"x": "@x", "y": "@y"}}
           }
         },
         "res_xhigh_po_0p69": {
@@ -996,6 +1080,7 @@
             "snap_params": {"len": 0.01},
             "merge_layers": ["@urpm", "@psdm", "@npc"],
             "series": {"rcon": 403.4235, "r_per_um": 2898.5507, "L_min": 0.62},
+            "ring": "p_ring",
             "footprint": {
               "w": {"1": 1.27},
               "h": {"1": 4.72},
@@ -1008,7 +1093,7 @@
             },
             "clearance": {"left": 0.325, "right": 0.325, "bottom": 0.415, "top": 0.415},
             "gap": {"x": -0.37, "y": {"r0_r0": 0.84, "r0_r180": 0.84, "m0_r0": 0.84}},
-            "scans": {"clearance": "@scans.clearance#3", "gap": {"x": "@gap.x", "y": "@gap.y"}}
+            "scans": {"clearance": "@scans.clearance#4", "gap": {"x": "@gap.x", "y": "@y"}}
           }
         },
         "res_xhigh_po_1p41": {
@@ -1019,6 +1104,7 @@
             "snap_params": {"len": 0.01},
             "merge_layers": ["@urpm", "@psdm", "@npc"],
             "series": {"rcon": 232.396, "r_per_um": 1418.4397, "L_min": 0.62},
+            "ring": "p_ring",
             "footprint": {
               "w": {"1": 1.81},
               "h": {"1": 4.72},
@@ -1042,6 +1128,7 @@
             "snap_params": {"len": 0.01},
             "merge_layers": ["@urpm", "@psdm", "@npc"],
             "series": {"rcon": 131.2329, "r_per_um": 701.7544, "L_min": 0.62},
+            "ring": "p_ring",
             "footprint": {
               "w": {"1": 3.25},
               "h": {"1": 4.72},
@@ -1065,6 +1152,7 @@
             "snap_params": {"len": 0.01},
             "merge_layers": ["@urpm", "@psdm", "@npc"],
             "series": {"rcon": 77.0496, "r_per_um": 349.0401, "L_min": 0.62},
+            "ring": "p_ring",
             "footprint": {
               "w": {"1": 6.13},
               "h": {"1": 4.72},
@@ -1080,53 +1168,6 @@
             "scans": "@res_xhigh_po_1p41.scans"
           }
         },
-        "res_iso_pw": {
-          "@set": {
-            "pcell": "res_poly",
-            "fixed": {"type": "{name}"},
-            "map": {"w": "W", "len": "L"},
-            "snap_params": {"w": 0.005, "len": 0.005},
-            "merge_layers": ["@nsdm", "@psdm"],
-            "footprint": {
-              "w": {"w": 1.0},
-              "h": {"1": 1.31},
-              "x0": {"w": -0.5},
-              "y0": {"1": -0.655},
-              "samples": 9
-            },
-            "pins": {
-              "ends": {
-                "cy": {"1": -0.2175, "k": 0.435},
-                "w": {"1": -0.4, "w": 1.0},
-                "h": {"1": 0.325},
-                "samples": 18
-              }
-            },
-            "clearance": {"left": 0.43, "right": 0.43, "bottom": 0.505, "top": 0.505},
-            "gap": {"x": 0.005, "y": {"r0_r0": 0.38, "r0_r180": 0.38, "m0_r0": 0.38}},
-            "scans": {
-              "clearance": {
-                "left": {
-                  "pass_intervals": [[0.43, 2.0]],
-                  "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
-                },
-                "right": {
-                  "pass_intervals": [[0.43, 2.0]],
-                  "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
-                },
-                "bottom": {
-                  "pass_intervals": [[0.505, 2.0]],
-                  "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
-                },
-                "top": {
-                  "pass_intervals": [[0.505, 2.0]],
-                  "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
-                }
-              },
-              "gap": {"x": {"pass_intervals": [[0.005, 2.0]], "limited_by": ["klayout:pwres.2"]}, "y": "@y"}
-            }
-          }
-        },
         "res_generic_nd": {
           "@set": {
             "pcell": "res_diff",
@@ -1134,6 +1175,7 @@
             "map": {"w": "W", "len": "L"},
             "snap_params": {"w": 0.005, "len": 0.005},
             "merge_layers": ["@nsdm", "@psdm"],
+            "ring": "p_ring",
             "footprint": {
               "w": {"1": 0.25, "w": 1.0},
               "h": {"1": 1.28},
@@ -1152,28 +1194,11 @@
             "clearance": {"left": 0.145, "right": 0.145, "bottom": 0.145, "top": 0.145},
             "gap": {"x": 0.02, "y": {"r0_r0": 0.38, "r0_r180": 0.38, "m0_r0": 0.38}},
             "scans": {
-              "clearance": {
-                "left": {
-                  "pass_intervals": [[0.145, 2.0]],
-                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#2"]
-                },
-                "right": {
-                  "pass_intervals": [[0.145, 2.0]],
-                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#2"]
-                },
-                "bottom": {
-                  "pass_intervals": [[0.145, 2.0]],
-                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#2"]
-                },
-                "top": {
-                  "pass_intervals": [[0.145, 2.0]],
-                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#2"]
-                }
-              },
+              "clearance": "@clearance",
               "gap": {
                 "x": {
                   "pass_intervals": [[0.02, 2.0]],
-                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#2"]
+                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#3"]
                 },
                 "y": {
                   "r0_r0": {
@@ -1200,6 +1225,7 @@
             "map": {"w": "W", "len": "L"},
             "snap_params": {"w": 0.005, "len": 0.005},
             "merge_layers": ["@nsdm", "@psdm", "@hvi", "@hvntm"],
+            "ring": "p_ring_hv",
             "footprint": {
               "w": {"1": 0.42, "w": 1.0},
               "h": {"1": 1.4},
@@ -1215,14 +1241,14 @@
                 "samples": 18
               }
             },
-            "clearance": {"left": 0.18, "right": 0.18, "bottom": 0.185, "top": 0.185},
+            "clearance": {"left": 0.16, "right": 0.16, "bottom": 0.185, "top": 0.185},
             "gap": {"x": -0.12, "y": {"r0_r0": 0.7, "r0_r180": 0.7, "m0_r0": 0.7}},
             "scans": {
               "clearance": {
-                "left": {"pass_intervals": [[0.18, 2.0]], "limited_by": ["klayout:hvdifftap.23"]},
-                "right": {"pass_intervals": [[0.18, 2.0]], "limited_by": ["klayout:hvdifftap.23"]},
-                "bottom": {"pass_intervals": [[0.185, 2.0]], "limited_by": ["klayout:hvntm.6a"]},
-                "top": {"pass_intervals": [[0.185, 2.0]], "limited_by": ["klayout:hvntm.6a"]}
+                "left": {"pass_intervals": [[0.16, 2.0]], "limited_by": ["@magic:diff/tap.15b"]},
+                "right": {"pass_intervals": [[0.16, 2.0]], "limited_by": ["@magic:diff/tap.15b"]},
+                "bottom": {"pass_intervals": [[0.185, 2.0]], "limited_by": ["@magic:diff/tap.15b"]},
+                "top": {"pass_intervals": [[0.185, 2.0]], "limited_by": ["@magic:diff/tap.15b"]}
               },
               "gap": {
                 "x": {
@@ -1232,15 +1258,15 @@
                 "y": {
                   "r0_r0": {
                     "pass_intervals": [[0.7, 2.0]],
-                    "limited_by": ["klayout:hvi.2", "klayout:hvi.2a", "klayout:hvntm.2", "@magic:hvntm.2"]
+                    "limited_by": ["klayout:hvntm.2", "@magic:hvntm.2"]
                   },
                   "r0_r180": {
                     "pass_intervals": [[0.7, 2.0]],
-                    "limited_by": ["klayout:hvi.2", "klayout:hvi.2a", "klayout:hvntm.2", "@magic:hvntm.2"]
+                    "limited_by": ["klayout:hvntm.2", "@magic:hvntm.2"]
                   },
                   "m0_r0": {
                     "pass_intervals": [[0.7, 2.0]],
-                    "limited_by": ["klayout:hvi.2", "klayout:hvi.2a", "klayout:hvntm.2", "@magic:hvntm.2"]
+                    "limited_by": ["klayout:hvntm.2", "@magic:hvntm.2"]
                   }
                 }
               }
@@ -1254,6 +1280,7 @@
             "map": {"w": "W", "len": "L"},
             "snap_params": {"w": 0.005, "len": 0.005},
             "merge_layers": ["@nsdm", "@psdm"],
+            "ring": "n_ring",
             "footprint": {
               "w": {"1": 0.25, "w": 1.0},
               "h": {"1": 1.28},
@@ -1269,33 +1296,29 @@
                 "samples": 18
               }
             },
-            "clearance": {"left": 0.505, "right": 0.505, "bottom": 0.505, "top": 0.505},
+            "clearance": {"left": 0.145, "right": 0.145, "bottom": 0.145, "top": 0.145},
             "gap": {"x": 0.02, "y": {"r0_r0": 0.38, "r0_r180": 0.38, "m0_r0": 0.38}},
             "scans": {
-              "clearance": {
-                "left": {
-                  "pass_intervals": [[0.505, 2.0]],
-                  "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
-                },
-                "right": {
-                  "pass_intervals": [[0.505, 2.0]],
-                  "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
-                },
-                "bottom": {
-                  "pass_intervals": [[0.505, 2.0]],
-                  "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
-                },
-                "top": {
-                  "pass_intervals": [[0.505, 2.0]],
-                  "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
-                }
-              },
+              "clearance": "@clearance",
               "gap": {
                 "x": {
                   "pass_intervals": [[0.02, 2.0]],
-                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#2"]
+                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3#3"]
                 },
-                "y": "@y"
+                "y": {
+                  "r0_r0": {
+                    "pass_intervals": [[0.38, 2.0]],
+                    "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
+                  },
+                  "r0_r180": {
+                    "pass_intervals": [[0.38, 2.0]],
+                    "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
+                  },
+                  "m0_r0": {
+                    "pass_intervals": [[0.38, 2.0]],
+                    "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
+                  }
+                }
               }
             }
           }
@@ -1307,6 +1330,7 @@
             "map": {"w": "W", "len": "L"},
             "snap_params": {"w": 0.005, "len": 0.005},
             "merge_layers": ["@nsdm", "@psdm", "@hvi"],
+            "ring": "n_ring_hv",
             "footprint": {
               "w": {"1": 0.42, "w": 1.0},
               "h": {"1": 1.4},
@@ -1322,36 +1346,45 @@
                 "samples": 18
               }
             },
-            "clearance": {"left": 0.42, "right": 0.42, "bottom": 0.445, "top": 0.445},
-            "gap": {"x": -0.12, "y": {"r0_r0": 0.7, "r0_r180": 0.7, "m0_r0": 0.7}},
+            "clearance": {"left": 0.06, "right": 0.06, "bottom": 0.085, "top": 0.085},
+            "gap": {"x": -0.12, "y": {"r0_r0": 0.26, "r0_r180": 0.26, "m0_r0": 0.26}},
             "scans": {
               "clearance": {
                 "left": {
-                  "pass_intervals": [[0.42, 2.0]],
-                  "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
+                  "pass_intervals": [[0.06, 2.0]],
+                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3"]
                 },
                 "right": {
-                  "pass_intervals": [[0.42, 2.0]],
-                  "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
+                  "pass_intervals": [[0.06, 2.0]],
+                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3"]
                 },
                 "bottom": {
-                  "pass_intervals": [[0.445, 2.0]],
-                  "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
+                  "pass_intervals": [[0.085, 2.0]],
+                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3"]
                 },
                 "top": {
-                  "pass_intervals": [[0.445, 2.0]],
-                  "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
+                  "pass_intervals": [[0.085, 2.0]],
+                  "limited_by": ["klayout:difftap.3", "@magic:diff/tap.3"]
                 }
               },
               "gap": {
-                "x": {"pass_intervals": [[-0.12, 2.0]], "limited_by": ["klayout:hvdifftap.15a"]},
+                "x": {
+                  "pass_intervals": [[-0.12, 2.0]],
+                  "limited_by": ["klayout:hvdifftap.15a", "@magic:diff/tap.15a"]
+                },
                 "y": {
-                  "r0_r0": {"pass_intervals": [[0.7, 2.0]], "limited_by": ["klayout:hvi.2", "klayout:hvi.2a"]},
-                  "r0_r180": {
-                    "pass_intervals": [[0.7, 2.0]],
-                    "limited_by": ["klayout:hvi.2", "klayout:hvi.2a"]
+                  "r0_r0": {
+                    "pass_intervals": [[0.26, 2.0]],
+                    "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
                   },
-                  "m0_r0": {"pass_intervals": [[0.7, 2.0]], "limited_by": ["klayout:hvi.2", "klayout:hvi.2a"]}
+                  "r0_r180": {
+                    "pass_intervals": [[0.26, 2.0]],
+                    "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
+                  },
+                  "m0_r0": {
+                    "pass_intervals": [[0.26, 2.0]],
+                    "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
+                  }
                 }
               }
             }
@@ -1364,7 +1397,6 @@
       "fixed": {"gr": false},
       "map": {},
       "snap_params": {},
-      "ring": "p_ring",
       "footprint": {"w": {}, "h": {"len": 1.0}, "x0": {}, "y0": {"len": -0.5}, "max_error_um": 0.0},
       "pins": {
         "ends": {
@@ -1385,6 +1417,51 @@
         "gap": {"x": {}, "y": {"r0_r0": {}, "r0_r180": {}, "m0_r0": {}}}
       },
       "verification": {"tight_ring_2x2": "clean"}
+    },
+    "sky130_fd_pr__res_iso_pw": {
+      "class": "riso",
+      "device_group": "passive",
+      "terminals": ["n1", "n2", "substrate"],
+      "pcell": "res_poly",
+      "fixed": {"type": "sky130_fd_pr__res_iso_pw", "gr": true},
+      "map": {"w": "W", "len": "L"},
+      "snap_params": {"w": 0.005, "len": 0.005},
+      "merge_layers": ["@nsdm", "@psdm"],
+      "limits": {"W": [2.65, 2.65]},
+      "ring": null,
+      "footprint": {
+        "w": {"1": 5.51},
+        "h": {"1": 4.44, "len": 1.0},
+        "x0": {"1": -2.755},
+        "y0": {"1": -2.22, "len": -0.5},
+        "samples": 3,
+        "max_error_um": 0.0
+      },
+      "pins": {
+        "ends": {
+          "layer": "@met1",
+          "order": "y",
+          "count": "2",
+          "cx": {},
+          "cy": {"1": -0.2175, "len": -0.5, "k": 0.435, "k*len": 1.0},
+          "w": {"1": 2.25},
+          "h": {"1": 0.325},
+          "size_exact": true,
+          "samples": 6
+        },
+        "substrate": {
+          "layer": "@li1",
+          "order": "x",
+          "count": "1",
+          "cx": {},
+          "cy": {},
+          "w": {"1": 4.25},
+          "h": {"1": 3.18, "len": 1.0},
+          "size_exact": true,
+          "samples": 3,
+          "ring_w": 0.17
+        }
+      }
     },
     "rmetal": {
       "@name": "sky130_fd_pr__{key}",
@@ -2549,18 +2626,75 @@
     "all": {
       "@name": "{key}",
       "@members": {
-        "p_ring": {"@set": {"fixed": {"implant_type": "psdm"}, "for_class": ["nmos", "res"], "fill": []}},
+        "p_ring": {
+          "@set": {
+            "fixed": {"implant_type": "psdm"},
+            "for_class": ["nmos", "res"],
+            "fill": [],
+            "scans": {"grw_min": {"pass_intervals": [[0.23, 0.58]], "limited_by": []}}
+          }
+        },
         "n_ring": {
           "@set": {
             "fixed": {"implant_type": "nsdm"},
             "for_class": ["pmos"],
             "fill": [{"name": "nwell", "layer": "@nwell", "enclosure": 0.18, "relative_to": "tap_layer"}],
             "scans": {
+              "grw_min": {"pass_intervals": [[0.23, 0.58]], "limited_by": []},
               "fill_enclosure": {
                 "pass_intervals": [[0.18, 2.0]],
                 "limited_by": ["klayout:difftap.10", "@magic:diff/tap.10"]
               }
             }
+          }
+        },
+        "n_ring_hv": {
+          "@set": {
+            "fixed": {"implant_type": "nsdm"},
+            "for_class": [],
+            "fill": [
+              {"name": "nwell", "layer": "@nwell", "enclosure": 0.33, "relative_to": "tap_layer"},
+              {"name": "hvi", "layer": "@hvi", "enclosure": 0.33, "relative_to": "tap_layer"}
+            ],
+            "scans": {
+              "grw_min": {"pass_intervals": [[0.23, 0.58]], "limited_by": []},
+              "fill_enclosure": {
+                "pass_intervals": [[0.33, 2.0]],
+                "limited_by": [
+                  "klayout:hvdifftap.19",
+                  "magic:N-well overlap of MV N-tap < 0.33um (diff/tap.19)"
+                ]
+              }
+            }
+          }
+        },
+        "p_ring_hv": {
+          "@set": {
+            "fixed": {"implant_type": "psdm"},
+            "for_class": [],
+            "fill": [{"name": "hvi", "layer": "@hvi", "enclosure": 0.18, "relative_to": "tap_layer"}],
+            "scans": {
+              "grw_min": {"pass_intervals": [[0.23, 0.58]], "limited_by": []},
+              "fill_enclosure": {"pass_intervals": [[0.18, 2.0]], "limited_by": ["klayout:hvdifftap.22"]}
+            }
+          }
+        },
+        "dnw_frame": {
+          "@set": {
+            "fixed": {"implant_type": "nsdm"},
+            "for_class": [],
+            "frame": {"around": "p_ring", "tap_to_well": 0.13, "wall": 0.85, "tap_inside": 0.6},
+            "fill": [
+              {
+                "name": "nwell",
+                "layer": "@nwell",
+                "enclosure": 0.6,
+                "holes": true,
+                "relative_to": "tap_layer"
+              },
+              {"name": "dnwell", "layer": "@dnwell", "enclosure": 0.2, "relative_to": "tap_layer"}
+            ],
+            "verification": "clean"
           }
         }
       },
@@ -2579,8 +2713,7 @@
         "max_error_um": 0.0
       },
       "grw_min": 0.23,
-      "tap_inset": 0.125,
-      "scans": {"grw_min": {"pass_intervals": [[0.23, 0.58]], "limited_by": []}}
+      "tap_inset": 0.125
     }
   },
   "structure_gap": {
@@ -2593,6 +2726,14 @@
       "verification": "clean"
     },
     "p_ring|n_ring": "@p_ring|n_ring",
+    "p_ring|n_ring_hv": "@p_ring|n_ring_hv",
+    "p_ring|p_ring_hv": {
+      "min": 0.325,
+      "pass_intervals": [[0.325, 8.0]],
+      "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"],
+      "verification": "clean"
+    },
+    "p_ring|dnw_frame": "@p_ring|dnw_frame",
     "p_ring|cap": {"min": 0.0, "pass_intervals": [[0.0, 8.0]], "limited_by": [], "verification": "clean"},
     "p_ring|rmetal": {
       "min": 0.015,
@@ -2600,6 +2741,7 @@
       "limited_by": ["klayout:m1.2", "@magic:met1.2"],
       "verification": "clean"
     },
+    "p_ring|riso": "@p_ring|dnw_frame",
     "p_ring|var": "@p_ring|var",
     "p_ring|ndiode": {
       "min": 0.38,
@@ -2640,8 +2782,17 @@
       "shared_edge_drc": "clean",
       "verification": "clean"
     },
+    "n_ring|n_ring_hv": {
+      "min": 2.0,
+      "pass_intervals": [[2.0, 8.0]],
+      "limited_by": ["@magic:nwell.8"],
+      "verification": "clean"
+    },
+    "n_ring|p_ring_hv": "@n_ring|p_ring_hv",
+    "n_ring|dnw_frame": "@n_ring|dnw_frame",
     "n_ring|cap": {"min": 0.0, "pass_intervals": [[0.0, 8.0]], "limited_by": [], "verification": "clean"},
     "n_ring|rmetal": {"min": 0.0, "pass_intervals": [[0.0, 8.0]], "limited_by": [], "verification": "clean"},
+    "n_ring|riso": "@n_ring|dnw_frame",
     "n_ring|var": "@n_ring|var",
     "n_ring|ndiode": "@p_ring|n_ring",
     "n_ring|pdiode": "@n_ring|pdiode",
@@ -2659,13 +2810,154 @@
       "limited_by": ["klayout:vpp.9"],
       "verification": "clean"
     },
+    "n_ring_hv|n_ring_hv": {
+      "min": 2.0,
+      "pass_intervals": [[0.0, 0.0], [2.0, 8.0]],
+      "limited_by": ["@magic:nwell.8#2"],
+      "shared_edge_gap": -0.89,
+      "shared_edge_drc": "clean",
+      "verification": "clean"
+    },
+    "n_ring_hv|p_ring_hv": {
+      "min": 0.7,
+      "pass_intervals": [[0.7, 8.0]],
+      "limited_by": ["klayout:hvi.2", "klayout:hvi.2a"],
+      "verification": "clean"
+    },
+    "n_ring_hv|dnw_frame": {
+      "min": 4.1,
+      "pass_intervals": [[4.1, 8.0]],
+      "limited_by": ["@magic:nwell.7"],
+      "verification": "clean"
+    },
+    "n_ring_hv|cap": {"min": 0.0, "pass_intervals": [[0.0, 8.0]], "limited_by": [], "verification": "clean"},
+    "n_ring_hv|rmetal": {
+      "min": 0.0,
+      "pass_intervals": [[0.0, 8.0]],
+      "limited_by": [],
+      "verification": "clean"
+    },
+    "n_ring_hv|riso": {
+      "min": 4.1,
+      "pass_intervals": [[4.1, 8.0]],
+      "limited_by": ["@magic:nwell.7"],
+      "verification": "clean"
+    },
+    "n_ring_hv|var": {
+      "min": 2.0,
+      "pass_intervals": [[2.0, 8.0]],
+      "limited_by": ["@magic:nwell.8"],
+      "verification": "clean"
+    },
+    "n_ring_hv|ndiode": "@p_ring|n_ring_hv",
+    "n_ring_hv|pdiode": {
+      "min": 1.335,
+      "pass_intervals": [[1.335, 8.0]],
+      "limited_by": ["@magic:nwell.8"],
+      "verification": "clean"
+    },
+    "n_ring_hv|npn": "@n_ring_hv|npn",
+    "n_ring_hv|pnp": "@n_ring|pnp",
+    "n_ring_hv|photodiode": {
+      "min": 3.62,
+      "pass_intervals": [[3.62, 8.0]],
+      "limited_by": ["@magic:nwell.7"],
+      "verification": "clean"
+    },
+    "n_ring_hv|vpp": {
+      "min": 1.31,
+      "pass_intervals": [[1.31, 8.0]],
+      "limited_by": ["klayout:vpp.9"],
+      "verification": "clean"
+    },
+    "p_ring_hv|p_ring_hv": {
+      "min": 0.7,
+      "pass_intervals": [[0.7, 8.0]],
+      "limited_by": ["klayout:hvi.2", "klayout:hvi.2a"],
+      "shared_edge_gap": -0.59,
+      "shared_edge_drc": ["klayout:hvdifftap.25", "klayout:hvntm.2", "@magic:hvntm.2"],
+      "verification": "clean"
+    },
+    "p_ring_hv|dnw_frame": "@p_ring_hv|dnw_frame",
+    "p_ring_hv|cap": {"min": 0.0, "pass_intervals": [[0.0, 8.0]], "limited_by": [], "verification": "clean"},
+    "p_ring_hv|rmetal": {
+      "min": 0.0,
+      "pass_intervals": [[0.0, 8.0]],
+      "limited_by": [],
+      "verification": "clean"
+    },
+    "p_ring_hv|riso": "@p_ring_hv|dnw_frame",
+    "p_ring_hv|var": "@p_ring_hv|dnw_frame",
+    "p_ring_hv|ndiode": {
+      "min": 0.325,
+      "pass_intervals": [[0.325, 8.0]],
+      "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"],
+      "verification": "clean"
+    },
+    "p_ring_hv|pdiode": {
+      "min": 0.325,
+      "pass_intervals": [[0.325, 8.0]],
+      "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"],
+      "verification": "clean"
+    },
+    "p_ring_hv|npn": {
+      "min": 0.325,
+      "pass_intervals": [[0.325, 8.0]],
+      "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"],
+      "verification": "clean"
+    },
+    "p_ring_hv|pnp": {
+      "min": 0.325,
+      "pass_intervals": [[0.325, 8.0]],
+      "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"],
+      "verification": "clean"
+    },
+    "p_ring_hv|photodiode": {
+      "min": 0.325,
+      "pass_intervals": [[0.325, 8.0]],
+      "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"],
+      "verification": "clean"
+    },
+    "p_ring_hv|vpp": {"min": 0.0, "pass_intervals": [[0.0, 8.0]], "limited_by": [], "verification": "clean"},
+    "dnw_frame|dnw_frame": "@dnw_frame|dnw_frame",
+    "dnw_frame|cap": {"min": 0.0, "pass_intervals": [[0.0, 8.0]], "limited_by": [], "verification": "clean"},
+    "dnw_frame|rmetal": {
+      "min": 0.0,
+      "pass_intervals": [[0.0, 8.0]],
+      "limited_by": [],
+      "verification": "clean"
+    },
+    "dnw_frame|riso": "@dnw_frame|dnw_frame",
+    "dnw_frame|var": "@n_ring|dnw_frame",
+    "dnw_frame|ndiode": "@p_ring|dnw_frame",
+    "dnw_frame|pdiode": {
+      "min": 3.435,
+      "pass_intervals": [[3.435, 8.0]],
+      "limited_by": ["@magic:nwell.7"],
+      "verification": "clean"
+    },
+    "dnw_frame|npn": {"min": 0.0, "pass_intervals": [[0.0, 8.0]], "limited_by": [], "verification": "clean"},
+    "dnw_frame|pnp": {
+      "min": 3.335,
+      "pass_intervals": [[3.335, 8.0]],
+      "limited_by": ["@magic:nwell.7"],
+      "verification": "clean"
+    },
+    "dnw_frame|photodiode": "@dnw_frame|photodiode",
+    "dnw_frame|vpp": {
+      "min": 1.31,
+      "pass_intervals": [[1.31, 8.0]],
+      "limited_by": ["klayout:vpp.9"],
+      "verification": "clean"
+    },
     "cap|cap": {
       "min": 1.14,
       "pass_intervals": [[0.0, 0.0], [1.14, 8.0]],
-      "limited_by": ["magic:MiM cap spacing to unrelated metal3 < 1.34um (capm.11)"],
+      "limited_by": ["@magic:capm.11"],
       "verification": "clean"
     },
     "cap|rmetal": {"min": 0.0, "pass_intervals": [[0.0, 8.0]], "limited_by": [], "verification": "clean"},
+    "cap|riso": {"min": 0.0, "pass_intervals": [[0.0, 8.0]], "limited_by": [], "verification": "clean"},
     "cap|var": {"min": 0.0, "pass_intervals": [[0.0, 8.0]], "limited_by": [], "verification": "clean"},
     "cap|ndiode": {"min": 0.0, "pass_intervals": [[0.0, 8.0]], "limited_by": [], "verification": "clean"},
     "cap|pdiode": {"min": 0.0, "pass_intervals": [[0.0, 8.0]], "limited_by": [], "verification": "clean"},
@@ -2688,6 +2980,7 @@
       "limited_by": ["klayout:m1.2", "@magic:met1.2"],
       "verification": "clean"
     },
+    "rmetal|riso": {"min": 0.0, "pass_intervals": [[0.0, 8.0]], "limited_by": [], "verification": "clean"},
     "rmetal|var": {"min": 0.0, "pass_intervals": [[0.0, 8.0]], "limited_by": [], "verification": "clean"},
     "rmetal|ndiode": {"min": 0.0, "pass_intervals": [[0.0, 8.0]], "limited_by": [], "verification": "clean"},
     "rmetal|pdiode": {"min": 0.0, "pass_intervals": [[0.0, 8.0]], "limited_by": [], "verification": "clean"},
@@ -2703,6 +2996,29 @@
       "min": 0.12,
       "pass_intervals": [[0.12, 8.0]],
       "limited_by": ["klayout:m1.2", "@magic:met1.2"],
+      "verification": "clean"
+    },
+    "riso|riso": "@dnw_frame|dnw_frame",
+    "riso|var": "@n_ring|dnw_frame",
+    "riso|ndiode": "@p_ring|dnw_frame",
+    "riso|pdiode": {
+      "min": 3.435,
+      "pass_intervals": [[3.435, 8.0]],
+      "limited_by": ["@magic:nwell.7"],
+      "verification": "clean"
+    },
+    "riso|npn": {"min": 0.0, "pass_intervals": [[0.0, 8.0]], "limited_by": [], "verification": "clean"},
+    "riso|pnp": {
+      "min": 3.335,
+      "pass_intervals": [[3.335, 8.0]],
+      "limited_by": ["@magic:nwell.7"],
+      "verification": "clean"
+    },
+    "riso|photodiode": "@dnw_frame|photodiode",
+    "riso|vpp": {
+      "min": 1.31,
+      "pass_intervals": [[1.31, 8.0]],
+      "limited_by": ["klayout:vpp.9"],
       "verification": "clean"
     },
     "var|var": "@n_ring|var",
@@ -2828,7 +3144,7 @@
     "photodiode|photodiode": {
       "min": 4.54,
       "pass_intervals": [[4.54, 8.0]],
-      "limited_by": ["klayout:dnwell.3", "magic:Deep N-well spacing < 6.3um (dnwell.3)"],
+      "limited_by": ["klayout:dnwell.3", "@magic:dnwell.3"],
       "verification": "clean"
     },
     "photodiode|vpp": {
@@ -2844,12 +3160,249 @@
       "verification": "clean"
     }
   },
+  "block_gap": {
+    "p_ring|p_ring": {
+      "min": 0.38,
+      "pass_intervals": [[0.38, 8.0]],
+      "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"],
+      "verification": "clean"
+    },
+    "p_ring|n_ring": {
+      "min": 0.3,
+      "pass_intervals": [[0.3, 8.0]],
+      "limited_by": ["klayout:m3.2", "@magic:met3.2"],
+      "verification": "clean"
+    },
+    "p_ring|n_ring_hv": "@p_ring|n_ring_hv",
+    "p_ring|p_ring_hv": {
+      "min": 0.325,
+      "pass_intervals": [[0.325, 8.0]],
+      "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"],
+      "verification": "clean"
+    },
+    "p_ring|dnw_frame": {
+      "min": 0.3,
+      "pass_intervals": [[0.3, 8.0]],
+      "limited_by": ["klayout:m3.2", "@magic:met3.2"],
+      "verification": "clean"
+    },
+    "p_ring|cap": "@p_ring|cap",
+    "p_ring|rmetal": {
+      "min": 0.015,
+      "pass_intervals": [[0.015, 8.0]],
+      "limited_by": ["klayout:m1.2", "@magic:met1.2"],
+      "verification": "clean"
+    },
+    "p_ring|riso": "@p_ring|dnw_frame",
+    "p_ring|var": "@p_ring|var",
+    "p_ring|ndiode": {
+      "min": 0.38,
+      "pass_intervals": [[0.38, 8.0]],
+      "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"],
+      "verification": "clean"
+    },
+    "p_ring|pdiode": {
+      "min": 0.38,
+      "pass_intervals": [[0.38, 8.0]],
+      "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"],
+      "verification": "clean"
+    },
+    "p_ring|npn": {
+      "min": 0.38,
+      "pass_intervals": [[0.0, 0.0], [0.38, 8.0]],
+      "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"],
+      "verification": "clean"
+    },
+    "p_ring|pnp": {
+      "min": 0.38,
+      "pass_intervals": [[0.38, 8.0]],
+      "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"],
+      "verification": "clean"
+    },
+    "p_ring|photodiode": {
+      "min": 0.38,
+      "pass_intervals": [[0.38, 8.0]],
+      "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"],
+      "verification": "clean"
+    },
+    "p_ring|vpp": {
+      "min": 0.28,
+      "pass_intervals": [[0.28, 8.0]],
+      "limited_by": ["klayout:m3.2", "@magic:met3.2"],
+      "verification": "clean"
+    },
+    "n_ring|n_ring": "@n_ring|var",
+    "n_ring|n_ring_hv": {
+      "min": 2.0,
+      "pass_intervals": [[2.0, 8.0]],
+      "limited_by": ["@magic:nwell.8"],
+      "verification": "clean"
+    },
+    "n_ring|p_ring_hv": "@n_ring|p_ring_hv",
+    "n_ring|dnw_frame": "@n_ring|dnw_frame",
+    "n_ring|cap": "@p_ring|cap",
+    "n_ring|rmetal": {"min": 0.0, "pass_intervals": [[0.0, 8.0]], "limited_by": [], "verification": "clean"},
+    "n_ring|riso": "@n_ring|dnw_frame",
+    "n_ring|var": "@n_ring|var",
+    "n_ring|ndiode": "@p_ring|n_ring",
+    "n_ring|pdiode": "@n_ring|pdiode",
+    "n_ring|npn": {"min": 0.0, "pass_intervals": [[0.0, 8.0]], "limited_by": [], "verification": "clean"},
+    "n_ring|pnp": "@n_ring|pnp",
+    "n_ring|photodiode": {
+      "min": 3.62,
+      "pass_intervals": [[3.62, 8.0]],
+      "limited_by": ["@magic:nwell.7"],
+      "verification": "clean"
+    },
+    "n_ring|vpp": {
+      "min": 1.31,
+      "pass_intervals": [[1.31, 8.0]],
+      "limited_by": ["klayout:vpp.9"],
+      "verification": "clean"
+    },
+    "n_ring_hv|n_ring_hv": {
+      "min": 2.0,
+      "pass_intervals": [[0.0, 0.0], [2.0, 8.0]],
+      "limited_by": ["@magic:nwell.8#2"],
+      "verification": "clean"
+    },
+    "n_ring_hv|p_ring_hv": {
+      "min": 0.7,
+      "pass_intervals": [[0.7, 8.0]],
+      "limited_by": ["klayout:hvi.2", "klayout:hvi.2a"],
+      "verification": "clean"
+    },
+    "n_ring_hv|dnw_frame": {
+      "min": 4.1,
+      "pass_intervals": [[4.1, 8.0]],
+      "limited_by": ["@magic:nwell.7"],
+      "verification": "clean"
+    },
+    "n_ring_hv|cap": "@p_ring|cap",
+    "n_ring_hv|rmetal": {
+      "min": 0.0,
+      "pass_intervals": [[0.0, 8.0]],
+      "limited_by": [],
+      "verification": "clean"
+    },
+    "n_ring_hv|riso": {
+      "min": 4.1,
+      "pass_intervals": [[4.1, 8.0]],
+      "limited_by": ["@magic:nwell.7"],
+      "verification": "clean"
+    },
+    "n_ring_hv|var": {
+      "min": 2.0,
+      "pass_intervals": [[2.0, 8.0]],
+      "limited_by": ["@magic:nwell.8"],
+      "verification": "clean"
+    },
+    "n_ring_hv|ndiode": "@p_ring|n_ring_hv",
+    "n_ring_hv|pdiode": {
+      "min": 1.335,
+      "pass_intervals": [[1.335, 8.0]],
+      "limited_by": ["@magic:nwell.8"],
+      "verification": "clean"
+    },
+    "n_ring_hv|npn": "@n_ring_hv|npn",
+    "n_ring_hv|pnp": "@n_ring|pnp",
+    "n_ring_hv|photodiode": {
+      "min": 3.62,
+      "pass_intervals": [[3.62, 8.0]],
+      "limited_by": ["@magic:nwell.7"],
+      "verification": "clean"
+    },
+    "n_ring_hv|vpp": {
+      "min": 1.31,
+      "pass_intervals": [[1.31, 8.0]],
+      "limited_by": ["klayout:vpp.9"],
+      "verification": "clean"
+    },
+    "p_ring_hv|p_ring_hv": {
+      "min": 0.7,
+      "pass_intervals": [[0.7, 8.0]],
+      "limited_by": ["klayout:hvi.2", "klayout:hvi.2a"],
+      "verification": "clean"
+    },
+    "p_ring_hv|dnw_frame": "@p_ring_hv|dnw_frame",
+    "p_ring_hv|cap": "@p_ring|cap",
+    "p_ring_hv|rmetal": {
+      "min": 0.0,
+      "pass_intervals": [[0.0, 8.0]],
+      "limited_by": [],
+      "verification": "clean"
+    },
+    "p_ring_hv|riso": "@p_ring_hv|dnw_frame",
+    "p_ring_hv|var": "@p_ring_hv|dnw_frame",
+    "p_ring_hv|ndiode": {
+      "min": 0.325,
+      "pass_intervals": [[0.325, 8.0]],
+      "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"],
+      "verification": "clean"
+    },
+    "p_ring_hv|pdiode": {
+      "min": 0.325,
+      "pass_intervals": [[0.325, 8.0]],
+      "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"],
+      "verification": "clean"
+    },
+    "p_ring_hv|npn": {
+      "min": 0.325,
+      "pass_intervals": [[0.325, 8.0]],
+      "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"],
+      "verification": "clean"
+    },
+    "p_ring_hv|pnp": {
+      "min": 0.325,
+      "pass_intervals": [[0.325, 8.0]],
+      "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"],
+      "verification": "clean"
+    },
+    "p_ring_hv|photodiode": {
+      "min": 0.325,
+      "pass_intervals": [[0.325, 8.0]],
+      "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"],
+      "verification": "clean"
+    },
+    "p_ring_hv|vpp": {
+      "min": 0.28,
+      "pass_intervals": [[0.28, 8.0]],
+      "limited_by": ["klayout:m3.2", "@magic:met3.2"],
+      "verification": "clean"
+    },
+    "dnw_frame|dnw_frame": "@dnw_frame|dnw_frame",
+    "dnw_frame|cap": "@p_ring|cap",
+    "dnw_frame|rmetal": {
+      "min": 0.0,
+      "pass_intervals": [[0.0, 8.0]],
+      "limited_by": [],
+      "verification": "clean"
+    },
+    "dnw_frame|riso": "@dnw_frame|dnw_frame",
+    "dnw_frame|var": "@n_ring|dnw_frame",
+    "dnw_frame|ndiode": "@p_ring|dnw_frame",
+    "dnw_frame|pdiode": {
+      "min": 3.435,
+      "pass_intervals": [[3.435, 8.0]],
+      "limited_by": ["@magic:nwell.7"],
+      "verification": "clean"
+    },
+    "dnw_frame|npn": {"min": 0.0, "pass_intervals": [[0.0, 8.0]], "limited_by": [], "verification": "clean"},
+    "dnw_frame|pnp": {
+      "min": 3.335,
+      "pass_intervals": [[3.335, 8.0]],
+      "limited_by": ["@magic:nwell.7"],
+      "verification": "clean"
+    },
+    "dnw_frame|photodiode": "@dnw_frame|photodiode",
+    "dnw_frame|vpp": {
+      "min": 1.31,
+      "pass_intervals": [[1.31, 8.0]],
+      "limited_by": ["klayout:vpp.9"],
+      "verification": "clean"
+    }
+  },
   "intrinsic_violations": {
-    "sky130_fd_pr__pfet_g5v0d10v5": [
-      "klayout:nwell.9",
-      "magic:All HV nwell can contain only HV diffusion (diff/tap.21)",
-      "@magic:diff/tap.18,20"
-    ],
     "sky130_fd_pr__res_high_po_0p35": ["klayout:licon.7", "@magic:rpm.1"],
     "sky130_fd_pr__res_high_po_0p69": ["klayout:licon.7", "@magic:rpm.1"],
     "sky130_fd_pr__res_high_po_1p41": ["klayout:licon.7"],
@@ -2860,9 +3413,7 @@
     "sky130_fd_pr__res_xhigh_po_1p41": ["klayout:licon.1", "klayout:licon.7"],
     "sky130_fd_pr__res_xhigh_po_2p85": ["klayout:licon.1", "klayout:licon.7"],
     "sky130_fd_pr__res_xhigh_po_5p73": ["klayout:licon.1", "klayout:licon.7"],
-    "sky130_fd_pr__res_iso_pw": ["klayout:pwres.3"],
-    "sky130_fd_pr__res_generic_pd": ["klayout:n/psdm.8"],
-    "sky130_fd_pr__res_generic_pd__hv": ["klayout:n/psdm.8"],
+    "sky130_fd_pr__res_iso_pw": ["klayout:pwres.5"],
     "sky130_fd_pr__cap_var_lvt": [
       "klayout:licon.17",
       "klayout:varac.5",
@@ -2915,7 +3466,7 @@
       "magic:N-well overlap of P-Diffusion < 0.33um (diff/tap.17)",
       "magic:No bends in transistors (poly.11)",
       "magic:Only 90 degree angles permitted on poly (x.2)",
-      "@magic:diff/tap.3",
+      "@magic:diff/tap.3#2",
       "magic:poly spacing to diffusion tap < 0.055um (poly.5)"
     ],
     "sky130_fd_pr__npn_05v5_W1p00L2p00": "@sky130_fd_pr__npn_05v5_W1p00L2p00",

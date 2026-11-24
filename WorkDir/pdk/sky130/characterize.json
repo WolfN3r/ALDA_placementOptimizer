@@ -4,6 +4,7 @@
     "capm": [89, 44],
     "capm2": [97, 44],
     "diff": [65, 20],
+    "dnwell": [64, 18],
     "hvi": [75, 20],
     "hvntm": [125, 20],
     "hvtp": [78, 44],
@@ -112,6 +113,17 @@
   "drc_ignore": ["klayout:vpp.5a", "klayout:vpp.5b", "klayout:vpp.5c"],
   "_comment_structure_gap_range": "Scan range of structure-to-structure gaps (um): above the largest spacing between structures, deep n-well (photodiode): dnwell.3 6.3, dnwell to nwell 4.5.",
   "structure_gap_range": [0.0, 8.0],
+  "_comment_structure_gap_min": "Gaps raised by hand, pair names as in structure_gap: hvi.5 (hvi to n-well 0.70) is in no KLayout deck and magic measures it from the diffusion (0.64).",
+  "structure_gap_min": {
+    "n_ring|p_ring_hv": 0.7,
+    "p_ring_hv|dnw_frame": 0.7,
+    "p_ring_hv|riso": 0.7,
+    "p_ring_hv|var": 0.7
+  },
+  "_comment_block_edge": "block_gap scan: wire frame along the outer edge of every ringed structure (routed blocks have met3 pins and access up to their edge; met3 minimum width m3.1).",
+  "block_edge": {"layer": "@met3", "width": 0.3},
+  "_comment_extract_classes": "Classes whose models magic must extract under their own name in the baseline pass (else layers are missing).",
+  "extract_classes": ["nmos", "pmos", "res", "riso", "rmetal", "cap", "var", "ndiode", "pdiode"],
   "library": "skywater130",
   "technology": null,
   "dbu": 0.001,
@@ -138,6 +150,36 @@
           "@set": {
             "_comment": "n+ tap ring tied to VDD; one n-well covers the ring and everything inside it."
           }
+        },
+        "n_ring_hv": {
+          "implant": "nsdm",
+          "for": [],
+          "fill": [{"name": "nwell", "layer": "@nwell"}, {"name": "hvi", "layer": "@hvi"}],
+          "@set": {
+            "sample": "sky130_fd_pr__pfet_g5v0d10v5",
+            "_comment": "HV (hvi) devices in n-well: n-well and hvi are one rectangle over the ring (nwell.9, difftap.19; as the PDK PCell's own ring)."
+          }
+        },
+        "p_ring_hv": {
+          "implant": "psdm",
+          "for": [],
+          "fill": [{"name": "hvi", "layer": "@hvi"}],
+          "@set": {
+            "sample": "sky130_fd_pr__nfet_g5v0d10v5",
+            "_comment": "HV (hvi) devices in the substrate: hvi covers the ring (difftap.22), as the PDK PCell's own ring and magic draw it (user 2026-11-22)."
+          }
+        },
+        "dnw_frame": {
+          "implant": "nsdm",
+          "for": [],
+          "@set": {
+            "_comment": "Deep n-well around p-rings (isolated NMOS): n-well frame 1.43 wide (nwell.6 1.03 inside + nwell.5 0.4 outside the dnwell edge) with the n-tap ring in its middle; holes = the p-rings' p-wells. Fixed fills, relative to the tap ring's outer edge. wall: n-well between two p-wells, 0.84 (nwell.1) + 0.01, since magic's GDS input closes p-well gaps up to 0.84 and would extract both wells as one (measured 2026-11-22).",
+            "frame": {"around": "p_ring", "tap_to_well": 0.13, "wall": 0.85, "tap_inside": 0.6}
+          },
+          "fill": [
+            {"name": "nwell", "layer": "@nwell", "enclosure": 0.6, "holes": true},
+            {"name": "dnwell", "layer": "@dnwell", "enclosure": 0.2}
+          ]
         }
       },
       "pcell": "guard_ring_gen",
@@ -254,7 +296,8 @@
   },
   "tracks": {"layer": "@met2"},
   "_comment_policy": "Layout choices, not DRC: poly-to-poly gap between matched rows is at least row_gap_poly_min and the channel tracks need, rounded up to row_gap_round (user 2026-11-04; 05_miller_ota had 0.42 at the DP gates and 1.54 in the bias mirror).",
-  "layout_policy": {"row_gap_poly_min": 1.0, "row_gap_round": 0.1},
+  "_comment_tap_distance": "tap_distance_max: LU.2 / LU.3, distance of n+ / p+ diffusion to the next p / n tap (the guard ring).",
+  "layout_policy": {"row_gap_poly_min": 1.0, "row_gap_round": 0.1, "tap_distance_max": 15.0},
   "_comment_annotation": "Non-mask layer for the slot names export_gds.py writes (235/4 prBoundary.boundary is ignored by DRC and LVS).",
   "annotation_layer": "@prBoundary",
   "_comment_blockage": "Layer for the outer-router blockage box of each routed block (lib/block_router routing.blockages), drawn by export_gds.py for viewing only. 250/0 is in no sky130 layer map, so DRC and LVS ignore it (metN.blockage 6x/10 is checked by the KLayout deck: m1.3ab, m2.3ab, m3.3ab).",
@@ -266,6 +309,7 @@
     "res": {"model": "sky130_fd_pr__res_xhigh_po_0p35", "params": {"L": 1.15}},
     "cap": {"model": "sky130_fd_pr__cap_mim_m3_1", "params": {"W": 5.0, "L": 5.0}},
     "rmetal": {"model": "sky130_fd_pr__res_generic_m1", "params": {"W": 0.28, "L": 0.28}},
+    "riso": {"model": "sky130_fd_pr__res_iso_pw", "params": {"W": 2.65, "L": 26.5}},
     "var": {"model": "sky130_fd_pr__cap_var_lvt", "params": {"W": 2.0, "L": 0.5}},
     "ndiode": {"model": "sky130_fd_pr__diode_pw2nd_05v5", "params": {"area": 4.0, "perim": 8.0}},
     "pdiode": {"model": "sky130_fd_pr__diode_pd2nw_05v5", "params": {"area": 4.0, "perim": 8.0}},
@@ -299,7 +343,8 @@
           "Lsweep": [0.5, 1.0, 2.0],
           "group": "HV",
           "merge": ["@nsdm", "@npc", "@lvtn", "@hvi", "@hvntm"],
-          "hv": true
+          "hv": true,
+          "ring": "p_ring_hv"
         },
         "nfet_05v0_nvt": {
           "pol": "n",
@@ -307,7 +352,8 @@
           "Lsweep": [0.9, 1.8, 3.6],
           "group": "HV",
           "merge": ["@nsdm", "@npc", "@lvtn", "@hvi", "@hvntm"],
-          "hv": true
+          "hv": true,
+          "ring": "p_ring_hv"
         },
         "nfet_g5v0d10v5": {
           "pol": "n",
@@ -315,7 +361,8 @@
           "Lsweep": [0.5, 1.0, 2.0],
           "group": "HV",
           "merge": ["@nsdm", "@npc", "@hvi", "@hvntm"],
-          "hv": true
+          "hv": true,
+          "ring": "p_ring_hv"
         },
         "pfet_01v8": {
           "pol": "p",
@@ -344,7 +391,8 @@
           "Lsweep": [0.5, 1.0, 2.0],
           "group": "HV",
           "merge": ["@psdm", "@npc", "@hvi"],
-          "hv": true
+          "hv": true,
+          "ring": "n_ring_hv"
         }
       },
       "class": "{pol}mos",
@@ -360,11 +408,13 @@
         "inter_sd_l": 0.5,
         "con_bet_fin": 1
       },
+      "own_ring": {"bulk": "guard ring"},
       "map": {"w": "W/nf", "l": "L", "nf": "nf"},
       "sweep": {"W": [1.68, 4.0, 8.0], "L": "{Lsweep}", "nf": [1, 2, 4]},
       "terms": ["1", "nf", "nf*l", "w"],
       "merge_layers": "{merge}",
       "@when": [
+        {"@if": {"ring": ["n_ring_hv", "p_ring_hv"]}, "ring": "{ring}"},
         {
           "@if": {"hv": true},
           "drc_sample": {"W": 2.0, "L": "{Lmin}", "nf": 1},
@@ -457,6 +507,7 @@
       "device_group": "passive",
       "snap_params": {"len": 0.01},
       "fixed": {"type": "{type}", "gr": false},
+      "own_ring": {"gr": true},
       "map": {"len": "L-0.12"},
       "sweep": {"L": ["{Lmin}", 1.15, 5.0, 10.0]},
       "terms": ["1", "len"],
@@ -473,7 +524,8 @@
           "Lsweep": [26.5, 53.0, 106.0],
           "sample": {"W": 5.3, "L": 53.0},
           "nterm": ["n1", "n2", "substrate"],
-          "merge": ["@nsdm", "@psdm"]
+          "merge": ["@nsdm", "@psdm"],
+          "iso": true
         },
         "generic_nd": {
           "type": "sky130_fd_pr__res_nd_lvt",
@@ -491,7 +543,8 @@
           "Lsweep": [2.1, 4.2, 8.4],
           "sample": {"W": 0.84, "L": 4.2},
           "nterm": ["n1", "n2", "substrate"],
-          "merge": ["@nsdm", "@psdm", "@hvi", "@hvntm"]
+          "merge": ["@nsdm", "@psdm", "@hvi", "@hvntm"],
+          "ring": "p_ring_hv"
         },
         "generic_pd": {
           "type": "sky130_fd_pr__res_pd_lvt",
@@ -500,7 +553,8 @@
           "Lsweep": [2.1, 4.2, 8.4],
           "sample": {"W": 0.84, "L": 4.2},
           "nterm": ["n1", "n2", "substrate"],
-          "merge": ["@nsdm", "@psdm"]
+          "merge": ["@nsdm", "@psdm"],
+          "ring": "n_ring"
         },
         "generic_pd__hv": {
           "type": "sky130_fd_pr__res_pd_hvt",
@@ -509,7 +563,8 @@
           "Lsweep": [2.1, 4.2, 8.4],
           "sample": {"W": 0.84, "L": 4.2},
           "nterm": ["n1", "n2", "substrate"],
-          "merge": ["@nsdm", "@psdm", "@hvi"]
+          "merge": ["@nsdm", "@psdm", "@hvi"],
+          "ring": "n_ring_hv"
         },
         "generic_l1": {
           "pc": "res_metal",
@@ -584,6 +639,7 @@
       "device_group": "passive",
       "snap_params": {"w": 0.005, "len": 0.005},
       "fixed": {"type": "{type}", "gr": false},
+      "own_ring": {"gr": true},
       "map": {"w": "W", "len": "L"},
       "sweep": {"W": "{Wsweep}", "L": "{Lsweep}"},
       "terms": ["1", "w", "len"],
@@ -593,6 +649,27 @@
         "ends": {"layer": "@met1", "order": "y", "count": "2", "terms": ["1", "w", "len", "k", "k*len"]}
       },
       "@when": [
+        {"@if": {"ring": ["n_ring", "n_ring_hv", "p_ring_hv"]}, "ring": "{ring}"},
+        {
+          "@if": {"iso": true},
+          "class": "riso",
+          "fixed": {"gr": true},
+          "limits": {"W": [2.65, 2.65]},
+          "sweep": {"W": [2.65]},
+          "terms": ["1", "len"],
+          "drc_sample": {"W": 2.65, "L": 26.5},
+          "pins": {
+            "ends": {"terms": ["1", "len", "k", "k*len"]},
+            "substrate": {
+              "layer": "@li1",
+              "interacting": "@nsdm",
+              "order": "x",
+              "count": "1",
+              "terms": ["1", "len"],
+              "ring": true
+            }
+          }
+        },
         {
           "@if": {"metal": true},
           "class": "rmetal",

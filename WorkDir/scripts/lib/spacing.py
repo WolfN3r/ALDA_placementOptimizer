@@ -16,6 +16,11 @@ hot loop.
 A block mixing device types (digital proximity composite) carries them joined
 by MIXED_TYPE_SEP, e.g. "nmos_rvt+pmos_rvt"; its spacing is the worst case over
 its member types.
+
+Blocks of a characterised PDK (012) carry a spacing_key "<pdk>:<ring or ringless
+class>" instead: their spacing is the measured gap of the pair in
+pdk/<pdk>/pdk.json (block_gap, structure_gap without a ring), the same in x and y.
+Rings of equal potential are never merged, so the bulk net does not matter.
 """
 from __future__ import annotations
 
@@ -23,6 +28,8 @@ import json
 import math
 from pathlib import Path
 from typing import NamedTuple
+
+import pcell
 
 # =============================================================================
 # CONSTANTS
@@ -37,6 +44,7 @@ _DEFAULT_X_SPACING = 2.0
 _DEFAULT_Y_SPACING = 3.0
 
 MIXED_TYPE_SEP = "+"
+_PDK_SEP = ":"          # in a spacing_key, never in a gpdk090 device type
 
 # Manufacturing grid (µm): gpdk090_tech_simple.json manufacturing_grid = sky130 pdk.json grid.
 # Every placed block origin must be a multiple of it (KLayout x.1b OFFGRID).
@@ -45,6 +53,7 @@ GRID = 0.005
 _GRID_TOL = 1e-6        # in grid units: float noise, not a real step
 
 _rules_cache: dict | None = None
+_pdk_cache: dict[str, dict] = {}
 _lut_cache: dict[tuple[str, str], "SpacingResult"] | None = None
 
 
@@ -91,6 +100,20 @@ class SpacingResult(NamedTuple):
     y_spacing: float  # required vertical clearance  (top edge A → bottom edge B)
 
 
+def spacing_key(block: dict) -> str:
+    """What the block's spacing depends on: its spacing_key (012), else its device type."""
+    return block.get("spacing_key") or block.get("device_type", "")
+
+
+def _pdk_spacing(key_a: str, key_b: str) -> SpacingResult:
+    (pdk_name, a), (_, b) = key_a.split(_PDK_SEP), key_b.split(_PDK_SEP)
+    if pdk_name not in _pdk_cache:
+        _pdk_cache[pdk_name] = pcell.load_pdk(pdk_name)
+    pdk = _pdk_cache[pdk_name]
+    entry = next(s[k] for s in (pdk["block_gap"], pdk["structure_gap"]) for k in (f"{a}|{b}", f"{b}|{a}") if k in s)
+    return SpacingResult(entry["min"], entry["min"])
+
+
 def compute_block_spacing(block_a: dict, block_b: dict) -> SpacingResult:
     """
     Return minimum DRC clearance between two block envelopes.
@@ -100,11 +123,11 @@ def compute_block_spacing(block_a: dict, block_b: dict) -> SpacingResult:
     as drc_checker._get_required_spacing).  A module-level LUT is built on
     the first call; SA hot-loop iterations cost only a single dict lookup.
 
-    block_a / block_b must contain key "device_type" matching PDK names.
+    block_a / block_b must contain key "device_type" matching PDK names, or "spacing_key".
     """
     global _lut_cache
-    dt_a: str = block_a.get("device_type", "")
-    dt_b: str = block_b.get("device_type", "")
+    dt_a: str = spacing_key(block_a)
+    dt_b: str = spacing_key(block_b)
 
     if _lut_cache is None:
         _lut_cache = _build_lut(_load_rules())
@@ -117,6 +140,8 @@ def compute_block_spacing(block_a: dict, block_b: dict) -> SpacingResult:
         ]
         result = SpacingResult(max(s.x_spacing for s in parts), max(s.y_spacing for s in parts))
         _lut_cache[(dt_a, dt_b)] = _lut_cache[(dt_b, dt_a)] = result
+    elif result is None and _PDK_SEP in dt_a and _PDK_SEP in dt_b:
+        result = _lut_cache[(dt_a, dt_b)] = _lut_cache[(dt_b, dt_a)] = _pdk_spacing(dt_a, dt_b)
     elif result is None:
         # Type not seen at LUT-build time (e.g. block has a new/unknown device_type).
         # Classify on-the-fly and cache the result for subsequent calls.
@@ -185,14 +210,17 @@ _wpe_lut_cache: dict[tuple[str, str], bool] | None = None
 
 def is_wpe_pair(block_a: dict, block_b: dict) -> bool:
     """
-    Return True when the block pair requires WPE corner-distance rules.
+    Return True when the block pair requires WPE corner-distance rules. Pairs with a
+    PDK spacing_key always do: their gaps are Euclidean DRC distances (nwell.2a, ...).
 
     Backed by the same device_topology as compute_block_spacing.  A module-level
     LUT is built on the first call — O(1) per lookup in the SA hot loop.
     """
     global _wpe_lut_cache
-    dt_a: str = block_a.get("device_type", "")
-    dt_b: str = block_b.get("device_type", "")
+    dt_a: str = spacing_key(block_a)
+    dt_b: str = spacing_key(block_b)
+    if _PDK_SEP in dt_a and _PDK_SEP in dt_b:
+        return True
     if _wpe_lut_cache is None:
         _wpe_lut_cache = _build_wpe_lut(_load_rules())
     if MIXED_TYPE_SEP in dt_a or MIXED_TYPE_SEP in dt_b:

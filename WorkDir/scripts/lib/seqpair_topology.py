@@ -27,7 +27,7 @@ from typing import Any, Callable
 from topology_base import TopologyBase, SAMixin
 from log_setup import get_logger
 from placement_rules import canvas_bound
-from spacing import GRID, compute_block_spacing, is_wpe_pair
+from spacing import GRID, compute_block_spacing, is_wpe_pair, spacing_key
 from warmup_units import orient
 
 DEBUG = False
@@ -184,7 +184,7 @@ class SequencePairTopology(TopologyBase, SAMixin):
             block   = self._blocks[bid]
             variant = block["variants"][self._variant[bid]]
             bb      = variant["main_bbox"]
-            return bb["x_max"], bb["y_max"], block.get("device_type", "")
+            return bb["x_max"], bb["y_max"], spacing_key(block)
 
         # Edges run from a lower to a higher r_plus index, so index order is topological.
         h_graph: dict[int, list[tuple[int, float]]] = defaultdict(list)

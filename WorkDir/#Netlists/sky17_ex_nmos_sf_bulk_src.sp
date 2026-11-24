@@ -8,8 +8,8 @@
 *   Devices (M)  : 2
 *   Device types : sky130_fd_pr__nfet_01v8
 *   Passives     : 0 resistors, 0 capacitors
-* Note: ERROR CASE: NMOS source follower, bulk = source.
-*       Expected (012): ValueError — NMOS bulk off ground needs a deep n-well (not supported, plan D3).
+* Note: NMOS source follower, bulk = source.
+*       Expected (012): MN1 in a deep n-well (p-ring on vout, n-well frame on VDD).
 *       PDK sky130 (prefix 'sky' -> 012 generator, --pdk sky130). Sizes are illustrative:
 *       W per copy, nf fingers per copy, M copies. Schematic: same name, .png.
 * ============================================================
