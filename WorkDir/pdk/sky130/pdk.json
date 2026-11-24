@@ -337,16 +337,10 @@
       "limited_by": ["klayout:difftap.11", "@magic:diff/tap.10"],
       "verification": "clean"
     },
-    "p_ring_hv|dnw_frame": {
-      "min": 0.645,
-      "pass_intervals": [[0.645, 8.0]],
-      "limited_by": ["@magic:hvi.5 + nsd/psd.5"],
-      "verification": "clean"
-    },
     "n_ring|p_ring_hv": {
       "min": 0.7,
       "pass_intervals": [[0.645, 8.0]],
-      "limited_by": ["@magic:hvi.5 + nsd/psd.5"],
+      "limited_by": ["magic:MV diffusion to LV nwell spacing < 0.825um (hvi.5 + nsd/psd.5)"],
       "verification": "clean"
     },
     "p_ring|vpp": {
@@ -398,7 +392,6 @@
     "magic:nwell.5a, 7": "magic:N-well overlap of Deep N-well < 0.4um outside, 1.03um inside (nwell.5a, 7)",
     "magic:diff/tap.18,20": "magic:Spacing of N-Diffusion or P-tap to MV nwell < 0.43um (diff/tap.18,20)",
     "magic:licon.7": "magic:N-tap overlap of N-tap contact < 0.12um in one direction (licon.7)",
-    "magic:hvi.5 + nsd/psd.5": "magic:MV diffusion to LV nwell spacing < 0.825um (hvi.5 + nsd/psd.5)",
     "magic:diff/tap.15b": "magic:MV P-Diffusion to MV N-tap spacing < 0.37um (diff/tap.15b)",
     "magic:poly.2": "magic:Distance between precision resistors < 0.21um (poly.2)",
     "magic:capm.11": "magic:MiM cap spacing to unrelated metal3 < 1.34um (capm.11)",
@@ -426,7 +419,7 @@
     "magic:met3.2": "magic:Metal3 spacing < 0.3um (met3.2)",
     "magic:poly.2#2": "magic:poly spacing < 0.21um (poly.2)"
   },
-  "_generated": {"by": "characterize_pdk.py", "spec": "characterize.json", "date": "2026-11-23 18:37"},
+  "_generated": {"by": "characterize_pdk.py", "spec": "characterize.json", "date": "2026-11-23 22:31"},
   "pdk": "sky130A",
   "library": "skywater130",
   "technology": null,
@@ -2878,7 +2871,7 @@
       "shared_edge_drc": ["klayout:hvdifftap.25", "klayout:hvntm.2", "@magic:hvntm.2"],
       "verification": "clean"
     },
-    "p_ring_hv|dnw_frame": "@p_ring_hv|dnw_frame",
+    "p_ring_hv|dnw_frame": "@n_ring|p_ring_hv",
     "p_ring_hv|cap": {"min": 0.0, "pass_intervals": [[0.0, 8.0]], "limited_by": [], "verification": "clean"},
     "p_ring_hv|rmetal": {
       "min": 0.0,
@@ -2886,8 +2879,8 @@
       "limited_by": [],
       "verification": "clean"
     },
-    "p_ring_hv|riso": "@p_ring_hv|dnw_frame",
-    "p_ring_hv|var": "@p_ring_hv|dnw_frame",
+    "p_ring_hv|riso": "@n_ring|p_ring_hv",
+    "p_ring_hv|var": "@n_ring|p_ring_hv",
     "p_ring_hv|ndiode": {
       "min": 0.325,
       "pass_intervals": [[0.325, 8.0]],
@@ -3324,7 +3317,7 @@
       "limited_by": ["klayout:hvi.2", "klayout:hvi.2a"],
       "verification": "clean"
     },
-    "p_ring_hv|dnw_frame": "@p_ring_hv|dnw_frame",
+    "p_ring_hv|dnw_frame": "@n_ring|p_ring_hv",
     "p_ring_hv|cap": "@p_ring|cap",
     "p_ring_hv|rmetal": {
       "min": 0.0,
@@ -3332,8 +3325,8 @@
       "limited_by": [],
       "verification": "clean"
     },
-    "p_ring_hv|riso": "@p_ring_hv|dnw_frame",
-    "p_ring_hv|var": "@p_ring_hv|dnw_frame",
+    "p_ring_hv|riso": "@n_ring|p_ring_hv",
+    "p_ring_hv|var": "@n_ring|p_ring_hv",
     "p_ring_hv|ndiode": {
       "min": 0.325,
       "pass_intervals": [[0.325, 8.0]],
