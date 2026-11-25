@@ -67,6 +67,8 @@ SUBCKT_TARGET_ARS = (0.5, 1, 2)   # one run per value for every subckt below TOP
 MACRO_ID_BASE     = 100_000       # block ids of child-subckt macros (devices < composites < macros)
 PLACER_MAP: dict  = {}            # {subckt: {"topology", "optimizer", "params": {CONSTANT: value}}} (D5)
 ROUTE_RESERVE     = "margin"      # routing room in a child subckt (D7, lib/route_reserve.py): "margin" | "rects"
+MACRO_ORIENTS     = ("R0", "MY")  # child subckt orientations: MY flips left-right, PMOS stay on top
+                                  # (MX/R180 would put them at the bottom; useful only with D11)
 _GPDK_TECH        = Path(__file__).parent.parent / "myPDK" / "gpdk090_tech_simple.json"   # M2 = track
 
 # --- Power rails -------------------------------------------------------------
@@ -912,9 +914,29 @@ def _layout(placed: dict, macros: dict, round_nets: list, port_nets: set, tracks
     return {"w": round(w, 6), "h": round(h, 6), "placed": placed, "pins": pins, "reserve": rects}
 
 
-def _flatten(placed: dict, library: dict, by_id: dict, owner: dict, rep: str, inst: str, ids: dict) -> dict:
-    """Expand every macro entry recursively; keys of a child instance's devices are their own
-    block ids, its composites are keyed "<instance>/<composite id>"."""
+def _rename_nets(obj, nets: dict):
+    """A copy of a placed entry with the representative's net names replaced by the instance's:
+    every "net" value and every pin key that is a net name."""
+    if isinstance(obj, list):
+        return [_rename_nets(x, nets) for x in obj]
+    if not isinstance(obj, dict):
+        return obj
+    out = {}
+    for k, v in obj.items():
+        if k == "net" and isinstance(v, str):
+            out[k] = nets.get(v, v)
+        elif k == "pins" and isinstance(v, dict):
+            out[k] = {nets.get(p, p): _rename_nets(x, nets) for p, x in v.items()}
+        else:
+            out[k] = _rename_nets(v, nets)
+    return out
+
+
+def _flatten(placed: dict, ctx: dict, groups: list, rep: str, inst: str, ids: dict, nets: dict) -> dict:
+    """Expand every macro entry recursively into the flat placed_blocks today's readers know:
+    devices keyed by their own block id, every placed composite by COMPOSITE_ID_BASE + a new
+    group id, its group (block ids of this instance) appended to ctx["groups"]; net names of
+    the representative mapped onto the instance."""
     from hier_placer import expand
     from hierarchy_builder import COMPOSITE_ID_BASE
 
@@ -923,22 +945,31 @@ def _flatten(placed: dict, library: dict, by_id: dict, owner: dict, rep: str, in
         if "macro" in e:
             m = e["macro"]
             child = inst + m["inst"][len(rep):]
-            lib = library[m["subckt"]]
+            lib = ctx["library"][m["subckt"]]
             sub = expand(lib["layouts"][m["layout"]], e["main_bbox"]["x_min"], e["main_bbox"]["y_min"], e["orient"])
-            _, child_ids = _instance_maps(by_id, owner, lib["rep"], child)
-            out.update(_flatten(sub, library, by_id, owner, lib["rep"], child, child_ids))
+            child_nets, child_ids = _instance_maps(ctx["by_id"], ctx["owner"], lib["rep"], child)
+            out.update(_flatten(sub, ctx, lib["groups"], lib["rep"], child, child_ids, child_nets))
             continue
         if not key.isdigit():           # power-rail pseudo blocks of the TOP round
             out[key] = e
             continue
-        e = {k: v for k, v in e.items() if k != "macro"}
-        if "sub_blocks" in e:
-            e["sub_blocks"] = {str(ids.get(int(s), int(s))): v for s, v in e["sub_blocks"].items()}
+        e = _rename_nets({k: v for k, v in e.items() if k != "macro"}, nets) if nets else \
+            {k: v for k, v in e.items() if k != "macro"}
         if inst:
             e["inst"] = inst
-        is_device = int(key) < COMPOSITE_ID_BASE
-        new_key = str(ids.get(int(key), int(key))) if is_device else (f"{inst}/{key}" if inst else key)
-        out[new_key] = e
+        if int(key) < COMPOSITE_ID_BASE:
+            out[str(ids.get(int(key), int(key)))] = e
+            continue
+        e["sub_blocks"] = {str(ids.get(int(s), int(s))): v for s, v in e.get("sub_blocks", {}).items()}
+        old = e.get("group_id", int(key) - COMPOSITE_ID_BASE)
+        gid = ctx["gmap"].get((inst, old))
+        if gid is None:
+            gid = ctx["gmap"][(inst, old)] = len(ctx["groups"])
+            g = _rename_nets(copy.deepcopy(next(g for g in groups if g["group_id"] == old)), nets)
+            g.update(group_id=gid, block_ids=[ids.get(b, b) for b in g["block_ids"]], _inst=inst)
+            ctx["groups"].append(g)
+        e["group_id"] = gid
+        out[str(COMPOSITE_ID_BASE + gid)] = e
     return out
 
 
@@ -967,7 +998,7 @@ def optimize_hierarchical(data: dict) -> dict:
                        for L in lib["layouts"]]
             macros[mid] = {"block_id": mid, "device_type": "macro", "spacing_key": lib["key"],
                            "inst": ch["inst"], "subckt": ch["subckt"], "num_pins": len(layouts[0]["pins"]),
-                           "variants": macro_variants(layouts)}
+                           "variants": macro_variants(layouts, MACRO_ORIENTS)}
             child_of.update({b: mid for b in _subtree(owner, ch["inst"])})
         r_nets = round_nets(nets, set(rnd["own_block_ids"]), child_of, {m: m for m in macros})
         sub = {**base, "blocks": own + list(macros.values()), "groups": rnd["groups"],
@@ -981,7 +1012,7 @@ def optimize_hierarchical(data: dict) -> dict:
         results = [_with_constants({"TARGET_AR": ar, **_placer_overrides(subckt)}, optimize, copy.deepcopy(sub))
                    for ar in ars]
         if rep == "":
-            return _hier_output(data, results[0], library, macros, by_id, owner)
+            return _hier_output(data, results[0], rnd["groups"], library, macros, by_id, owner)
         layouts = []
         for res in results:
             placed = _best_placed(res["placement"])
@@ -990,24 +1021,36 @@ def optimize_hierarchical(data: dict) -> dict:
             lay = _layout(placed, macros, r_nets, ports, tracks)
             if all(abs(lay["w"] - L["w"]) > GRID / 2 or abs(lay["h"] - L["h"]) > GRID / 2 for L in layouts):
                 layouts.append(lay)
-        library[subckt] = {"rep": rep, "layouts": layouts,
+        library[subckt] = {"rep": rep, "layouts": layouts, "groups": rnd["groups"],
                            "key": macro_spacing_key([spacing_key(b) for b in own] + [m["spacing_key"] for m in macros.values()])}
         logger.info("Round %s: %d distinct layout(s) %s", subckt, len(layouts),
                     [(L["w"], L["h"]) for L in layouts])
     raise ValueError("optimize: hierarchy has no top round")
 
 
-def _hier_output(data: dict, top: dict, library: dict, macros: dict, by_id: dict, owner: dict) -> dict:
+def _hier_output(data: dict, top: dict, top_groups: list, library: dict, macros: dict,
+                 by_id: dict, owner: dict) -> dict:
+    """The TOP result in the flat py101 shape: placed_blocks of every run expanded, groups = the
+    groups actually placed (one per composite, partners renumbered), the library kept."""
     placement = top["placement"]
-    flat = lambda placed: _flatten(_marked(placed, macros), library, by_id, owner, "", "", {})
+    ctx = {"library": library, "by_id": by_id, "owner": owner, "gmap": {}, "groups": []}
+    flat = lambda placed: _flatten(_marked(placed, macros), ctx, top_groups, "", "", {}, {})
     if "runs" in placement:
         for r in placement["runs"]:
             if r.get("placed_blocks"):
                 r["placed_blocks"] = flat(r["placed_blocks"])
     if placement.get("placed_blocks"):
         placement["placed_blocks"] = flat(placement["placed_blocks"])
-    placement["hierarchy"] = {"library": library}
-    return {**top, "blocks": data["blocks"], "netlist": data["netlist"], "groups": data["groups"],
+    axes: dict = {}                     # each round numbers its axes from 0: one id per (instance, axis)
+    for g in ctx["groups"]:
+        inst = g.pop("_inst")
+        sym = g.get("symmetry")
+        if sym and "partner" in sym:
+            sym["partner"] = ctx["gmap"].get((inst, sym["partner"]))
+        if sym and "axis_id" in sym:
+            sym["axis_id"] = axes.setdefault((inst, sym["axis_id"]), len(axes))
+    placement["hierarchy"] = {"library": {s: {k: v for k, v in lib.items() if k != "groups"} for s, lib in library.items()}}
+    return {**top, "blocks": data["blocks"], "netlist": data["netlist"], "groups": ctx["groups"],
             "symmetry_constraints": data.get("symmetry_constraints", {}), "hierarchy": data["hierarchy"],
             "placement": placement}
 

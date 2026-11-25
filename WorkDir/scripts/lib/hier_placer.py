@@ -114,7 +114,7 @@ def port_pin(points: list) -> tuple[float, float]:
             round(sum(p[1] for p in points) / len(points), _ROUND))
 
 
-def macro_variants(layouts: list) -> list:
+def macro_variants(layouts: list, orients: tuple = ORIENTS) -> list:
     """One variant per distinct layout ({w, h, pins: {net: (x, y)}}) and orientation."""
     distinct: list = []
     for lay in layouts:
@@ -122,7 +122,7 @@ def macro_variants(layouts: list) -> list:
             distinct.append(lay)
     variants = []
     for li, lay in enumerate(distinct):
-        for orient in ORIENTS:
+        for orient in orients:
             pins = {}
             for net, (x, y) in lay["pins"].items():
                 px, py = orient_point(x, y, lay["w"], lay["h"], orient)

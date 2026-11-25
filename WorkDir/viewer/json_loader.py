@@ -64,6 +64,7 @@ class PlacedBlockInfo:
     sub_blocks: dict = field(default_factory=dict)   # str(member_bid) -> PlacedBlockInfo
     variant_index: int | None = None   # actual variant chosen by the optimizer, if present
     routing: dict | None = None        # lib/pin_access: routing with the pins chosen after placement
+    orient: str = "R0"                 # "MY": inside a mirrored child subckt (101 hierarchy), x -> W - x
 
 
 @dataclass
@@ -188,9 +189,11 @@ def _parse_placed_blocks(pb_raw: dict) -> dict[int, PlacedBlockInfo]:
                 sub_blocks=sub,
                 variant_index=vidx,
                 routing=pb.get("routing"),
+                orient=pb.get("orient", "R0"),
             )
         else:
-            placed_blocks[bid] = PlacedBlockInfo(block_id=bid, main_bbox=bbox, pins=pins, variant_index=vidx)
+            placed_blocks[bid] = PlacedBlockInfo(block_id=bid, main_bbox=bbox, pins=pins, variant_index=vidx,
+                                                 orient=pb.get("orient", "R0"))
     return placed_blocks
 
 
