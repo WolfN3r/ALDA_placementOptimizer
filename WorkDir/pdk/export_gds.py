@@ -210,9 +210,15 @@ def build(data: dict, pdk: dict, text_layer: list, blockage_layer: list):
         if variant.get("rotation_deg", 0) == 90:
             # 90° CW maps the unrotated frame (0..W0, 0..H0) to (0..H0, -W0..0); W0 = rotated height
             h = variant["main_bbox"]["y_max"] if "main_bbox" in variant else variant["height_um"]
-            t = pya.DTrans(3, False, mb["x_min"], mb["y_min"] + h)
+            local = pya.DTrans(3, False, 0.0, h)
         else:
-            t = pya.DTrans(mb["x_min"], mb["y_min"])
+            local = pya.DTrans()
+        orient = pb.get("orient", "R0")     # a block inside a mirrored child subckt (101 hierarchy)
+        if orient == "MY":                  # x -> W - x inside the block's footprint
+            local = pya.DTrans(2, True, mb["x_max"] - mb["x_min"], 0.0) * local
+        elif orient != "R0":
+            raise ValueError(f"block {key}: orientation {orient} not supported (only R0, MY)")
+        t = pya.DTrans(mb["x_min"], mb["y_min"]) * local
         top.insert(pya.DCellInstArray(cell.cell_index(), t))
         boxes[cell.name] = pya.DBox(mb["x_min"], mb["y_min"], mb["x_max"], mb["y_max"])
     for c in [c for c in ly.top_cells() if c.cell_index() != top.cell_index()]:

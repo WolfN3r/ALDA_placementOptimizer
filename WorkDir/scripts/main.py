@@ -87,6 +87,9 @@ if __name__ == "__main__":
                         help="Save all warmup placements to JSON for viewer display")
     parser.add_argument("--save-cost-trace", dest="save_cost_trace", action="store_true", default=False,
                         help="Log cost-over-time for every run to WorkDir/traces/ (see the viewer's Analysis tool)")
+    parser.add_argument("--placer-map", dest="placer_map", default="",
+                        help='With --netlist: JSON file {subckt: {"topology", "optimizer", "params": {CONSTANT: value}}} '
+                             "overriding the placer of single subckt rounds")
     args = parser.parse_args()
 
     seed       = args.seed
@@ -112,6 +115,12 @@ if __name__ == "__main__":
     if SAVE_FILES:
         _save(blocks_data, script_id_gen, version)
 
+    # --- Stage 1b: hierarchy rounds (netlist runs only) ---
+    if args.netlist:
+        blocks_data = _load_script("021_hierarchyOrder.py").run(blocks_data)
+        if SAVE_FILES:
+            _save(blocks_data, "021", version)
+
     # --- Stage 2: Placement optimization ---
     opt = _load_script("101_placementOptimizer.py")
 
@@ -129,6 +138,8 @@ if __name__ == "__main__":
         opt.WARMUP_VISUALIZE = True
     if args.save_cost_trace:
         opt.SAVE_COST_TRACE = True
+    if args.placer_map:
+        opt.PLACER_MAP = json.loads(Path(args.placer_map).read_text(encoding="utf-8"))
 
     placement_data: dict = opt.run(blocks_data)
 
