@@ -567,3 +567,152 @@ def test_r1_same_net_met2_and_via2_spacing():
             for ra, rb in itertools.combinations(cuts, 2):
                 assert _dist(ra, rb) >= 0.20 - TOL, ("via2 spacing", ra, rb, v["orient"])
     assert routed
+
+
+# --- R2..R4: OPEN-001 regression (approved 2026-11-25) --------------------------------------------
+# [DRC] sky130: m2.2 0.14 (same net: touch or keep 0.14), via2.2 0.20 cut to cut, via2.4 / via2.4a met2
+# around a cut 0.04 and 0.085 on two opposite sides, via2.5 met3 around a cut 0.065.
+
+def _met2_reaches_via2(shapes, net, p, ty):
+    """[HAND] met2 of `net` containing point p is connected (touching / overlapping met2) to met2 that
+    holds a via2 cut of `net` centred at height ty."""
+    m2 = [tuple(s["rect"]) for s in shapes if s["layer"] == "met2" and s["net"] == net]
+    cuts = [tuple(s["rect"]) for s in shapes if s["layer"] == "via2" and s["net"] == net
+            and abs((s["rect"][1] + s["rect"][3]) / 2 - ty) < TOL]
+    todo = [i for i, r in enumerate(m2) if r[0] - TOL <= p[0] <= r[2] + TOL and r[1] - TOL <= p[1] <= r[3] + TOL]
+    seen = set(todo)
+    while todo:
+        i = todo.pop()
+        if any(_inside(c, m2[i]) for c in cuts):
+            return True
+        for j, r in enumerate(m2):
+            if j not in seen and _dist(m2[i], r) < TOL:
+                seen.add(j)
+                todo.append(j)
+    return False
+
+
+def _forced_cases(members, external):
+    """Variants / orientations and plans in which one net's S/D units of the rows below and above a channel
+    both go into that channel as trunks with stubs 0 < dx < MIN_DX apart (the OPEN-001 situation)."""
+    by_id, ru = {m["block_id"]: m for m in members}, br._rules(_pdk())
+    for v0 in sp.structure_variants(PDK, members, "mirror", "vss", AR):
+        for v in _orientations(v0, members):
+            ctx = br._plan_ctx(v, br._rows(_pdk(), v, by_id, "vss"), "vss", [], external, ru)
+            base = br._dp_choice(ctx)
+            if base is None:
+                continue
+            keys = ctx["keys"]
+            for i, j in itertools.combinations(range(len(keys)), 2):
+                (ri, ni), (rj, nj) = keys[i], keys[j]
+                c = max(ri, rj)
+                if ni != nj or abs(ri - rj) != 1 or any((c, "trunk") not in ctx["options"][k] for k in (i, j)):
+                    continue
+                dx = min(abs(a["x"] - b["x"]) for a in ctx["units"][keys[i]] for b in ctx["units"][keys[j]])
+                if not TOL < dx < MIN_DX - TOL:
+                    continue
+                choice = list(base)
+                choice[i] = choice[j] = (c, "trunk")
+                res = br._evaluate(ctx, tuple(choice))
+                if res is not None:
+                    yield v, res[1], ni, c
+
+
+def test_r2_forced_same_net_stubs_from_both_rows(monkeypatch):
+    # [USER 2026-11-25] OPEN-001 as seen in sky01 B10003: one net's stubs from the rows below and above a channel
+    # land on one trunk 0 < dx < 0.42 apart (sky01: 0.285 -> met2 0.005, via2 0.085). A 4:2 mirror with the plan
+    # forced to that choice; every routed result keeps [DRC] m2.2 / via2.2 / via2.4 / via2.5 and both stubs reach
+    # a via2 on their trunk.
+    members = [_mos(1, 4, "a", "g", "vss"), _mos(2, 2, "g", "g", "vss")]
+    external = {"a", "g"}
+    by_id, ru = {m["block_id"]: m for m in members}, br._rules(_pdk())
+    cases = 0
+    for v, plan, net, c in list(_forced_cases(members, external)):
+        monkeypatch.setattr(br, "_plan", lambda *a, _p=plan: _p)
+        r = br._route_one(_pdk(), v, members, "vss", external, ru)
+        assert r is not None, v["orient"]
+        cases += 1
+        shapes = r["routing"]["shapes"] + r["routing"]["pins"]
+        m2 = [(s["net"], tuple(s["rect"])) for s in shapes if s["layer"] == "met2"]
+        for (na, ra), (nb, rb) in itertools.combinations(m2, 2):
+            if na == nb:
+                d = _dist(ra, rb)
+                assert d < TOL or d >= 0.14 - TOL, ("m2.2 same net", na, ra, rb, d, v["orient"])
+        cuts = [(s["net"], tuple(s["rect"])) for s in shapes if s["layer"] == "via2"]
+        for (_, ra), (_, rb) in itertools.combinations(cuts, 2):
+            assert _dist(ra, rb) >= 0.20 - TOL, ("via2.2", ra, rb, v["orient"])
+        for n, cr in cuts:
+            enc2 = [r_ for nn, r_ in m2 if nn == n and _inside(cr, r_)]
+            assert any(min(cr[0] - e[0], e[2] - cr[2], cr[1] - e[1], e[3] - cr[3]) >= 0.04 - TOL
+                       and (min(cr[0] - e[0], e[2] - cr[2]) >= 0.085 - TOL or min(cr[1] - e[1], e[3] - cr[3]) >= 0.085 - TOL)
+                       for e in enc2), ("via2.4 / via2.4a", n, cr, v["orient"])
+            enc3 = [tuple(s["rect"]) for s in shapes if s["layer"] == "met3" and s["net"] == n]
+            assert any(min(cr[0] - e[0], e[2] - cr[2], cr[1] - e[1], e[3] - cr[3]) >= 0.065 - TOL for e in enc3), \
+                ("via2.5", n, cr, v["orient"])
+        rows = br._rows(_pdk(), r, by_id, "vss")
+        units = br._sd_units(rows, GRID)
+        ty = next(t["y"] for t in r["routing"]["trunks"] if t["net"] == net and t["key"] == ["c", c])
+        for rr in (c - 1, c):
+            up = rr == c - 1
+            for u in units[(rr, net)]:
+                strips = [rows[rr][i]["sd"][k][0] for i, k in u["cols"]]
+                end = max(s[3] for s in strips) if up else min(s[1] for s in strips)
+                assert _met2_reaches_via2(shapes, net, (u["x"], end), ty), ("stub not on trunk", net, rr, u["x"], v["orient"])
+    assert cases
+
+
+def test_r3_merged_bar_cut_count_and_growth():
+    # [HAND] [DRC] two via2 cuts need 0.20 + 0.20 (via2.2) + 0.20 + 2 * 0.04 (via2.4) = 0.68 of met2 bar;
+    # sky01's stubs 0.285 apart give a bar of 0.285 + 0.28 = 0.565 -> one cut; 0.68 -> two.
+    ru = br._rules(_pdk())
+    assert br._n_cuts(0.565, ru) == 1
+    assert br._n_cuts(0.68, ru) == 2
+    assert br._n_cuts(0.28, ru) == 1
+    xs = br._cut_xs(0.0, 0.68, ru)
+    assert len(xs) == 2 and xs[1] - xs[0] >= 0.40 - TOL
+    assert xs[0] - 0.10 >= 0.04 - TOL and 0.68 - (xs[1] + 0.10) >= 0.04 - TOL
+    opening = {"x_min": -10.0, "x_max": 10.0}
+    # free met2 around the bar: it grows to 0.68 and still covers both stubs (0 .. 0.565)
+    a, b = br._bar([], "n", 0.0, 0.565, 0.0, 2, opening, ru)
+    assert b - a == pytest.approx(0.68, abs=TOL) and a <= TOL and b >= 0.565 - TOL
+    # [DRC] m2.2: another net's met2 0.14 from both ends -> no room to grow, bar stays 0 .. 0.565
+    blockers = [{"net": "m", "layer": "met2", "rect": [-1.0, -1.0, -0.14, 1.0]},
+                {"net": "m", "layer": "met2", "rect": [0.705, -1.0, 1.5, 1.0]}]
+    assert br._bar(blockers, "n", 0.0, 0.565, 0.0, 2, opening, ru) == pytest.approx((0.0, 0.565), abs=TOL)
+
+
+def test_r4_sky01_routed_blocks_same_net_spacing():
+    # [USER 2026-11-25] sky01_ota1 through 012 (seed 7, as the sky01 runs in the notes): no routed group variant has
+    # a same-net met2 pair 0 < d < 0.14 ([DRC] m2.2) or via2 cuts closer than 0.20 (via2.2); before the OPEN-001 fix
+    # B10003 had both (KLayout m2.2 / via2.2 in the export DRC).
+    import importlib.util
+    from pathlib import Path
+    scripts = Path(__file__).resolve().parents[2]
+    spec = importlib.util.spec_from_file_location("g012_r4", scripts / "012_pdkDeviceGenerator.py")
+    g012 = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(g012)
+    out = g012.run(str(scripts.parent / "#Netlists" / "sky01_ota1.sp"), 7, pdk_name="sky130")
+
+    def routed(o):
+        if isinstance(o, dict):
+            if isinstance(o.get("routing"), dict) and "shapes" in o["routing"]:
+                yield o
+            for x in o.values():
+                yield from routed(x)
+        elif isinstance(o, list):
+            for x in o:
+                yield from routed(x)
+
+    n = 0
+    for v in routed(out):
+        n += 1
+        shapes = v["routing"]["shapes"] + v["routing"].get("pins", [])
+        m2 = [(s["net"], tuple(s["rect"])) for s in shapes if s["layer"] == "met2"]
+        for (na, ra), (nb, rb) in itertools.combinations(m2, 2):
+            if na == nb:
+                d = _dist(ra, rb)
+                assert d < TOL or d >= 0.14 - TOL, ("m2.2 same net", na, ra, rb, d)
+        cuts = [tuple(s["rect"]) for s in shapes if s["layer"] == "via2"]
+        for ra, rb in itertools.combinations(cuts, 2):
+            assert _dist(ra, rb) >= 0.20 - TOL, ("via2.2", ra, rb)
+    assert n
