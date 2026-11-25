@@ -66,6 +66,8 @@ TARGET_AR = 1        # target width/height ratio for the full placement
 SUBCKT_TARGET_ARS = (0.5, 1, 2)   # one run per value for every subckt below TOP (D4); TOP uses TARGET_AR
 MACRO_ID_BASE     = 100_000       # block ids of child-subckt macros (devices < composites < macros)
 PLACER_MAP: dict  = {}            # {subckt: {"topology", "optimizer", "params": {CONSTANT: value}}} (D5)
+ROUTE_RESERVE     = "margin"      # routing room in a child subckt (D7, lib/route_reserve.py): "margin" | "rects"
+_GPDK_TECH        = Path(__file__).parent.parent / "myPDK" / "gpdk090_tech_simple.json"   # M2 = track
 
 # --- Power rails -------------------------------------------------------------
 USE_POWER_RAILS = True   # VDD net pulled to canvas top, VSS net pulled to canvas bottom via HPWL
@@ -546,6 +548,19 @@ def optimize(data: dict) -> dict:
                 continue
             axis_pairs.setdefault(sym["axis_id"], []).append([left, right])
 
+    # Routing room inside a child subckt (ROUTE_RESERVE "margin", set by the round driver):
+    # every effective block grows by its margin; both partners of a pair by the larger one.
+    margins: dict = {}
+    if data.get("route_margin"):
+        from route_reserve import block_margins, inflate
+        margins = block_margins(effective_nets, set(data["route_margin"]["ports"]), data["route_margin"]["pitch"])
+        for pairs in axis_pairs.values():
+            for a, b in pairs:
+                margins[a] = margins[b] = max(margins.get(a, 0.0), margins.get(b, 0.0))
+        for bid, m in margins.items():
+            if m > 0 and str(bid) in blocks:
+                inflate(blocks[str(bid)], m)
+
     sym_groups: list = []
     for axis_id in sorted(set(axis_self) | set(axis_pairs)):
         pairs, selfs = axis_pairs.get(axis_id, []), axis_self.get(axis_id, [])
@@ -695,6 +710,15 @@ def optimize(data: dict) -> dict:
             best.run_id, best.final_cost, best.area_um2, best.aspect_ratio,
         )
 
+    # Inflated blocks (route margin) back to their device boxes, before composite expansion.
+    if margins:
+        from route_reserve import deflate
+        for r in all_results:
+            for placed in [r.placed_blocks] + [w.get("placed_blocks", {}) for w in r.warmup_runs]:
+                for key, e in (placed or {}).items():
+                    if key.isdigit() and margins.get(int(key), 0) > 0 and "main_bbox" in e:
+                        deflate(e, margins[int(key)])
+
     # Enrich composite block entries with group metadata and nested sub_blocks.
     # Composite IDs (≥ 10_000) are kept as top-level keys in placed_blocks so
     # DRC operates on the composite bounding box; individual member positions
@@ -842,24 +866,50 @@ def _instance_maps(by_id: dict, owner: dict, rep: str, inst: str) -> tuple[dict,
     return nets, ids
 
 
-def _layout(placed: dict, macros: dict, round_nets: list, port_nets: set) -> dict:
-    """A placed round as a library layout: entries relative to (0, 0), macro entries
-    marked with their child layout and orientation, port pins at the centroid (rep names)."""
-    from hier_placer import normalize, pin_block_id, port_pin
+def _tracks(data: dict) -> tuple[float, float]:
+    """(pitch, width) of a routing track: pdk.json tracks (012), gpdk090 metal M2 (011)."""
+    import pcell
+    pdk_name = data["generation_params"].get("pdk")
+    if pdk_name:
+        t = pcell.load_pdk(pdk_name)["tracks"]
+        return t["pitch"], t["width"]
+    m2 = json.loads(_GPDK_TECH.read_text(encoding="utf-8"))["metal_layers"]["M2"]
+    return m2["pitch"], m2["min_width"]
 
-    w, h, placed = normalize(_marked({k: e for k, e in placed.items() if k.isdigit()}, macros))  # no rails
+
+def _layout(placed: dict, macros: dict, round_nets: list, port_nets: set, tracks: tuple) -> dict:
+    """A placed round as a library layout: entries relative to (0, 0), macro entries
+    marked with their child layout and orientation, port pins at the centroid (rep names).
+    The box holds the routing reserve (ROUTE_RESERVE): block margins plus (port nets) x pitch
+    per side, or the L-route rectangles outside the devices (kept in "reserve")."""
+    from hier_placer import normalize, pin_block_id, port_pin, shift
+    from route_reserve import reserve
+
+    placed = _marked({k: e for k, e in placed.items() if k.isdigit()}, macros)      # no rails
     key_of = {int(k): k for k in placed}
     for k, e in placed.items():
         for sub in e.get("sub_blocks", {}):
             key_of[int(sub)] = k
-    centre = lambda bb: ((bb["x_min"] + bb["x_max"]) / 2, (bb["y_min"] + bb["y_max"]) / 2)
-    pins = {}
-    for net in round_nets:
-        if net["net_id"] in port_nets:
-            keys = {key_of[pin_block_id(p)] for p in net["pins"] if pin_block_id(p) in key_of}
-            if keys:
-                pins[net["net_id"]] = port_pin([centre(placed[k]["main_bbox"]) for k in sorted(keys)])
-    return {"w": w, "h": h, "placed": placed, "pins": pins}
+    keys_on = lambda net: sorted({key_of[pin_block_id(p)] for p in net["pins"] if pin_block_id(p) in key_of})
+    ports = [n for n in round_nets if n["net_id"] in port_nets and keys_on(n)]
+    pad = len(ports) * tracks[0] if ROUTE_RESERVE == "margin" else 0.0
+    w, h, placed = normalize(placed, pad)
+    centre = lambda k: ((placed[k]["main_bbox"]["x_min"] + placed[k]["main_bbox"]["x_max"]) / 2,
+                        (placed[k]["main_bbox"]["y_min"] + placed[k]["main_bbox"]["y_max"]) / 2)
+    rects: list = []
+    if ROUTE_RESERVE == "rects":
+        boxes = [tuple(e["main_bbox"][k] for k in ("x_min", "y_min", "x_max", "y_max")) for e in placed.values()]
+        rects = reserve(boxes, [[centre(k) for k in keys_on(n)] for n in round_nets
+                                if n.get("net_type") != "power" and len(keys_on(n)) > 1], tracks[1])
+        if rects:       # reserve outside the devices' box enlarges the macro (shift to keep (0, 0))
+            x0, y0 = min(0.0, *(r[0] for r in rects)), min(0.0, *(r[1] for r in rects))
+            w, h = max(w, *(r[2] for r in rects)) - x0, max(h, *(r[3] for r in rects)) - y0
+            if x0 < 0 or y0 < 0:
+                for e in placed.values():
+                    shift(e, -x0, -y0)
+                rects = [(r[0] - x0, r[1] - y0, r[2] - x0, r[3] - y0) for r in rects]
+    pins = {n["net_id"]: port_pin([centre(k) for k in keys_on(n)]) for n in ports}
+    return {"w": round(w, 6), "h": round(h, 6), "placed": placed, "pins": pins, "reserve": rects}
 
 
 def _flatten(placed: dict, library: dict, by_id: dict, owner: dict, rep: str, inst: str, ids: dict) -> dict:
@@ -903,6 +953,7 @@ def optimize_hierarchical(data: dict) -> dict:
     owner = {int(b): o for b, o in data["hierarchy"]["block_owner"].items()}
     nets = data["netlist"]["nets"]
     base = {k: v for k, v in data.items() if k != "hierarchy"}
+    tracks = _tracks(data)
     library: dict = {}
     for rnd in data["hierarchy"]["rounds"]:
         subckt, rep = rnd["subckt"], rnd["rep_path"]
@@ -921,6 +972,9 @@ def optimize_hierarchical(data: dict) -> dict:
         r_nets = round_nets(nets, set(rnd["own_block_ids"]), child_of, {m: m for m in macros})
         sub = {**base, "blocks": own + list(macros.values()), "groups": rnd["groups"],
                "netlist": {**data["netlist"], "nets": r_nets}}
+        ports = boundary_nets(nets, _subtree(owner, rep)) if rep else set()
+        if rep and ROUTE_RESERVE == "margin":
+            sub["route_margin"] = {"pitch": tracks[0], "ports": sorted(ports)}
         ars = (TARGET_AR,) if rep == "" else SUBCKT_TARGET_ARS
         logger.info("Round %s (%s): %d devices, %d macros, %d nets, AR %s",
                     subckt, rep or "TOP", len(own), len(macros), len(r_nets), ars)
@@ -928,13 +982,12 @@ def optimize_hierarchical(data: dict) -> dict:
                    for ar in ars]
         if rep == "":
             return _hier_output(data, results[0], library, macros, by_id, owner)
-        ports = boundary_nets(nets, _subtree(owner, rep))
         layouts = []
         for res in results:
             placed = _best_placed(res["placement"])
             if not placed:
                 raise ValueError(f"optimize: round {subckt} found no placement")
-            lay = _layout(placed, macros, r_nets, ports)
+            lay = _layout(placed, macros, r_nets, ports, tracks)
             if all(abs(lay["w"] - L["w"]) > GRID / 2 or abs(lay["h"] - L["h"]) > GRID / 2 for L in layouts):
                 layouts.append(lay)
         library[subckt] = {"rep": rep, "layouts": layouts,

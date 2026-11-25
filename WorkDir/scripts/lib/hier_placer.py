@@ -69,18 +69,20 @@ def _orient_pins(pins: dict, w: float, h: float, orient: str, dx: float, dy: flo
     return out
 
 
-def normalize(placed: dict) -> tuple[float, float, dict]:
-    """(W, H, placed shifted so the bbox of all main_bboxes starts at (0, 0)), in place."""
-    x0 = min(e["main_bbox"]["x_min"] for e in placed.values())
-    y0 = min(e["main_bbox"]["y_min"] for e in placed.values())
-    w = max(e["main_bbox"]["x_max"] for e in placed.values()) - x0
-    h = max(e["main_bbox"]["y_max"] for e in placed.values()) - y0
+def normalize(placed: dict, pad: float = 0.0) -> tuple[float, float, dict]:
+    """(W, H, placed shifted so the box starts at (0, 0)), in place. The box holds every
+    main_bbox grown by its routing `reserve_margin`, plus `pad` per side (route_reserve)."""
+    m = lambda e: e.get("reserve_margin", 0.0)
+    x0 = min(e["main_bbox"]["x_min"] - m(e) for e in placed.values()) - pad
+    y0 = min(e["main_bbox"]["y_min"] - m(e) for e in placed.values()) - pad
+    w = max(e["main_bbox"]["x_max"] + m(e) for e in placed.values()) + pad - x0
+    h = max(e["main_bbox"]["y_max"] + m(e) for e in placed.values()) + pad - y0
     for e in placed.values():
-        _shift(e, -x0, -y0)
+        shift(e, -x0, -y0)
     return round(w, _ROUND), round(h, _ROUND), placed
 
 
-def _shift(entry: dict, dx: float, dy: float) -> None:
+def shift(entry: dict, dx: float, dy: float) -> None:
     bb = entry["main_bbox"]
     for k in ("x_min", "x_max"):
         bb[k] = round(bb[k] + dx, _ROUND)
@@ -94,7 +96,7 @@ def _shift(entry: dict, dx: float, dy: float) -> None:
             if k in p:
                 p[k] = round(p[k] + dy, _ROUND)
     for sub in entry.get("sub_blocks", {}).values():
-        _shift(sub, dx, dy)
+        shift(sub, dx, dy)
 
 
 def macro_spacing_key(member_keys: list) -> str:
