@@ -1,0 +1,210 @@
+{
+ "source": "master 87c2d63",
+ "groups": [
+  {
+   "group_id": 0,
+   "topology_type": "diff_pair",
+   "block_ids": [
+    1,
+    2
+   ],
+   "matching_variants": [
+    {
+     "rows": 4,
+     "cols_per_device": 4,
+     "matching_type": "common_centroid",
+     "dummy_cols_per_side": 1,
+     "dummy_rows_top_bottom": 1,
+     "width_um": 56.29,
+     "height_um": 35.28
+    },
+    {
+     "rows": 2,
+     "cols_per_device": 8,
+     "matching_type": "common_centroid",
+     "dummy_cols_per_side": 1,
+     "dummy_rows_top_bottom": 1,
+     "width_um": 101.13,
+     "height_um": 23.52
+    },
+    {
+     "rows": 1,
+     "cols_per_device": 16,
+     "matching_type": "interdigitated",
+     "dummy_cols_per_side": 1,
+     "dummy_rows_top_bottom": 1,
+     "width_um": 190.81,
+     "height_um": 17.64
+    }
+   ],
+   "intra_spacing": {
+    "x_um": -0.24,
+    "y_um": 0.0
+   },
+   "ungroup": false,
+   "symmetry": {
+    "axis_id": 0,
+    "level": "hard",
+    "role": "self",
+    "partner": null,
+    "side": null
+   },
+   "wells": [
+    {
+     "bulk": "vssa",
+     "polarity": "n",
+     "block_ids": [
+      1,
+      2
+     ],
+     "mirror": null
+    }
+   ]
+  },
+  {
+   "group_id": 1,
+   "topology_type": "current_mirror",
+   "block_ids": [
+    3,
+    4
+   ],
+   "matching_variants": [
+    {
+     "rows": 2,
+     "cols_per_device": 2,
+     "matching_type": "common_centroid",
+     "dummy_cols_per_side": 1,
+     "dummy_rows_top_bottom": 1,
+     "width_um": 33.87,
+     "height_um": 23.52
+    },
+    {
+     "rows": 1,
+     "cols_per_device": 4,
+     "matching_type": "interdigitated",
+     "dummy_cols_per_side": 1,
+     "dummy_rows_top_bottom": 1,
+     "width_um": 56.29,
+     "height_um": 17.64
+    }
+   ],
+   "intra_spacing": {
+    "x_um": -0.24,
+    "y_um": 0.0
+   },
+   "ungroup": false,
+   "symmetry": {
+    "axis_id": 0,
+    "level": "hard",
+    "role": "self",
+    "partner": null,
+    "side": null
+   },
+   "wells": [
+    {
+     "bulk": "vdda",
+     "polarity": "p",
+     "block_ids": [
+      3,
+      4
+     ],
+     "mirror": null
+    }
+   ]
+  }
+ ],
+ "symmetry_constraints": {
+  "groups": [
+   {
+    "compound_id": 0,
+    "axis": "vertical",
+    "topology_tag": "diff_pair",
+    "pairs": [
+     [
+      1,
+      2
+     ],
+     [
+      3,
+      4
+     ]
+    ],
+    "self_symmetric": [],
+    "core_nets": [
+     "tail",
+     "von",
+     "vop"
+    ],
+    "enforce_matching_variants": true
+   }
+  ],
+  "passive_clusters": [],
+  "symmetric_net_pairs": [
+   {
+    "net_a": "von",
+    "net_b": "vop",
+    "block_pair": [
+     1,
+     2
+    ],
+    "terminal": "drain"
+   },
+   {
+    "net_a": "vin",
+    "net_b": "vip",
+    "block_pair": [
+     1,
+     2
+    ],
+    "terminal": "gate"
+   },
+   {
+    "net_a": "von",
+    "net_b": "vop",
+    "block_pair": [
+     3,
+     4
+    ],
+    "terminal": "drain"
+   }
+  ],
+  "self_symmetric_nets": [],
+  "building_blocks": [
+   {
+    "type": "scm",
+    "devices": [
+     3,
+     4
+    ],
+    "reference": [
+     4
+    ]
+   },
+   {
+    "type": "dp",
+    "devices": [
+     1,
+     2
+    ],
+    "reference": []
+   }
+  ],
+  "logical_devices": [
+   [
+    0
+   ],
+   [
+    1
+   ],
+   [
+    2
+   ],
+   [
+    3
+   ],
+   [
+    4
+   ]
+  ]
+ }
+}

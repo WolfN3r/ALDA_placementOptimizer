@@ -352,6 +352,7 @@ class _ExpandCtx(NamedTuple):
     global_params: dict
     flat_devices: list
     hierarchy_map: dict
+    instances: dict         # X-instance path -> subckt name, in netlist order
 
 
 def _expand_body(
@@ -465,6 +466,7 @@ def _expand_body(
                 if multiplier_unresolved:
                     continue  # next line in body_lines — do not expand with an unknown replication count
 
+                ctx.instances[f"{prefix}{inst_name}"] = x_type
                 _expand_body(
                     child_body, x_type, child_port_map, f"{prefix}{inst_name}.",
                     child_scope, child_cumulative_m, ctx,
@@ -473,7 +475,9 @@ def _expand_body(
                 logger.warning("Unknown X-instance type '%s' in '%s'", x_type, subckt_name)
 
 
-def parse_and_flatten(path: str) -> tuple:
+def parse_and_flatten(path: str, instances: dict | None = None) -> tuple:
+    """(top_ports, flat_devices, hierarchy_map). `instances`, if given, is filled
+    with {X-instance path: subckt name} in netlist order, "" -> the top subckt."""
     with open(path, encoding="utf-8", errors="replace") as fh:
         raw = fh.readlines()
 
@@ -500,7 +504,9 @@ def parse_and_flatten(path: str) -> tuple:
 
     flat_devices: list  = []
     hierarchy_map: dict = {}
-    ctx        = _ExpandCtx(subckt_defs, global_params, flat_devices, hierarchy_map)
+    instances  = {} if instances is None else instances
+    instances[""] = top_name
+    ctx        = _ExpandCtx(subckt_defs, global_params, flat_devices, hierarchy_map, instances)
     root_scope = {**global_params, **top_local_params}
     _expand_body(top_body, top_name, {}, "", root_scope, 1.0, ctx)
     logger.info("Flattened to %d devices", len(flat_devices))
@@ -992,7 +998,8 @@ def run(netlist_path: str, seed: int, sym_mode: str = "balanced",
 
     logger.info("Parsing: %s  seed=%d  sym_mode=%s  random_sizes=%s",
                  path.name, seed, sym_mode, random_sizes)
-    top_ports, flat_devices, hierarchy_map = parse_and_flatten(str(path))
+    instances: dict = {}
+    top_ports, flat_devices, hierarchy_map = parse_and_flatten(str(path), instances)
 
     if not flat_devices:
         raise ValueError(f"No devices found in {path.name}")
@@ -1028,6 +1035,7 @@ def run(netlist_path: str, seed: int, sym_mode: str = "balanced",
         "netlist":              netlist,
         "symmetry_constraints": sym_constraints,
         "groups":               groups,
+        "instances":            instances,
     }
 
 

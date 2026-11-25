@@ -11,6 +11,7 @@ n8n mode:    reads JSON from stdin, writes JSON to stdout.
 # =============================================================================
 # 1. IMPORTS
 # =============================================================================
+import copy
 import json
 import sys
 import time
@@ -60,6 +61,11 @@ W_AREA    = 1
 W_WL      = 1
 W_AR      = 1
 TARGET_AR = 1        # target width/height ratio for the full placement
+
+# --- Hierarchical placement (plan hierarchical_placement.md) -----------------
+SUBCKT_TARGET_ARS = (0.5, 1, 2)   # one run per value for every subckt below TOP (D4); TOP uses TARGET_AR
+MACRO_ID_BASE     = 100_000       # block ids of child-subckt macros (devices < composites < macros)
+PLACER_MAP: dict  = {}            # {subckt: {"topology", "optimizer", "params": {CONSTANT: value}}} (D5)
 
 # --- Power rails -------------------------------------------------------------
 USE_POWER_RAILS = True   # VDD net pulled to canvas top, VSS net pulled to canvas bottom via HPWL
@@ -787,6 +793,184 @@ def optimize(data: dict) -> dict:
     }
 
 
+# --- Hierarchical placement: one optimize() per subckt round, leaf -> top --------
+
+def _with_constants(overrides: dict, fn, *args):
+    """Run fn with module constants temporarily replaced (per-round AR and placer, D4/D5)."""
+    saved = {k: globals()[k] for k in overrides}
+    globals().update(overrides)
+    try:
+        return fn(*args)
+    finally:
+        globals().update(saved)
+
+
+def _placer_overrides(subckt: str) -> dict:
+    entry = PLACER_MAP.get(subckt)
+    if not entry:
+        return {}
+    unknown = [k for k in entry.get("params", {}) if k not in globals() or not k.isupper()]
+    if unknown:
+        raise KeyError(f"optimize: --placer-map {subckt}: unknown constants {unknown}")
+    return {"RUN_MODE": "user", "TOPOLOGY": entry["topology"], "OPTIMIZER": entry["optimizer"],
+            **entry.get("params", {})}
+
+
+def _best_placed(placement: dict) -> dict:
+    if "runs" in placement:
+        return next(r for r in placement["runs"] if r["is_best"])["placed_blocks"]
+    return placement.get("placed_blocks", {})
+
+
+def _subtree(owner: dict, path: str) -> set:
+    return {b for b, o in owner.items() if o == path or o.startswith(path + ".")}
+
+
+def _instance_maps(by_id: dict, owner: dict, rep: str, inst: str) -> tuple[dict, dict]:
+    """(net map, block-id map) from the representative instance `rep` onto `inst` of the
+    same subckt, matched by the device path relative to the instance."""
+    rep_by_rel = {by_id[b]["inst"][len(rep) + 1:]: b for b in _subtree(owner, rep)}
+    nets, ids = {}, {}
+    for b in _subtree(owner, inst):
+        rb = rep_by_rel.get(by_id[b]["inst"][len(inst) + 1:])
+        if rb is None:
+            continue
+        ids[rb] = b
+        for t, n in by_id[rb].get("terminals", {}).items():
+            if n and by_id[b]["terminals"].get(t):
+                nets[n] = by_id[b]["terminals"][t]
+    return nets, ids
+
+
+def _layout(placed: dict, macros: dict, round_nets: list, port_nets: set) -> dict:
+    """A placed round as a library layout: entries relative to (0, 0), macro entries
+    marked with their child layout and orientation, port pins at the centroid (rep names)."""
+    from hier_placer import normalize, pin_block_id, port_pin
+
+    w, h, placed = normalize(_marked({k: e for k, e in placed.items() if k.isdigit()}, macros))  # no rails
+    key_of = {int(k): k for k in placed}
+    for k, e in placed.items():
+        for sub in e.get("sub_blocks", {}):
+            key_of[int(sub)] = k
+    centre = lambda bb: ((bb["x_min"] + bb["x_max"]) / 2, (bb["y_min"] + bb["y_max"]) / 2)
+    pins = {}
+    for net in round_nets:
+        if net["net_id"] in port_nets:
+            keys = {key_of[pin_block_id(p)] for p in net["pins"] if pin_block_id(p) in key_of}
+            if keys:
+                pins[net["net_id"]] = port_pin([centre(placed[k]["main_bbox"]) for k in sorted(keys)])
+    return {"w": w, "h": h, "placed": placed, "pins": pins}
+
+
+def _flatten(placed: dict, library: dict, by_id: dict, owner: dict, rep: str, inst: str, ids: dict) -> dict:
+    """Expand every macro entry recursively; keys of a child instance's devices are their own
+    block ids, its composites are keyed "<instance>/<composite id>"."""
+    from hier_placer import expand
+    from hierarchy_builder import COMPOSITE_ID_BASE
+
+    out = {}
+    for key, e in placed.items():
+        if "macro" in e:
+            m = e["macro"]
+            child = inst + m["inst"][len(rep):]
+            lib = library[m["subckt"]]
+            sub = expand(lib["layouts"][m["layout"]], e["main_bbox"]["x_min"], e["main_bbox"]["y_min"], e["orient"])
+            _, child_ids = _instance_maps(by_id, owner, lib["rep"], child)
+            out.update(_flatten(sub, library, by_id, owner, lib["rep"], child, child_ids))
+            continue
+        if not key.isdigit():           # power-rail pseudo blocks of the TOP round
+            out[key] = e
+            continue
+        e = {k: v for k, v in e.items() if k != "macro"}
+        if "sub_blocks" in e:
+            e["sub_blocks"] = {str(ids.get(int(s), int(s))): v for s, v in e["sub_blocks"].items()}
+        if inst:
+            e["inst"] = inst
+        is_device = int(key) < COMPOSITE_ID_BASE
+        new_key = str(ids.get(int(key), int(key))) if is_device else (f"{inst}/{key}" if inst else key)
+        out[new_key] = e
+    return out
+
+
+def optimize_hierarchical(data: dict) -> dict:
+    """Place every subckt round of data["hierarchy"] leaf -> top (plan P2): a round's blocks
+    are its own devices plus one macro per placed child instance; below TOP every round runs
+    once per SUBCKT_TARGET_ARS value and its distinct layouts become the macro's variants."""
+    from hier_placer import boundary_nets, macro_spacing_key, macro_variants, round_nets
+    from spacing import spacing_key
+
+    by_id = {b["block_id"]: b for b in data["blocks"] if "error" not in b}
+    owner = {int(b): o for b, o in data["hierarchy"]["block_owner"].items()}
+    nets = data["netlist"]["nets"]
+    base = {k: v for k, v in data.items() if k != "hierarchy"}
+    library: dict = {}
+    for rnd in data["hierarchy"]["rounds"]:
+        subckt, rep = rnd["subckt"], rnd["rep_path"]
+        own = [by_id[b] for b in rnd["own_block_ids"]]
+        macros: dict = {}
+        child_of: dict = {}
+        for k, ch in enumerate(rnd["children"]):
+            lib, mid = library[ch["subckt"]], MACRO_ID_BASE + k
+            net_map, _ = _instance_maps(by_id, owner, lib["rep"], ch["inst"])
+            layouts = [{"w": L["w"], "h": L["h"], "pins": {net_map.get(n, n): p for n, p in L["pins"].items()}}
+                       for L in lib["layouts"]]
+            macros[mid] = {"block_id": mid, "device_type": "macro", "spacing_key": lib["key"],
+                           "inst": ch["inst"], "subckt": ch["subckt"], "num_pins": len(layouts[0]["pins"]),
+                           "variants": macro_variants(layouts)}
+            child_of.update({b: mid for b in _subtree(owner, ch["inst"])})
+        r_nets = round_nets(nets, set(rnd["own_block_ids"]), child_of, {m: m for m in macros})
+        sub = {**base, "blocks": own + list(macros.values()), "groups": rnd["groups"],
+               "netlist": {**data["netlist"], "nets": r_nets}}
+        ars = (TARGET_AR,) if rep == "" else SUBCKT_TARGET_ARS
+        logger.info("Round %s (%s): %d devices, %d macros, %d nets, AR %s",
+                    subckt, rep or "TOP", len(own), len(macros), len(r_nets), ars)
+        results = [_with_constants({"TARGET_AR": ar, **_placer_overrides(subckt)}, optimize, copy.deepcopy(sub))
+                   for ar in ars]
+        if rep == "":
+            return _hier_output(data, results[0], library, macros, by_id, owner)
+        ports = boundary_nets(nets, _subtree(owner, rep))
+        layouts = []
+        for res in results:
+            placed = _best_placed(res["placement"])
+            if not placed:
+                raise ValueError(f"optimize: round {subckt} found no placement")
+            lay = _layout(placed, macros, r_nets, ports)
+            if all(abs(lay["w"] - L["w"]) > GRID / 2 or abs(lay["h"] - L["h"]) > GRID / 2 for L in layouts):
+                layouts.append(lay)
+        library[subckt] = {"rep": rep, "layouts": layouts,
+                           "key": macro_spacing_key([spacing_key(b) for b in own] + [m["spacing_key"] for m in macros.values()])}
+        logger.info("Round %s: %d distinct layout(s) %s", subckt, len(layouts),
+                    [(L["w"], L["h"]) for L in layouts])
+    raise ValueError("optimize: hierarchy has no top round")
+
+
+def _hier_output(data: dict, top: dict, library: dict, macros: dict, by_id: dict, owner: dict) -> dict:
+    placement = top["placement"]
+    flat = lambda placed: _flatten(_marked(placed, macros), library, by_id, owner, "", "", {})
+    if "runs" in placement:
+        for r in placement["runs"]:
+            if r.get("placed_blocks"):
+                r["placed_blocks"] = flat(r["placed_blocks"])
+    if placement.get("placed_blocks"):
+        placement["placed_blocks"] = flat(placement["placed_blocks"])
+    placement["hierarchy"] = {"library": library}
+    return {**top, "blocks": data["blocks"], "netlist": data["netlist"], "groups": data["groups"],
+            "symmetry_constraints": data.get("symmetry_constraints", {}), "hierarchy": data["hierarchy"],
+            "placement": placement}
+
+
+def _marked(placed: dict, macros: dict) -> dict:
+    """TOP placement with each macro entry marked by its child layout and orientation."""
+    placed = copy.deepcopy(placed)
+    for key, e in placed.items():
+        m = macros.get(int(key)) if key.isdigit() else None
+        if m is not None:
+            v = m["variants"][e["variant_index"]]["macro"]
+            e["orient"] = v["orient"]
+            e["macro"] = {"subckt": m["subckt"], "inst": m["inst"], "layout": v["layout"]}
+    return placed
+
+
 # =============================================================================
 # 5. ENTRY POINT
 # =============================================================================
@@ -799,6 +983,8 @@ def run(data: dict) -> dict:
         raise KeyError("run: input JSON missing 'netlist'")
     if "technology" not in data:
         raise KeyError("run: input JSON missing 'technology'")
+    if len(data.get("hierarchy", {}).get("rounds", [])) > 1:
+        return optimize_hierarchical(data)
     return optimize(data)
 
 

@@ -154,7 +154,7 @@ def _read_subckts(lines: list) -> tuple:
 
 
 def _expand(body, scope, port_map, prefix, hier_m, subckt, ctx) -> None:
-    subckts, primitives, devices, hier, globals_, unknown = ctx
+    subckts, primitives, devices, hier, globals_, unknown, instances = ctx
     for tok in body:
         inst = tok[0].lower()
         if inst[0] not in "xm":
@@ -190,15 +190,17 @@ def _expand(body, scope, port_map, prefix, hier_m, subckt, ctx) -> None:
                     m = val
                 else:
                     child[k] = val
+            instances[name] = model
             _expand(child_body, child, dict(zip(ports, nets)), f"{name}.", hier_m * m, model, ctx)
         else:
             unknown.append(f"{tok[0]} in {subckt}: model {model} is neither in the PDK nor a .subckt")
 
 
-def parse_netlist(path, primitives: set, params: dict) -> tuple:
+def parse_netlist(path, primitives: set, params: dict, instances: dict | None = None) -> tuple:
     """Flatten the last .subckt of `path`. primitives = lowercase model names
     that are devices; params = external values, they override the netlist's
-    global .param of the same name.
+    global .param of the same name. `instances`, if given, is filled with
+    {X-instance path: subckt name} in netlist order, "" -> the top subckt.
 
     Returns (top_ports, devices, hierarchy_map). Each device:
     {"inst", "model", "nets" (positional, top-level names), "values"
@@ -216,7 +218,9 @@ def parse_netlist(path, primitives: set, params: dict) -> tuple:
     devices: list = []
     hier: dict = {}
     unknown: list = []
-    _expand(body, scope, {}, "", 1.0, top, (subckts, primitives, devices, hier, globals_, unknown))
+    instances = {} if instances is None else instances
+    instances[""] = top
+    _expand(body, scope, {}, "", 1.0, top, (subckts, primitives, devices, hier, globals_, unknown, instances))
     if unknown:
         msg = f"{path.name}: {len(unknown)} unplaceable instance(s):\n  " + "\n  ".join(unknown)
         logger.error(msg)

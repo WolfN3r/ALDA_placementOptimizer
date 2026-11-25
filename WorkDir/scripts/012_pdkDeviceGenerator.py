@@ -102,12 +102,12 @@ def _needed_values(entry: dict) -> set:
     return {n for expr in entry["map"].values() for n in _IDENT_RE.findall(str(expr))}
 
 
-def netlist_devices(path, pdk: dict, params: dict) -> tuple:
+def netlist_devices(path, pdk: dict, params: dict, instances: dict | None = None) -> tuple:
     """(top_ports, devices, hierarchy_map). Device: inst, pdk_type (model),
     device_class, device_group, terminals, parsed (netlist values the PCell
     needs, None when unresolvable), copies (instance copies x enclosing m)."""
     models = {m.lower(): m for m in pdk["devices"]}
-    ports, raw, hier = parse_netlist(path, set(models), params)
+    ports, raw, hier = parse_netlist(path, set(models), params, instances)
     devices = []
     for r in raw:
         model = models[r["model"]]
@@ -667,7 +667,8 @@ def run(netlist_path: str, seed: int, pdk_name: str = "sky130", params_paths=(),
     params = _load_params(params_paths)
 
     logger.info("Parsing: %s  pdk=%s  params=%s  sym_mode=%s", path.name, pdk_name, list(params_paths), sym_mode)
-    top_ports, devices, hierarchy_map = netlist_devices(path, pdk, params)
+    instances: dict = {}
+    top_ports, devices, hierarchy_map = netlist_devices(path, pdk, params, instances)
     if not devices:
         raise ValueError(f"No {pdk['pdk']} devices found in {path.name}")
     devices, netlist_dummies = split_netlist_dummies(devices)
@@ -696,6 +697,9 @@ def run(netlist_path: str, seed: int, pdk_name: str = "sky130", params_paths=(),
         "symmetry_constraints": sym_constraints,
         "groups":               groups,
         "netlist_dummies":      netlist_dummies,
+        "instances":            instances,
+        "top_ports":            top_ports,
+        "dnw_net":              dnw_net,
     }
 
 
