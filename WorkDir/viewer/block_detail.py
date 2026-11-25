@@ -134,6 +134,7 @@ def draw_variant(scene, v: dict, names: dict, place, mode: str, device_labels: b
         return c
 
     # guard ring bands: one ring, or one per well / digital row in a composite ("guard_rings")
+    ring = None
     for ring in filter(None, v.get("guard_rings") or [v.get("guard_ring")]):
         o, g = ring["opening"], ring["grw"]
         rc = translucent(RING.get(ring["ring"], "#888888") if mode == "abstract" else ACTIVE, 130)
