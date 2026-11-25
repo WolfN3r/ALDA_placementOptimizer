@@ -12,6 +12,9 @@ MOS structures (cc, mirror, single):
   copies on one net are bridged in met1 under one M2 plate and leave from the gap centre; the
   strap / plate continues straight into the channel to the net's M3 trunk (one track per net
   per channel, order by order_tracks: vertical constraints, matched pairs on neighbouring tracks);
+  a stub lands on its trunk with one via2, but stubs of one trunk too close for their own landings
+  (m2.2 / via2.2, e.g. the same net from the rows below and above) share one met2 bar with a row of
+  via2 cuts, the bar lengthened into free met2 for up to one cut per stub (OPEN-001);
 - gates: met1 strap over the copy's pads; a row whose copies share one gate net (not cc) gets an
   M3 trunk on the pad row (via stack per copy, no channel track); otherwise one stub per copy
   from the middle pad, or from the gap to a neighbouring copy (row under a channel both rows'
@@ -179,11 +182,16 @@ def _rules(pdk: dict) -> dict:
     stub_w = up(max(v1m2[0], v2m2[0], lay["met2"]["width"]))
     trunk_w = up(max(v2m3[0], lay["met3"]["width"]))
     side_w = max(stub_w, v2m3[0])           # side track: its via2 M3 landing is the bigger one
-    return {"grid": pdk["grid"], "cut1": up(v1["cut"]), "cut2": up(v2["cut"]),
+    cut2, pitch2 = up(v2["cut"]), round(stub_w + lay["met2"]["space"], _ROUND)
+    # via2 cut to cut (sky130 via2.2); a PDK without it: one cut per met2 pitch
+    v2_space = v2.get("space", round(pitch2 - cut2, _ROUND))
+    return {"grid": pdk["grid"], "cut1": up(v1["cut"]), "cut2": cut2,
             "v1m1": v1m1, "v1m2": v1m2, "v2m2": v2m2, "v2m3": v2m3,
             "stub_w": stub_w, "trunk_w": trunk_w, "side_w": side_w,
             "space2": lay["met2"]["space"], "space3": lay["met3"]["space"],
-            "pitch2": round(stub_w + lay["met2"]["space"], _ROUND),
+            "pitch2": pitch2,
+            "cut2_pitch": round(cut2 + v2_space, _ROUND),
+            "enc2_x": round((v2m2[0] - cut2) / 2, _ROUND),   # met2 around a via2 cut along a merged bar
             "pitch3": round(trunk_w + lay["met3"]["space"], _ROUND),
             "v1_pitch": v1m1[1],            # adjacent via1 landings abut along a strip
             "track_need": max(v2m2[1], trunk_w),
@@ -585,11 +593,12 @@ def _realize(v: dict, rows: list, plan: dict, rail: str, external: set, ru: dict
             track_y[("p", r, net)] = round((y0 + y1) / 2, _ROUND)
     trunk_x: dict = {k: [] for k in track_y}
 
-    def to_track(net, x, y_from, c, up):
-        ty = track_y[("c", c, net)]
-        lo, hi = (y_from, ty + ru["v2m2"][1] / 2) if up else (ty - ru["v2m2"][1] / 2, y_from)
-        add(net, "met2", (x - ru["stub_w"] / 2, lo, x + ru["stub_w"] / 2, hi))
-        via2(net, x, ty)
+    stubs = []                          # drawn by the landing pass below, after every other met2 shape
+
+    def to_track(net, x, y_from, c, up, x0=None, x1=None):
+        half = ru["stub_w"] / 2
+        stubs.append({"net": net, "x": x, "x0": x - half if x0 is None else x0, "x1": x + half if x1 is None else x1,
+                      "y": y_from, "key": ("c", c, net), "up": up})
         trunk_x[("c", c, net)].append(x)
 
     # gates
@@ -631,35 +640,65 @@ def _realize(v: dict, rows: list, plan: dict, rail: str, external: set, ru: dict
             to_track(net, st["x"], vy - ru["v1m2"][1] / 2 if up else vy + ru["v1m2"][1] / 2, st["ch"], up)
 
     # S/D: full-length straps with via1 arrays, bridges, stubs into the channel or drops onto the ring
-    def strap(net, c):
-        x, h = _strip_x(c, g), c[3] - c[1]
-        add(net, "met2", (x - ru["stub_w"] / 2, c[1], x + ru["stub_w"] / 2, c[3]))
-        p = ru["v1_pitch"]
+    def v1_ys(c):
+        h, p = c[3] - c[1], ru["v1_pitch"]
         k = max(1, int(math.floor((h - p) / p + _GRID_TOL)) + 1)
         y = c[1] + _floor_grid((h - k * p) / 2, g) + p / 2
-        for j in range(k):
-            via1(net, x, round(y + j * p, _ROUND))
+        return [round(y + j * p, _ROUND) for j in range(k)]
+
+    def strap(net, c, y0=None, y1=None):
+        x = _strip_x(c, g)
+        add(net, "met2", (x - ru["stub_w"] / 2, c[1] if y0 is None else y0, x + ru["stub_w"] / 2, c[3] if y1 is None else y1))
+        for y in v1_ys(c):
+            via1(net, x, y)
 
     units = _sd_units(rows, g)
+    hl, half = ru["v1m2"][1] / 2, ru["stub_w"] / 2
     for (r, net), (c, mode) in plan["choice"].items():
         up = c == r + 1
         for u in units[(r, net)]:
             strips = [rows[r][i]["sd"][k][0] for i, k in u["cols"]]
-            for s in strips:
-                strap(net, s)
             if mode == "drop":
                 band = o["y_max"] + grw / 2 if up else o["y_min"] - grw / 2
                 for s in strips:
+                    strap(net, s)
                     add(net, "met1", (s[0], s[1], s[2], band) if up else (s[0], band, s[2], s[3]))
                 continue
             end = max(s[3] for s in strips) if up else min(s[1] for s in strips)
-            if len(strips) == 2:                        # bridge + plate over the gap
-                a, b = strips
-                lo_x, hi_x = _strip_x(a, g) - ru["stub_w"] / 2, _strip_x(b, g) + ru["stub_w"] / 2
-                add(net, "met2", (lo_x, max(a[1], b[1]), hi_x, min(a[3], b[3])))
-                h1 = ru["v1m1"][1]
-                add(net, "met1", (a[0], end - h1, b[2], end) if up else (a[0], end, b[2], end + h1))
-            to_track(net, u["x"], end, c, up)
+            # outer edge of the last via1 landing: a stub starting at the strip end would sit 0.07 past it (m2.2)
+            edge = max(v1_ys(s)[-1] for s in strips) + hl if up else min(v1_ys(s)[0] for s in strips) - hl
+            if len(strips) == 1:                        # stub = the strap continued, from the landing on
+                strap(net, strips[0])
+                to_track(net, u["x"], round(edge, _ROUND), c, up)
+                continue
+            a, b = strips                               # bridge + plate over the gap
+            lo_x, hi_x = _strip_x(a, g) - half, _strip_x(b, g) + half
+            # stub filling the gap between the two straps when a stub_w stub would leave slivers
+            # narrower than met2 space next to them (OPEN-001: 0.005 at the strap corners)
+            x0, x1 = round(_strip_x(a, g) + half, _ROUND), round(_strip_x(b, g) - half, _ROUND)
+            if not ru["stub_w"] < x1 - x0 < ru["stub_w"] + 2 * ru["space2"] - _EPS:
+                x0, x1 = u["x"] - half, u["x"] + half
+            # a stub beside a via1 landing starts met2 space past it; straps and plate grow to meet it, but
+            # only while that growth keeps met2 space to the channel's track landings and to the met2 drawn so
+            # far (gate via stacks); otherwise the stub starts at the strip end as before (merged polygon is
+            # DRC clean, only a pairwise check sees the 0.07 corner)
+            y_from = end
+            lands = [(_strip_x(s, g) - ru["v1m2"][0] / 2, _strip_x(s, g) + ru["v1m2"][0] / 2) for s in strips]
+            if any(max(l0 - x1, x0 - l1) < ru["space2"] - _EPS for l0, l1 in lands):
+                y_ext = max(end, _ceil_grid(edge + ru["space2"], g)) if up else min(end, _floor_grid(edge - ru["space2"], g))
+                tys = [track_y[("c", c, n)] for n in plan["tracks"][c]]
+                hv = ru["v2m2"][1] / 2
+                ext = (lo_x, end, hi_x, y_ext) if up else (lo_x, y_ext, hi_x, end)
+                fits = (y_ext + ru["space2"] <= min(tys) - hv + _EPS) if up else (y_ext - ru["space2"] >= max(tys) + hv - _EPS)
+                if fits and _clear(shapes, net, ext, ru):
+                    y_from = y_ext
+            for s in strips:
+                strap(net, s, *((None, max(s[3], y_from)) if up else (min(s[1], y_from), None)))
+            py0, py1 = max(a[1], b[1]), min(a[3], b[3])
+            add(net, "met2", (lo_x, py0, hi_x, max(py1, y_from)) if up else (lo_x, min(py0, y_from), hi_x, py1))
+            h1 = ru["v1m1"][1]
+            add(net, "met1", (a[0], end - h1, b[2], end) if up else (a[0], end, b[2], end + h1))
+            to_track(net, u["x"], y_from, c, up, x0, x1)
 
     # side channels: one M2 track per net with several trunks
     for side in ("left", "right"):
@@ -683,6 +722,32 @@ def _realize(v: dict, rows: list, plan: dict, rail: str, external: set, ru: dict
                 via2(rail, band_x, track_y[k])
                 via1(rail, band_x, track_y[k])
                 trunk_x[k].append(band_x)
+
+    # stubs onto their trunks: alone with one via2; stubs of one trunk too close for their own landings
+    # (m2.2 / via2.2, OPEN-001) share one met2 bar with a row of via2 cuts, the bar lengthened into free
+    # met2 for up to one cut per stub
+    h = ru["v2m2"][1]
+    for grp in _stub_groups(stubs, ru):
+        net, k = grp[0]["net"], grp[0]["key"]
+        ty = track_y[k]
+        if len(grp) == 1:
+            s = grp[0]
+            lo, hi = (s["y"], ty + h / 2) if s["up"] else (ty - h / 2, s["y"])
+            add(net, "met2", (s["x0"], lo, s["x1"], hi))
+            via2(net, s["x"], ty)
+            continue
+        for s in grp:                                   # to the bar's near edge: the stubs touch only via the bar
+            y0, y1 = (s["y"], ty - h / 2) if s["up"] else (ty + h / 2, s["y"])
+            if y1 > y0 + _EPS:
+                add(net, "met2", (s["x0"], y0, s["x1"], y1))
+        lo, hi = _bar(shapes, net, min(s["x0"] for s in grp), max(s["x1"] for s in grp), ty, len(grp), o, ru)
+        add(net, "met2", (lo, ty - h / 2, hi, ty + h / 2))
+        xs = _cut_xs(lo, hi, ru)
+        for x in xs:
+            add(net, "via2", _box(x, ty, ru["cut2"], ru["cut2"]))
+        add(net, "met3", (xs[0] - ru["v2m3"][0] / 2, ty - ru["v2m3"][1] / 2, xs[-1] + ru["v2m3"][0] / 2, ty + ru["v2m3"][1] / 2))
+        trunk_x[k] += xs
+
     trunks = [{"net": k[2], "key": [k[0], k[1]], "y": track_y[k], "x0": min(xs), "x1": max(xs)}
               for k, xs in trunk_x.items() if xs]
     routing = {"shapes": shapes, "pins": [], "trunks": trunks,
@@ -700,6 +765,68 @@ def _realize(v: dict, rows: list, plan: dict, rail: str, external: set, ru: dict
         default += list(outer.values())
     _connect(v, routing, default, ru)
     return routing
+
+
+def _stub_groups(stubs: list, ru: dict) -> list:
+    """Stubs of one trunk, left to right, grouped where a stub's met2 is closer than met2 space to the
+    previous one or its cut closer than a via2 pitch: their own landings would break m2.2 / via2.2."""
+    by_key: dict = {}
+    for s in stubs:
+        by_key.setdefault(s["key"], []).append(s)
+    out = []
+    for k in sorted(by_key, key=lambda k: (k[1], k[2])):
+        grp: list = []
+        for s in sorted(by_key[k], key=lambda s: (s["x"], s["x0"])):
+            if grp and s["x0"] - max(t["x1"] for t in grp) >= ru["space2"] - _EPS \
+                    and s["x"] - grp[-1]["x"] >= ru["cut2_pitch"] - _EPS:
+                out.append(grp)
+                grp = []
+            grp.append(s)
+        out.append(grp)
+    return out
+
+
+def _n_cuts(length: float, ru: dict) -> int:
+    """via2 cuts at cut2_pitch that fit a met2 bar of this length with enc2_x at both ends (at least one)."""
+    p = ru["cut2_pitch"]
+    return max(1, int(math.floor((length - 2 * ru["enc2_x"] + p - ru["cut2"]) / p + _GRID_TOL)))
+
+
+def _cut_xs(lo: float, hi: float, ru: dict) -> list:
+    """Centres of the via2 cuts on the bar lo..hi, centred on it, on grid."""
+    n, p, c = _n_cuts(hi - lo, ru), ru["cut2_pitch"], ru["cut2"]
+    x = lo + _floor_grid((hi - lo - (n - 1) * p - c) / 2, ru["grid"]) + c / 2
+    return [round(x + i * p, _ROUND) for i in range(n)]
+
+
+def _bar(shapes: list, net: str, lo: float, hi: float, ty: float, want: int, opening: dict, ru: dict) -> tuple:
+    """x range of a merged landing bar: lo..hi, lengthened right, left or both ways when that fits more
+    via2 cuts (up to want) and the added met2 keeps met2 space to every other net and stays in the
+    ring opening. Only the added pieces are checked: lo..hi spans this net's own stubs, and _channel keeps
+    other nets' stubs on the same side a met2 pitch away while order_tracks puts close opposite-side ones
+    on other tracks, so no other net's met2 reaches between the stubs at the track."""
+    g, h, p = ru["grid"], ru["v2m2"][1], ru["cut2_pitch"]
+    have = _n_cuts(hi - lo, ru)
+    for t in range(want, have, -1):
+        need = _ceil_grid(t * p - (p - ru["cut2"]) + 2 * ru["enc2_x"] - (hi - lo), g)
+        half = _floor_grid(need / 2, g)
+        for a, b in ((lo, hi + need), (lo - need, hi), (lo - half, hi + need - half)):
+            a, b = round(a, _ROUND), round(b, _ROUND)
+            if a < opening["x_min"] - _EPS or b > opening["x_max"] + _EPS:
+                continue
+            added = [r for r in ((a, ty - h / 2, lo, ty + h / 2), (hi, ty - h / 2, b, ty + h / 2)) if r[2] - r[0] > _EPS]
+            if all(_clear(shapes, net, r, ru) for r in added):
+                return a, b
+    return lo, hi
+
+
+def _clear(shapes: list, net: str, rect: tuple, ru: dict) -> bool:
+    """True when rect keeps met2 space to every other net's met2 (box test)."""
+    s = ru["space2"]
+    return not any(sh["layer"] == "met2" and sh["net"] != net
+                   and r[0] < rect[2] + s - _EPS and r[2] > rect[0] - s + _EPS
+                   and r[1] < rect[3] + s - _EPS and r[3] > rect[1] - s + _EPS
+                   for sh in shapes for r in [sh["rect"]])
 
 
 def _free(shapes: list, net: str, lo: float, hi: float, y0: float, y1: float, w: float, ru: dict) -> list:

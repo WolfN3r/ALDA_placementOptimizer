@@ -486,7 +486,8 @@
         "below": "met2",
         "above": "met3",
         "enc_below": [0.04, 0.085],
-        "enc_above": [0.065, 0.065]
+        "enc_above": [0.065, 0.065],
+        "space": 0.2
       }
     }
   },

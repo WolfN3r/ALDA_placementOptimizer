@@ -130,7 +130,7 @@
       "vias": {"via1": {"gds": "@via1", "cut": 0.15, "below": "met1", "above": "met2",
                         "enc_below": [0.055, 0.085], "enc_above": [0.055, 0.085]},
                "via2": {"gds": "@via2", "cut": 0.20, "below": "met2", "above": "met3",
-                        "enc_below": [0.04, 0.085], "enc_above": [0.065, 0.065]}}
+                        "enc_below": [0.04, 0.085], "enc_above": [0.065, 0.065], "space": 0.20}}
     },
 
     "_comment_routing": "sd_via: placed on every contact_layer (met1) column over over_layer (diff) of a MOS to measure gap.x_routed, the row gap at which neighbouring S/D contacts can take different wires up to met2 (vias_gen min via is 0.32 x 0.26, r90 puts the 0.26 side across the 0.23 column). tracks: met2 wires running along a row channel. channel_layer: row gaps are poly to poly.",
