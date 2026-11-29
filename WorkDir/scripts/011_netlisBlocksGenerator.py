@@ -156,10 +156,7 @@ def _kv_map(tokens: list) -> dict:
 
 
 def _get_x_type(line: str) -> str | None:
-    tok = line.lstrip()
-    if not tok or tok[0].upper() != "X":
-        return None
-    tokens = tok.split()
+    tokens = line.split()
     pos = [t for t in tokens[1:] if "=" not in t]
     return pos[-1].lower() if pos else None
 
@@ -369,6 +366,8 @@ def _expand_body(
         if not lo or lo.startswith("*") or lo.startswith("."):
             continue
         fc = lo[0]
+        if _get_x_type(line) in ctx.subckt_defs:
+            fc = "x"  # Spectre exports name .subckt calls freely (m05 `rr1 ... RR1`)
 
         if fc == "m":
             try:

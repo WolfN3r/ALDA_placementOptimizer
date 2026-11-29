@@ -72,6 +72,7 @@
 .param cap_CAP1_xc1_2__L=36.2 cap_CAP1_xc1_2__W=36.2
 .param cap_CAP1_xc1_1__L=36.2 cap_CAP1_xc1_1__W=36.2
 .param cap_CAP1_xc1_0__L=36.2 cap_CAP1_xc1_0__W=36.2
+.param cap_CTDSM_CORE_NEW_schematic_cap3_L=32.36 cap_CTDSM_CORE_NEW_schematic_cap3_W=32.36
 .param Gm2_v5_Practice_schematic_Mm20_L=9 Gm2_v5_Practice_schematic_Mm20_W=7 Gm2_v5_Practice_schematic_Mm20_M=1 Gm2_v5_Practice_schematic_Mm20_Nf=1
 .param Gm2_v5_Practice_schematic_Mm18_L=9 Gm2_v5_Practice_schematic_Mm18_W=7 Gm2_v5_Practice_schematic_Mm18_M=1 Gm2_v5_Practice_schematic_Mm18_Nf=1
 .param Gm2_v5_Practice_schematic_Mm0_L=0.4 Gm2_v5_Practice_schematic_Mm0_W=1.75 Gm2_v5_Practice_schematic_Mm0_M=1 Gm2_v5_Practice_schematic_Mm0_Nf=2
@@ -674,7 +675,7 @@ digital0 clk vssd vddd vo3p vo3m outm outp DIGITAL_TOP_flat
 ** xi166 vo1p vo1m vss d1_4_ d1_3_ d1_2_ d1_1_ vdda C1_BANK
 cap1 vo1p vo1m CAP1
 cap2_res2 vo2m vo2p vssa CAP2_RES2
-cap3 vo3p vo3m cfmom_2t nr=220 lr=34e-6 w=70e-9 s=70e-9 stm=2 spm=5 multi=1 ftip=140e-9
+cap3 vo3p vo3m cfmom_2t nr=220 stm=2 spm=5 multi=1 ftip=140e-9 L={cap_CTDSM_CORE_NEW_schematic_cap3_L} W={cap_CTDSM_CORE_NEW_schematic_cap3_W}
 dac1b clk net051 vo1m vo1m rstb vdda vssa net063 DAC1
 dac1a clk net052 vo1p vo1p rstb vdda vssa net062 DAC1
 w1 vssa clkb1 clkb2 wrapper

@@ -244,6 +244,8 @@ def load(path: str | Path) -> PlacementData:
 
     blocks: list[Block] = []
     for rb in raw.get("blocks", []):
+        if "error" in rb:
+            continue
         variants = [_parse_variant(i, v) for i, v in enumerate(rb.get("variants", []))]
         placed = rb.get("placed", None)
         # only treat as placed if it carries real coordinates
