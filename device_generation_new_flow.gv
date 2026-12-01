@@ -1,0 +1,71 @@
+// Target data flow after plans pdk_auto_detect + single_pass_device_generation + pdk_rules_per_pdk
+// (2026-12-01, not implemented). Boxes = steps, notes = data, grey text = files that change.
+// Solid arrow = data passed on; dotted = file read. Colours: blue new, green kept, orange changed.
+digraph new_device_generation {
+  rankdir=TB;
+  node [shape=box, style="rounded,filled", fillcolor="#f4f4f4", fontname="Helvetica", fontsize=11];
+  edge [fontname="Helvetica", fontsize=9];
+
+  // ---------- inputs ----------
+  sp      [label="netlist .sp", shape=note, fillcolor="#fff6d5"];
+  pdkjson [label="pdk/<name>/pdk.json\nmodels: class, terminals, map, limits\nfootprints, gaps, rings, grid, tracks", shape=note, fillcolor="#fff6d5"];
+  gpdk    [label="myPDK/gpdk090_*.json\n(default PDK until pdk/gpdk090/)", shape=note, fillcolor="#fff6d5"];
+  params  [label="--params JSON (optional)\nmanual size overrides", shape=note, fillcolor="#fff6d5"];
+
+  main [label="main.py  --netlist X [--pdk P] [--drop-unknown] [--random-sizes]\nfiles: scripts/main.py", fillcolor="#ffe6cc"];
+
+  // ---------- generator ----------
+  subgraph cluster_gen {
+    label="new generator script (replaces 011 + 012)  —  every step runs once"; style=rounded;
+
+    detect [label="pdk_detect: which PDK?\nmodels of the netlist vs every pdk.json\nfiles: lib/pdk_detect.py (new)", fillcolor="#dde8ff"];
+    A [label="[A] parse + flatten   (no PDK)\nsubckts expanded, instances, nets\nfiles: lib/spice_parser.py", fillcolor="#d9f2d9"];
+    B [label="[B] devices   (model table only)\nmodel → class nmos/pmos/res/cap, terminal order,\nW/L/nf/m from netlist; unknown → error / --drop-unknown\nfiles: lib/devices.py (new, from 011+012 code)", fillcolor="#dde8ff"];
+    C [label="[C] symmetry + groups   (no PDK, no variants)\ndiff pair, mirror, cc, digital gate, res chain, passive pair …\nfiles: lib/symmetry_detector.py, lib/hierarchy_builder.py", fillcolor="#ffe6cc"];
+    Rq [label="[R] --random-sizes?", shape=diamond, fillcolor="#dde8ff"];
+    Rn [label="netlist sizes (+ --params)", fillcolor="#d9f2d9"];
+    R  [label="one random W/L/nf/m per GROUP,\nall members equal, inside limits, seeded\nfiles: lib/size_randomizer.py (new)", fillcolor="#dde8ff"];
+    D [label="[D] back end: the only step that makes geometry\nblocks + one variant per group (slots, dummies, rings)\nmissing value → pdk_fallback warning\nunknown group type → D3 (error or single blocks)\nfiles: lib/pcell.py, lib/structure_placer.py, lib/block_router.py,\nlib/pin_access.py, lib/pdk_fallback.py (new)\ngpdk090 for now: lib/netlist_blocks.py, topology_library, matching_engine", fillcolor="#ffe6cc"];
+
+    detect -> A -> B -> C -> Rq;
+    Rq -> Rn [label="no"];
+    Rq -> R  [label="yes"];
+    Rn -> D; R -> D;
+  }
+
+  out [label="blocks JSON\nblocks, groups+variants, netlist, symmetry\ngeneration_params.pdk, dropped_devices, pdk_fallbacks", shape=note, fillcolor="#fff6d5"];
+
+  // ---------- downstream (kept) ----------
+  h021 [label="021_hierarchyOrder\nfiles: scripts/021_hierarchyOrder.py (call only)", fillcolor="#d9f2d9"];
+  p101 [label="101_placementOptimizer (SP / B* / ILP / PSO / SA)\nspacing per spacing_key, grid from PDK\nfiles: lib/spacing.py, lib/pin_optimizer.py", fillcolor="#ffe6cc"];
+  plac [label="placement JSON", shape=note, fillcolor="#fff6d5"];
+  viewer [label="viewer + viewer DRC\nshows pdk_fallbacks; DRC with pdk.json gaps\nfiles: viewer/drc_checker.py, viewer/simulation_window.py", fillcolor="#ffe6cc"];
+  export [label="pdk/export_gds.py (Docker, KLayout PCells)\nevery group has slots → no KeyError", fillcolor="#d9f2d9"];
+
+  leak [label="test_pdk_leaks.py (permanent)\nguards every gpdk090 source during a sky130 run", shape=octagon, fillcolor="#ffd9d9"];
+
+  // ---------- data edges ----------
+  main -> detect [label="netlist path, --pdk"];
+  sp -> A [label="reads", style=dotted, color="#888888", fontcolor="#888888"];
+  sp -> detect [label="model names", style=dotted, color="#888888", fontcolor="#888888"];
+  pdkjson -> detect [label="devices keys", style=dotted, color="#888888", fontcolor="#888888"];
+  gpdk -> detect [label="model table", style=dotted, color="#888888", fontcolor="#888888"];
+  pdkjson -> B [label="class, terminals, map", style=dotted, color="#888888", fontcolor="#888888"];
+  pdkjson -> R [label="limits", style=dotted, color="#888888", fontcolor="#888888"];
+  params -> Rn [label="reads", style=dotted, color="#888888", fontcolor="#888888"];
+  pdkjson -> D [label="footprints, gaps, rings", style=dotted, color="#888888", fontcolor="#888888"];
+  gpdk -> D [label="only when PDK = gpdk090", style=dotted, color="#888888", fontcolor="#888888"];
+
+  D -> out -> h021 -> p101 -> plac;
+  pdkjson -> p101 [label="block_gap, structure_gap, grid", style=dotted, color="#888888", fontcolor="#888888"];
+  plac -> viewer;
+  plac -> export;
+  pdkjson -> export [label="reads", style=dotted, color="#888888", fontcolor="#888888"];
+
+  leak -> D [style=dashed, color="#c00000", label="no gpdk090\nread allowed", fontcolor="#c00000"];
+  leak -> p101 [style=dashed, color="#c00000"];
+  leak -> viewer [style=dashed, color="#c00000"];
+
+  // ---------- removed ----------
+  removed [label="removed: 011_netlisBlocksGenerator.py, 012_pdkDeviceGenerator.py\n(001_L1blocksGenerator.py: open)", fillcolor="#eeeeee", fontcolor="#666666"];
+}
