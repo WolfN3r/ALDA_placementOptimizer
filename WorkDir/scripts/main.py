@@ -117,7 +117,6 @@ if __name__ == "__main__":
         gen = _load_script("011_netlisBlocksGenerator.py")
         blocks_data: dict = gen.run(args.netlist, seed, sym_mode=args.sym_mode,
                                      random_sizes=args.random_sizes)
-        blocks_data["generation_params"]["pdk"] = pdk_detect.GPDK090
         script_id_gen = "011"
     else:
         gen = _load_script("001_L1blocksGenerator.py")
