@@ -28,9 +28,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from log_setup        import get_logger
-from topology_library import get_topology_rules
-from matching_engine  import compute_matching_variants
-from spacing          import compute_block_spacing, MIXED_TYPE_SEP
+from spacing          import MIXED_TYPE_SEP
 import pin_access
 
 # =============================================================================
@@ -91,29 +89,6 @@ def _is_passive_block(blk: dict) -> bool:
 
 def _passive_split_variants(max_split: int) -> List[int]:
     return [n for n in _PASSIVE_SPLIT_SEQUENCE if n <= max_split]
-
-
-def _build_active_group(
-    group_id:       int,
-    topology_tag:   str,
-    block_ids:      List[int],
-    block_by_id:    dict,
-    enable_matching: bool,
-) -> dict:
-    rules   = get_topology_rules(topology_tag)
-    members = [block_by_id[bid] for bid in block_ids if bid in block_by_id]
-    variants = compute_matching_variants(members, rules) if enable_matching and members else []
-    return {
-        "group_id":          group_id,
-        "topology_type":     topology_tag,
-        "block_ids":         block_ids,
-        "matching_variants": variants,
-        "intra_spacing":     {
-            "x_um": rules["intra_spacing_x"],
-            "y_um": rules["intra_spacing_y"],
-        },
-        "ungroup": False,
-    }
 
 
 def _collect_block_ids(compound_group: dict) -> List[int]:
@@ -354,63 +329,41 @@ def _component_symmetry(
     return result
 
 
-def _proximity_variants(block_ids: List[int], block_by_id: dict) -> List[dict]:
-    """
-    Standard-cell style layout of a digital block: P row above N row, devices left
-    to right in role order, gaps from the PDK spacing rules between the types
-    (spacing.compute_block_spacing — same rules the placers enforce).
-    """
-    def dims(bid: int) -> tuple[float, float]:
-        variants = block_by_id[bid]["variants"]
-        bb = next((v for v in variants if v.get("is_used")), variants[0])["main_bbox"]
-        return bb["x_max"] - bb["x_min"], bb["y_max"] - bb["y_min"]
-
-    rows = {"p": [b for b in block_ids if _polarity(block_by_id[b]) == "p"],
-            "n": [b for b in block_ids if _polarity(block_by_id[b]) == "n"]}
-    width, height = 0.0, 0.0
-    for pol, row in rows.items():
-        if not row:
-            continue
-        gap = compute_block_spacing(block_by_id[row[0]], block_by_id[row[0]]).x_spacing
-        width = max(width, sum(dims(b)[0] for b in row) + gap * (len(row) - 1))
-        height += max(dims(b)[1] for b in row)
-    if rows["p"] and rows["n"]:
-        height += compute_block_spacing(block_by_id[rows["p"][0]], block_by_id[rows["n"][0]]).y_spacing
-    return [{
-        "rows": 2 if rows["p"] and rows["n"] else 1,
-        "cols_per_device": 1,
-        "dummy_cols_per_side": 0,
-        "dummy_rows_top_bottom": 0,
-        "matching_type": "proximity",
-        "width_um": round(width, 4),
-        "height_um": round(height, 4),
-    }]
-
-
 def build_groups(
+    sym_constraints: dict,
+    all_blocks:      list,
+    placement_config: dict,
+) -> List[dict]:
+    """group_blocks + the gpdk090 variants: the entry of 011 / 012 / 021 until
+    single_pass_device_generation.md Phase 4."""
+    from matching_engine import gpdk090_group_variants   # imports this module
+    return gpdk090_group_variants(group_blocks(sym_constraints, all_blocks, placement_config),
+                                  all_blocks, placement_config)
+
+
+def group_blocks(
     sym_constraints: dict,
     all_blocks:      list,
     placement_config: dict,
 ) -> List[dict]:
     """
     Build the groups list from symmetry detection output and placement config.
+    No PDK: geometry (matching_variants, intra_spacing) is the back end's.
 
     Active groups are matching components (building blocks + their merged pairs),
     split by (W, L, Nf) so the matching engine only sees compatible devices.
     Digital blocks, switches and (in mirrored mode) passives keep their pairs as two
     mirrored groups B / B' instead; their (W, L, Nf) sub-groups pair key by key.
-    Digital blocks are proximity groups (mixed N/P, one standard-cell variant).
+    Digital blocks are proximity groups (mixed N/P, one group per block).
 
     Passive groups carry split_variants (powers of 2) so the placer can choose
     how many pieces to scatter or cluster.
 
     placement_config keys read here:
-      enable_matching          bool  — compute matching_variants for active groups
       enable_passive_splitting bool  — emit passive groups with split_variants
       passive_max_split        int   — maximum split count (clipped to power-of-2 sequence)
       symmetry_mode            str   — passives are B / B' only in "mirrored"
     """
-    enable_matching  = placement_config.get("enable_matching", True)
     enable_passive   = placement_config.get("enable_passive_splitting", True)
     max_split        = placement_config.get("passive_max_split", 8)
     sym_mode         = placement_config.get("symmetry_mode", "balanced")
@@ -438,12 +391,8 @@ def build_groups(
     gid_of = {(i, key): gid for gid, (i, key, _, _) in enumerate(planned)}
 
     for gid, (i, key, tag, sub_bids) in enumerate(planned):
-        if tag in _PROXIMITY_TAGS:
-            group = _build_active_group(gid, tag, sub_bids, block_by_id, False)
-            group["matching_variants"] = _proximity_variants(sub_bids, block_by_id)
-        else:
-            group = _build_active_group(gid, tag, sub_bids, block_by_id, enable_matching)
-        sym = dict(symmetry[i]) if symmetry[i] else None
+        group = {"group_id": gid, "topology_type": tag, "block_ids": sub_bids, "ungroup": False}
+        sym =dict(symmetry[i]) if symmetry[i] else None
         if sym and sym["role"] == "pair":
             sym["partner"] = gid_of.get((sym["partner"], key))
             if sym["partner"] is None:
