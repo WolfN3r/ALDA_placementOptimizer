@@ -57,7 +57,7 @@ class GurobiParams:
     # Parallel B&B threads. Scales well to physical core count.
     # More threads → faster wall-clock; no benefit beyond physical cores.
 
-    time_limit: float = 20.0
+    time_limit: float = 5.0
     # Hard wall-clock limit in seconds. Solver returns best incumbent found so far.
 
     mip_gap: float = 0.03
