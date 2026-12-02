@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 import pcell
+import pdk_fallback
 
 # =============================================================================
 # CONSTANTS
@@ -71,13 +72,13 @@ def _load_rules() -> dict:
 
 def pdk_grid(technology: str) -> float:
     """Manufacturing grid (µm) of the PDK named in the blocks JSON (`technology`)."""
-    tech = json.loads(_GPDK_TECH_PATH.read_text(encoding="utf-8"))["technology_info"]
-    if technology == tech["name"]:
-        return tech["manufacturing_grid"]
     for path in sorted(_PDK_DIR.glob("*/pdk.json")):
         pdk = json.loads(path.read_text(encoding="utf-8"))
         if pdk["pdk"] == technology:
             return pdk["grid"]
+    tech = json.loads(_GPDK_TECH_PATH.read_text(encoding="utf-8"))["technology_info"]
+    if technology == tech["name"]:
+        return tech["manufacturing_grid"]
     raise KeyError(f"pdk_grid: unknown technology '{technology}'")
 
 
@@ -105,12 +106,16 @@ def spacing_key(block: dict) -> str:
     return block.get("spacing_key") or block.get("device_type", "")
 
 
-def _pdk_spacing(key_a: str, key_b: str) -> SpacingResult:
+def _pdk_spacing(key_a: str, key_b: str, blocks: list[str]) -> SpacingResult:
     (pdk_name, a), (_, b) = key_a.split(_PDK_SEP), key_b.split(_PDK_SEP)
     if pdk_name not in _pdk_cache:
         _pdk_cache[pdk_name] = pcell.load_pdk(pdk_name)
     pdk = _pdk_cache[pdk_name]
-    entry = next(s[k] for s in (pdk["block_gap"], pdk["structure_gap"]) for k in (f"{a}|{b}", f"{b}|{a}") if k in s)
+    entry = next((s[k] for s in (pdk["block_gap"], pdk["structure_gap"]) for k in (f"{a}|{b}", f"{b}|{a}") if k in s), None)
+    if entry is None:
+        worst = max(e["min"] for s in (pdk["block_gap"], pdk["structure_gap"]) for e in s.values())
+        gap = pdk_fallback.use("block_gap", f"{pdk_name}:{a}|{b}", blocks, worst, f"{pdk_name} worst gap")
+        return SpacingResult(gap, gap)
     return SpacingResult(entry["min"], entry["min"])
 
 
@@ -130,7 +135,8 @@ def compute_block_spacing(block_a: dict, block_b: dict) -> SpacingResult:
     dt_b: str = spacing_key(block_b)
 
     if _lut_cache is None:
-        _lut_cache = _build_lut(_load_rules())
+        # A PDK run never needs the gpdk090 table; a gpdk090 type seen later is classified on the fly.
+        _lut_cache = {} if _PDK_SEP in dt_a and _PDK_SEP in dt_b else _build_lut(_load_rules())
 
     result = _lut_cache.get((dt_a, dt_b))
     if result is None and (MIXED_TYPE_SEP in dt_a or MIXED_TYPE_SEP in dt_b):
@@ -141,7 +147,8 @@ def compute_block_spacing(block_a: dict, block_b: dict) -> SpacingResult:
         result = SpacingResult(max(s.x_spacing for s in parts), max(s.y_spacing for s in parts))
         _lut_cache[(dt_a, dt_b)] = _lut_cache[(dt_b, dt_a)] = result
     elif result is None and _PDK_SEP in dt_a and _PDK_SEP in dt_b:
-        result = _lut_cache[(dt_a, dt_b)] = _lut_cache[(dt_b, dt_a)] = _pdk_spacing(dt_a, dt_b)
+        blocks = [str(blk["block_id"]) for blk in (block_a, block_b) if "block_id" in blk]
+        result = _lut_cache[(dt_a, dt_b)] = _lut_cache[(dt_b, dt_a)] = _pdk_spacing(dt_a, dt_b, blocks)
     elif result is None:
         # Type not seen at LUT-build time (e.g. block has a new/unknown device_type).
         # Classify on-the-fly and cache the result for subsequent calls.
@@ -194,9 +201,12 @@ def _resolve(category: str, between_topologies: dict) -> SpacingResult:
     if "WPE_active" in entry:
         x_sp = float(entry["WPE_active"])
         y_sp = float(entry["WPE_poly"])
+    elif "active" in entry and "poly" in entry:
+        x_sp = float(entry["active"])
+        y_sp = float(entry["poly"])
     else:
-        x_sp = float(entry.get("active", _DEFAULT_X_SPACING))
-        y_sp = float(entry.get("poly",   _DEFAULT_Y_SPACING))
+        x_sp, y_sp = pdk_fallback.use("between_topologies", category, [],
+                                      (_DEFAULT_X_SPACING, _DEFAULT_Y_SPACING), "spacing._DEFAULT_X/Y_SPACING")
     return SpacingResult(x_spacing=max(0.0, x_sp), y_spacing=max(0.0, y_sp))
 
 

@@ -29,7 +29,7 @@ from layer_manager import LayerManager, LayerDef
 from scene import BlockScene
 from structure_view import StructurePanel, structure_for_block
 from placement_scene import PlacementScene
-from drc_checker import load_rules, run_drc, DRCViolation, DRC_CATEGORY_COLORS
+from drc_checker import load_rules, rules_path, run_drc, DRCViolation, DRC_CATEGORY_COLORS
 from simulation_window import SimulationWindow
 from routing_window import RoutingWindow
 from analysis_window import AnalysisWindow
@@ -2025,7 +2025,7 @@ class DRCWindow(QMainWindow):
         self._scene = scene
         self._violations: list[DRCViolation] = []
 
-        default_pdk = Path(__file__).parent.parent / "myPDK" / "gpdk090_device_rules.json"
+        default_pdk = rules_path(data.generation_params.get("pdk"))
         self.setWindowTitle("DRC Check")
         self.resize(600, 560)
         self._build_ui(str(default_pdk))

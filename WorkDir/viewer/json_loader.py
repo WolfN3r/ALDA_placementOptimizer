@@ -37,6 +37,7 @@ class Block:
     power_rail: str | None   # VDD | VSS | None
     placed: dict | None = None  # {x, y, rotation_deg, variant_index, ...} when placed
     inst: str = ""              # netlist instance name (netlist-driven generators)
+    spacing_key: str = ""       # 012: "<pdk>:<ring class>", its pdk.json gap (lib/spacing)
 
 
 @dataclass
@@ -259,6 +260,7 @@ def load(path: str | Path) -> PlacementData:
             power_rail=rb.get("power_rail"),
             placed=placed,
             inst=str(rb.get("inst", "")),
+            spacing_key=str(rb.get("spacing_key", "")),
         ))
 
     nets: list[Net] = []
