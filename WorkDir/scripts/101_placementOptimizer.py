@@ -68,7 +68,7 @@ SUBCKT_TARGET_ARS = (0.5, 1, 2)   # one run per value for every subckt below TOP
 MACRO_ID_BASE     = 100_000       # block ids of child-subckt macros (devices < composites < macros)
 PLACER_MAP: dict  = {}            # {subckt: {"topology", "optimizer", "params": {CONSTANT: value}}} (D5)
 ROUTE_RESERVE     = "margin"      # routing room in a child subckt (D7, lib/route_reserve.py): "margin" | "rects"
-MACRO_ORIENTS     = ("R0", "MY")  # child subckt orientations: MY flips left-right, PMOS stay on top
+MACRO_ORIENTS     = ("R0", "MY", "R180", "MX")  # child subckt orientations: MY flips left-right, PMOS stay on top
                                   # (MX/R180 would put them at the bottom; useful only with D11)
 _GPDK_TECH        = Path(__file__).parent.parent / "myPDK" / "gpdk090_tech_simple.json"   # M2 = track
 
