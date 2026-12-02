@@ -24,6 +24,7 @@ import random
 from collections import defaultdict
 from typing import Any, Callable
 
+import native
 from topology_base import TopologyBase, SAMixin
 from log_setup import get_logger
 from placement_rules import canvas_bound
@@ -308,6 +309,17 @@ class SequencePairTopology(TopologyBase, SAMixin):
 
     def capabilities(self) -> set[str]:
         return {"SA"}
+
+    def sa_native(
+        self, evaluator: Any, cfg: Any, epoch_size: int, max_iter: int, seed: int, reheat_cap: float,
+    ) -> tuple[float, int, list[float], str] | None:
+        """
+        The whole SA run in alda_native (same pack, moves and cost as this class). Leaves the best
+        state; returns (best cost, iterations, accept history, reason), None when nothing to place.
+        """
+        if not self._r_plus:
+            return None
+        return native.SPKernel(self, evaluator).sa(self, cfg, epoch_size, max_iter, seed, reheat_cap)
 
     # ------------------------------------------------------------------
     # SAMixin

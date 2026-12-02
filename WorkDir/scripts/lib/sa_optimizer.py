@@ -13,6 +13,8 @@ import time
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+import native
+
 if TYPE_CHECKING:
     from cost_evaluator import CostEvaluator
     from topology_base import TopologyBase, SAMixin
@@ -136,6 +138,17 @@ class SimulatedAnnealingOptimizer:
             raise ValueError("SAConfig.initial_temp must be > 0. Run calibration first.")
 
         has_trace = hasattr(self._observer, "on_iteration")
+
+        # A topology with a native SA run takes it when alda_native is available; per-move
+        # trace callbacks need the Python loop.
+        sa_native = getattr(topo, "sa_native", None)
+        if sa_native is not None and not has_trace and native.module() is not None:
+            got = sa_native(self._eval, cfg, epoch_size, max_iter, random.getrandbits(64), _REHEAT_CAP)
+            if got is not None:
+                best_cost, n_iter, accept_hist, reason = got
+                if self._observer:
+                    self._observer.on_termination(reason, n_iter, best_cost, topo.decode())
+                return SAResult(topo.copy_state(), best_cost, n_iter, accept_hist, reason)
 
         positions     = topo.decode()
         variant_map   = topo.get_variant_map()

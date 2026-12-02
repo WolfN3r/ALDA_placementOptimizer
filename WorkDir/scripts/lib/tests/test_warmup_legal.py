@@ -4,7 +4,6 @@ Every warmup produces a legal layout (plan ilp_warmstart_acceptance §6, phase 5
 Legal = placement_rules.check_legal (L1-L7) with the ILP's own mirror anchors. Hand-built sets in
 warmup_sets.py; real netlists through the generators and 101's own node / symmetry building.
 """
-import json
 import random
 
 import pytest
@@ -154,50 +153,6 @@ def test_an_illegal_result_is_rejected_by_the_worker():
 # ── real netlists ─────────────────────────────────────────────────────────────
 
 NETLISTS = ["a11", "m01", "sky01", pytest.param("sky03", marks=pytest.mark.corpus)]
-
-
-@pytest.fixture(scope="module")
-def nodes():
-    """(netlist, mode) -> (blocks, nets, sym_groups) as 101 hands them to the ILP."""
-    import importlib.util
-    from functools import lru_cache
-    from pathlib import Path
-    scripts = Path(__file__).resolve().parents[2]
-
-    def load(f):
-        spec = importlib.util.spec_from_file_location("w_" + f[:3], scripts / f)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        return mod
-
-    g011, g012, o101 = (load(f) for f in ("011_netlisBlocksGenerator.py", "012_pdkDeviceGenerator.py",
-                                          "101_placementOptimizer.py"))
-    o101.WARMUP_N_RUNS, o101.RUN_MODE = 0, ""
-    o101.TOPOLOGY, o101.OPTIMIZER = "SequencePairTopology", "SimulatedAnnealingOptimizer"
-
-    @lru_cache(maxsize=None)
-    def build(net, mode):
-        import pipeline
-        path = str(next((scripts.parent / "#Netlists").glob(net + "_*.sp")))
-        data = g012.run(path, 1, "sky130", (), mode) if net.startswith("sky") else g011.run(path, 1, mode)
-        got = {}
-
-        class Stop(Exception):
-            pass
-
-        def capture(self, blocks, nets, **k):
-            got["x"] = (blocks, nets, self._sym_groups)
-            raise Stop
-        mp = pytest.MonkeyPatch()
-        mp.setattr(pipeline.OptimizationPipeline, "run", capture)
-        try:
-            o101.optimize(json.loads(json.dumps(data)))
-        except Stop:
-            pass
-        finally:
-            mp.undo()
-        return got["x"]
-    return build
 
 
 @pytest.mark.parametrize("wu", WARMUPS)

@@ -19,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
 from log_setup      import get_logger
+import native
 from ilp_optimizer     import GurobiParams
 from pso_optimizer     import PSOConfig
 from spacing           import GRID, pdk_grid
@@ -130,7 +131,8 @@ WARMUP_N_RUNS           = 8       # 0 → disabled (ILP runs without a start)
 WARMUP_MASTER_SEED      = 42
 WARMUP_VISUALIZE        = False
 WARMUP_EXHAUSTIVE_ILP   = False
-WARMUP_SPSA_TIMEOUT_SEC = 10.0    # wall-clock seconds per SPSA warmup run
+WARMUP_SPSA_TIMEOUT_SEC = 10.0    # wall-clock seconds per SPSA warmup run (Python SA)
+WARMUP_SPSA_NATIVE_SEC  = 1.0     # the same with the native SA (lib/native.py): restarts within it
 
 # --- Output ------------------------------------------------------------------
 _OUTPUT_DIR = Path(__file__).parent.parent / "json_files"
@@ -645,7 +647,7 @@ def optimize(data: dict) -> dict:
             visualize        = WARMUP_VISUALIZE,
             exhaustive_ilp   = WARMUP_EXHAUSTIVE_ILP,
             all_strategies   = RUN_MODE == "exhaustive",  # try every warmup strategy, keep best
-            spsa_timeout_sec = WARMUP_SPSA_TIMEOUT_SEC,
+            spsa_timeout_sec = WARMUP_SPSA_NATIVE_SEC if native.module() else WARMUP_SPSA_TIMEOUT_SEC,
             sym_groups       = sym_groups,
         )
     if ilp_kwargs:

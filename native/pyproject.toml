@@ -1,0 +1,12 @@
+[build-system]
+requires = ["maturin>=1.16,<2"]
+build-backend = "maturin"
+
+[project]
+name = "alda_native"
+version = "0.1.0"
+description = "Native (Rust) kernels of the ALDA placement optimizer; the Python code is the fallback."
+requires-python = ">=3.10"
+
+[tool.maturin]
+features = ["pyo3/extension-module"]

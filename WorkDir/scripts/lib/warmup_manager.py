@@ -25,6 +25,7 @@ from cost_evaluator import CostEvaluator
 from log_setup import get_logger
 
 DEBUG = False
+SPSA_PATIENCE = 5   # native SPSA: stop restarting after this many restarts in a row without a better result
 logger = get_logger(__name__, DEBUG)
 
 
@@ -144,6 +145,8 @@ class SPSAWarmup(WarmupStrategy):
     ungrouped individual blocks) — composite blocks share the same
     variants/main_bbox schema as regular blocks, so no pre-processing is needed.
     SA exits naturally when temperature converges; timeout_sec is the hard ceiling.
+    With the native SA (lib/native.py) a run takes milliseconds, so it restarts from new random
+    sequence pairs until timeout_sec or SPSA_PATIENCE restarts without a better result.
     """
 
     def __init__(self, timeout_sec: float = 10.0, sym_groups: list | None = None) -> None:
@@ -166,6 +169,8 @@ class SPSAWarmup(WarmupStrategy):
         # t0/trace unused: SPSA warmup tracing is out of v1
         # scope (see plan).
         import random
+        import time
+        import native
         from seqpair_topology import SequencePairTopology
         from placement_rules import mirror_anchors
         from sa_optimizer     import (
@@ -184,16 +189,21 @@ class SPSAWarmup(WarmupStrategy):
 
         anchors = mirror_anchors(valid_blocks, self._sym_groups, evaluator.has_rail_pins)
         topo = SequencePairTopology(valid_blocks, nets, sym_groups=self._sym_groups or None, anchors=anchors)
-        topo.seed(valid_blocks, mode="random")
-
-        initial_temp = calibrate_initial_temperature(topo, evaluator)
-
-        cfg = SAConfig(
-            initial_temp   = initial_temp,
-            timeout_sec    = self._timeout_sec,
-            max_iterations = 0,   # 0 → epoch_size × 200; SA exits when converged
-        )
-        result = SimulatedAnnealingOptimizer(topo, evaluator, cfg).run()
+        t_end = time.perf_counter() + self._timeout_sec
+        result, stale = None, 0
+        while result is None or (native.module() is not None and stale < SPSA_PATIENCE
+                                 and time.perf_counter() < t_end):
+            topo.seed(valid_blocks, mode="random")
+            cfg = SAConfig(
+                initial_temp   = calibrate_initial_temperature(topo, evaluator),
+                timeout_sec    = self._timeout_sec if result is None else max(t_end - time.perf_counter(), 1e-3),
+                max_iterations = 0,   # 0 → epoch_size × 200; SA exits when converged
+            )
+            run = SimulatedAnnealingOptimizer(topo, evaluator, cfg).run()
+            if result is None or run.best_cost < result.best_cost:
+                result, stale = run, 0
+            else:
+                stale += 1
 
         topo.restore_state(result.best_state)
         self._variant_map = topo.get_variant_map()
