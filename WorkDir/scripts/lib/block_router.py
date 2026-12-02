@@ -37,7 +37,8 @@ MOS structures (cc, mirror, single):
 - each block is also routed with every device rotated 180 deg (not cc); the smaller routed
   footprint wins. Rows, ring and block grow to hold the channels (structure_placer.ring_wrap).
 Resistor chains: met1 jumpers between neighbouring end pads (the series starts at segment 0's
-top pad), block pins = met2 on the free end pads.
+top pad), block pins = met2 on the free end pads. Matched resistors (not a chain): no jumpers,
+block pins on both end pads of each resistor.
 Every wire / via centreline is on the grid and every half width a grid multiple, so all
 edges are on grid even where a pin centre is not; spacing uses the bigger via landing.
 """
@@ -918,10 +919,15 @@ def _route_chain(pdk: dict, v: dict, members: list, external: set, ru: dict) -> 
     segs = [_slot_geom(pdk, v, s, by_id, "") for s in sorted(v["slots"], key=lambda s: s["x"])
             if s["block_id"] is not None]           # row-end dummy resistors stay unconnected
     pads = [tuple(q["groups"]["ends"]) for q in segs]
-    jumpers, (first, last) = chain_jumpers(pads)
     shapes, pins = [], []
-    ends = [(by_id[segs[0]["slot"]["block_id"]]["terminals"]["n1"], first),
-            (by_id[segs[-1]["slot"]["block_id"]]["terminals"]["n2"], last)]
+    if v["kind"] == "chain":
+        jumpers, (first, last) = chain_jumpers(pads)
+        ends = [(by_id[segs[0]["slot"]["block_id"]]["terminals"]["n1"], first),
+                (by_id[segs[-1]["slot"]["block_id"]]["terminals"]["n2"], last)]
+    else:       # matched resistors (one segment each): not joined, n1 on the top pad, n2 on the bottom
+        jumpers = []
+        ends = [(by_id[q["slot"]["block_id"]]["terminals"][t], p[k])
+                for q, p in zip(segs, pads) for t, k in (("n1", 1), ("n2", 0))]
     for i, j in enumerate(jumpers):
         a, b = segs[i]["slot"]["block_id"], segs[i + 1]["slot"]["block_id"]
         net = by_id[a]["terminals"]["n2"] if a != b else f"{a}.{i}"
