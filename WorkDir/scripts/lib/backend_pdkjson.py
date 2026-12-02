@@ -440,6 +440,10 @@ class Backend:
         self.top_ports, self.dnw_net = top_ports, deep_n_well_net(devices, top_ports, self.pdk)
         return top_ports, devices, hierarchy_map
 
+    def resume(self, data: dict) -> None:
+        """The deep n-well net .read() found (structures() needs it)."""
+        self.dnw_net = data["dnw_net"]
+
     def blocks(self, devices: list, top_ports: list, hierarchy_map: dict, seed: int) -> tuple:
         return _g012.generate_blocks(devices, self.pdk, top_ports, hierarchy_map, self.pdk_name)
 

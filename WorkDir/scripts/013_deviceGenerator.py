@@ -14,9 +14,10 @@ Back ends (BACKENDS, the only place that names them): gpdk090 -> lib/backend_gpd
 every WorkDir/pdk/<name>/pdk.json -> lib/backend_pdkjson.py. A new kind of PDK (e.g. another
 PCell source) is a new back-end module with the same interface and one line in BACKENDS.
 
-Standalone:  python 013_deviceGenerator.py <netlist> <seed> --pdk sky130 [--params f.json ...]
+Standalone:  python 013_deviceGenerator.py <netlist> <seed> [--pdk sky130] [--params f.json ...]
              [--sym-mode balanced] [--drop-unknown]      JSON on stdout (debugging only)
-Pipeline:    run(netlist_path, seed, pdk, params_paths, sym_mode, drop_unknown)
+Pipeline:    run(netlist_path, seed, pdk, params_paths, sym_mode, drop_unknown)   (pdk default gpdk090)
+             regroup(data, blocks, top_ports)    groups of some blocks of a run (021 rounds)
 """
 
 # =============================================================================
@@ -77,7 +78,19 @@ def drop_unbuilt(groups: list, blocks: list, unbuilt_ids: list, drop_unknown: bo
 # 5. ENTRY POINT
 # =============================================================================
 
-def run(netlist_path: str, seed: int, pdk: str, params_paths=(), sym_mode: str = "balanced",
+def regroup(data: dict, blocks: list, top_ports: list) -> list:
+    """Groups of some of a run's blocks ([C] + [D] again; 021's hierarchy rounds). top_ports: the
+    nets that leave these blocks. ValueError if the back end cannot build a group."""
+    pdk = data["generation_params"].get("pdk", GPDK090)
+    backend = BACKENDS.get(pdk, DEFAULT_BACKEND).Backend(pdk)
+    backend.resume(data)
+    sc, pconf = data["symmetry_constraints"], data["placement_config"]
+    groups, unbuilt = backend.structures(group_blocks(sc, blocks, pconf), blocks, sc, top_ports, pconf)
+    drop_unbuilt(groups, blocks, unbuilt, drop_unknown=False)
+    return groups
+
+
+def run(netlist_path: str, seed: int, pdk: str = GPDK090, params_paths=(), sym_mode: str = "balanced",
         drop_unknown: bool = False) -> dict:
     path = Path(netlist_path)
     if not path.exists():
@@ -124,7 +137,7 @@ def main_standalone() -> None:
     parser = argparse.ArgumentParser(description="Generate placement JSON from a SPICE netlist (one pass)")
     parser.add_argument("netlist", help="Path to SPICE netlist")
     parser.add_argument("seed", type=int, help="Seed")
-    parser.add_argument("--pdk", required=True, help=f"{GPDK090} or a folder under WorkDir/pdk/ (e.g. sky130)")
+    parser.add_argument("--pdk", default=GPDK090, help=f"{GPDK090} (default) or a folder under WorkDir/pdk/ (e.g. sky130)")
     parser.add_argument("--params", action="append", default=[],
                         help="JSON file of design parameter values (repeatable, later files win; pdk.json PDKs)")
     parser.add_argument("--sym-mode", default="balanced", choices=["matched", "balanced", "mirrored"],

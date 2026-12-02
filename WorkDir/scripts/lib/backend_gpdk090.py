@@ -12,6 +12,8 @@ Back-end interface (same in every back-end module):
   .structures(groups, blocks, sym_constraints, top_ports, placement_config)
                                               -> (groups, ids of groups it cannot build)
   .generation_params, .technology, .extras(instances)   -> output keys of this back end
+  .resume(data)                               state .read() keeps, taken from a run's output
+                                              (021 rebuilds groups per round without a netlist)
 """
 from __future__ import annotations
 
@@ -514,6 +516,9 @@ class Backend:
         if not devices:
             raise ValueError(f"No devices found in {path.name}")
         return top_ports, devices, hierarchy_map
+
+    def resume(self, data: dict) -> None:
+        """.read() keeps no state."""
 
     def blocks(self, devices: list, top_ports: list, hierarchy_map: dict, seed: int) -> tuple:
         return _load_011().wmi_generate_netlist_blocks(devices, self.tech_file, self.config, seed, top_ports,

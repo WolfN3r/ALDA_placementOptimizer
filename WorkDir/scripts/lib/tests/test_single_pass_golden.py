@@ -46,16 +46,15 @@ def _load(name: str, file: str):
     return mod
 
 
-g011 = _load("g011_golden", "011_netlisBlocksGenerator.py")
-g012 = _load("g012_golden", "012_pdkDeviceGenerator.py")
+g013 = _load("g013_golden", "013_deviceGenerator.py")
+import pdk_detect
 
 
 @functools.lru_cache(maxsize=None)
 def _generate(netlist: Path) -> dict:
-    """The only place that names the generators: Phase 4 changes this function and nothing else."""
-    if netlist.stem.startswith("sky"):
-        return g012.run(str(netlist), 42, pdk_name="sky130")
-    return g011.run(str(netlist), 42)
+    """The only place that names the generator: 013 with the PDK detected from the netlist (Phase 4)."""
+    pdk, _ = pdk_detect.detect(pdk_detect.models_in(netlist), _SCRIPTS.parent / "pdk")
+    return g013.run(str(netlist), 42, pdk=pdk)
 
 
 def _contract(data: dict, passive_pairs: set) -> dict:
