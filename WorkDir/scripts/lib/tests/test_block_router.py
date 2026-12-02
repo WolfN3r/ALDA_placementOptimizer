@@ -688,10 +688,10 @@ def test_r4_sky01_routed_blocks_same_net_spacing():
     import importlib.util
     from pathlib import Path
     scripts = Path(__file__).resolve().parents[2]
-    spec = importlib.util.spec_from_file_location("g012_r4", scripts / "012_pdkDeviceGenerator.py")
-    g012 = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(g012)
-    out = g012.run(str(scripts.parent / "#Netlists" / "sky01_ota1.sp"), 7, pdk_name="sky130")
+    spec = importlib.util.spec_from_file_location("g013_r4", scripts / "013_deviceGenerator.py")
+    g013 = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(g013)
+    out = g013.run(str(scripts.parent / "#Netlists" / "sky01_ota1.sp"), 7, pdk="sky130")
 
     def routed(o):
         if isinstance(o, dict):

@@ -162,8 +162,7 @@ def run(netlists: list[str], modes: list[str], warmups: list[str], tl: float, nr
         grb_seeds: int) -> tuple[list[dict], Path]:
     """Run the bench; returns all per-solve records (also streamed to the JSONL file) and the
     JSONL path."""
-    m011 = _load_script("011_netlisBlocksGenerator.py")
-    m012 = _load_script("012_pdkDeviceGenerator.py")
+    m013 = _load_script("013_deviceGenerator.py")
     m101 = _load_script("101_placementOptimizer.py")
     m101.TOPOLOGY, m101.OPTIMIZER, m101.RUN_MODE = "ILPTopology", "ILPOptimizer", ""
     m101.SAVE_COST_TRACE = False
@@ -191,8 +190,7 @@ def run(netlists: list[str], modes: list[str], warmups: list[str], tl: float, nr
             path = next(NETLIST_DIR.glob(net + "_*.sp"))
             sky = net.startswith("sky")
             for mode in modes:
-                data = (m012.run(str(path), NETLIST_SEED, SKY_PDK, (), mode) if sky
-                        else m011.run(str(path), NETLIST_SEED, sym_mode=mode))
+                data = m013.run(str(path), NETLIST_SEED, SKY_PDK if sky else "gpdk090", (), mode)
                 for wu in warmups:
                     nostart = wu == "nostart"
                     m101.WARMUP_N_RUNS = 0 if nostart else nruns

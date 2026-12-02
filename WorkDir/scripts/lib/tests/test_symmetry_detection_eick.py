@@ -18,12 +18,11 @@ from pathlib import Path
 
 import pytest
 
+import backend_gpdk090
+from netlist_blocks import POWER_ALIASES
 from symmetry_detector import detect_symmetries
 
 _SCRIPTS = Path(__file__).resolve().parents[2]
-_spec = importlib.util.spec_from_file_location("g011", _SCRIPTS / "011_netlisBlocksGenerator.py")
-g011 = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(g011)
 
 _NETLISTS = _SCRIPTS.parent / "#Netlists"
 
@@ -38,11 +37,11 @@ mi2 inet g s b nmos w=1 l=0.1
 # ── helpers ───────────────────────────────────────────────────────────────────
 
 def _run_file(path):
-    ports, devs, _ = g011.parse_and_flatten(str(path))
+    ports, devs, _ = backend_gpdk090.parse_and_flatten(str(path))
     devs = [dict(d, block_id=i) for i, d in enumerate(devs)]
     nets = {n for d in devs for n in d["terminals"].values() if n}
-    power = {n for n in nets if n.lower() in g011.POWER_ALIASES}
-    signal = {p for p in ports if p.lower() not in g011.POWER_ALIASES}
+    power = {n for n in nets if n.lower() in POWER_ALIASES}
+    signal = {p for p in ports if p.lower() not in POWER_ALIASES}
     return detect_symmetries(devs, signal, power), {d["block_id"]: d for d in devs}
 
 

@@ -1,5 +1,5 @@
 """
-012_pdkDeviceGenerator + lib/spice_parser + lib/pcell (sky130 via WorkDir/pdk/sky130/pdk.json).
+013_deviceGenerator + lib/backend_pdkjson + lib/spice_parser + lib/pcell (sky130 via WorkDir/pdk/sky130/pdk.json).
 
 Sources of expected values:
   [GDS]  bboxes measured in 05_miller_ota_tutorial/layout_klayout/miller_ota.gds
@@ -17,15 +17,16 @@ from pathlib import Path
 
 import pytest
 
+import backend_pdkjson
 import hierarchy_builder
 import pcell
 from spice_parser import eval_expr
 
 _SCRIPTS = Path(__file__).resolve().parents[2]
 _DATA = Path(__file__).resolve().parent / "data"
-_spec = importlib.util.spec_from_file_location("g012", _SCRIPTS / "012_pdkDeviceGenerator.py")
-g012 = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(g012)
+_spec = importlib.util.spec_from_file_location("g013", _SCRIPTS / "013_deviceGenerator.py")
+g013 = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(g013)
 
 PDK = pcell.load_pdk("sky130")
 NFET, PFET = "sky130_fd_pr__nfet_01v8", "sky130_fd_pr__pfet_01v8"
@@ -60,7 +61,7 @@ def test_eval_expr(text, env, expected):
 
 def test_parse_miller_sized_netlist():
     # [NET] 18 device lines; xschem writes both mult= and m= (same value).
-    _, devs, _ = g012.netlist_devices(_DATA / "miller_ota_sized.spice", PDK, {})
+    _, devs, _ = backend_pdkjson.netlist_devices(_DATA / "miller_ota_sized.spice", PDK, {})
     d = _by_inst(devs)
     assert len(devs) == 18
     m1 = d["xm1"]
@@ -79,7 +80,7 @@ def test_parse_miller_sized_netlist():
 def test_parse_ota1_with_params_file():
     # [NET]+[PAR] 25 device lines (21 FETs, 2 res_high_po_0p69, 2 MIM caps);
     # copies are expressions of result.json values.
-    _, devs, _ = g012.netlist_devices(_DATA / "ota1.spice", PDK, _ota1_params())
+    _, devs, _ = backend_pdkjson.netlist_devices(_DATA / "ota1.spice", PDK, _ota1_params())
     d = _by_inst(devs)
     assert len(devs) == 25
     assert d["xm9"]["copies"] == 22                  # 2*nint(21.263/2)
@@ -107,7 +108,7 @@ XM1 d g s b sky130_fd_pr__nfet_01v8 W={WU} L=0.5 nf=1 m=3
 X1 a b c VSS unit WU={WN*2} m=2
 .ends
 """)
-    _, devs, hier = g012.netlist_devices(f, PDK, {})
+    _, devs, hier = backend_pdkjson.netlist_devices(f, PDK, {})
     assert len(devs) == 1
     dev = devs[0]
     assert dev["inst"] == "x1.xm1"
@@ -147,7 +148,7 @@ def test_pcell_params_snap_to_grid():
 def test_copy_array_footprint():
     # [HAND] 12 copies of M7 (1.375 x 2.865) as 2 rows x 6 cols, gap x 0.02, y 0.2:
     # W = 6*1.375 + 5*0.02 = 8.35, H = 2*2.865 + 1*0.2 = 5.93
-    assert g012.copy_array(1.375, 2.865, 2, 6, 0.02, 0.2) == (pytest.approx(8.35), pytest.approx(5.93))
+    assert backend_pdkjson.copy_array(1.375, 2.865, 2, 6, 0.02, 0.2) == (pytest.approx(8.35), pytest.approx(5.93))
 
 
 def test_copy_variants_factorizations():
@@ -156,7 +157,7 @@ def test_copy_variants_factorizations():
     #   rows 3: 5.56 x 8.995 (AR 0.62)          rows 4: 4.165 x 12.06 (AR 0.345)
     #   rows 6: 2.77 x 18.19 (AR 0.15, out)     rows 12: AR 0.04 (out)
     # Closest to square (max/min): rows 2 (1.41) < rows 3 (1.62) < rows 4 (2.90).
-    v = g012.copy_variants(1.375, 2.865, 12, 0.02, 0.2)
+    v = backend_pdkjson.copy_variants(1.375, 2.865, 12, 0.02, 0.2)
     assert [x["layout"]["rows"] for x in v] == [2, 3, 4]
     assert [x["is_used"] for x in v] == [True, False, False]
     assert v[0]["main_bbox"]["x_max"] == pytest.approx(8.35) and v[0]["main_bbox"]["y_max"] == pytest.approx(5.93)
@@ -165,9 +166,9 @@ def test_copy_variants_factorizations():
 def test_copy_variants_prime_and_single():
     # [HAND] 7 copies: rows 1 -> 9.745 x 2.865 (AR 3.40, in), rows 7 -> 1.375 x 21.255
     # (AR 0.065, out). 1 copy -> the unit itself.
-    v7 = g012.copy_variants(1.375, 2.865, 7, 0.02, 0.2)
+    v7 = backend_pdkjson.copy_variants(1.375, 2.865, 7, 0.02, 0.2)
     assert [(x["layout"]["rows"], x["layout"]["cols"]) for x in v7] == [(1, 7)]
-    v1 = g012.copy_variants(1.375, 2.865, 1, 0.02, 0.2)
+    v1 = backend_pdkjson.copy_variants(1.375, 2.865, 1, 0.02, 0.2)
     assert len(v1) == 1 and v1[0]["main_bbox"]["x_max"] == pytest.approx(1.375)
 
 
@@ -193,7 +194,7 @@ XMN out in vss vss sky130_fd_pr__nfet_01v8 W=1 L=0.15 nf=1 m=1
 XMP out in vdd vdd sky130_fd_pr__pfet_01v8 W=2 L=0.15 nf=1 m=1
 .ends
 """)
-    ports, devs, _ = g012.netlist_devices(f, PDK, {})
+    ports, devs, _ = backend_pdkjson.netlist_devices(f, PDK, {})
     devs = [dict(d, block_id=i) for i, d in enumerate(devs)]
     r = detect_symmetries(devs, {"in", "out"}, {"vdd", "vss"})
     name = {d["block_id"]: d["inst"] for d in devs}
@@ -208,7 +209,7 @@ def test_run_miller_end_to_end():
     # supply -> netlist dummies, dropped (placement dummies are added after
     # placement) -> 13 blocks. find_passive_arrays lists every remaining
     # passive as a cluster: C1, R1A..R1D, each alone.
-    out = g012.run(str(_DATA / "miller_ota_sized.spice"), 1, pdk_name="sky130")
+    out = g013.run(str(_DATA / "miller_ota_sized.spice"), 1, pdk="sky130")
     blocks = out["blocks"]
     assert out["technology"] == "sky130A"
     assert len(blocks) == 13
@@ -225,7 +226,7 @@ def test_run_miller_end_to_end():
 def test_run_ota1_end_to_end():
     # [NET]+[PAR] 25 devices; the two caps and the two resistors each sit on
     # different nets -> nothing collapses.
-    out = g012.run(str(_DATA / "ota1.spice"), 1, pdk_name="sky130",
+    out = g013.run(str(_DATA / "ota1.spice"), 1, pdk="sky130",
                    params_paths=[str(_DATA / "ota1_params.json")])
     blocks = out["blocks"]
     assert len(blocks) == 25

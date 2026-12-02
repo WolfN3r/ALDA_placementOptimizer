@@ -18,6 +18,7 @@ _NETLISTS = _SCRIPTS.parent / "#Netlists"
 sys.path.insert(0, str(_SCRIPTS.parent / "viewer"))
 
 import json_loader  # noqa: E402
+import backend_gpdk090  # noqa: E402
 
 
 def _load(name: str, file: str):
@@ -27,7 +28,6 @@ def _load(name: str, file: str):
     return mod
 
 
-g011 = _load("g011", "011_netlisBlocksGenerator.py")
 
 
 def test_subckt_call_without_x_prefix_is_expanded():
@@ -35,7 +35,7 @@ def test_subckt_call_without_x_prefix_is_expanded():
     cause: 011 dispatched on the first letter only, so `r...` lines naming a .subckt
     went to the resistor parser and `i...` lines were dropped."""
     instances: dict = {}
-    _, devices, _ = g011.parse_and_flatten(str(_NETLISTS / "m05_ctdsm_top.sp"), instances)
+    _, devices, _ = backend_gpdk090.parse_and_flatten(str(_NETLISTS / "m05_ctdsm_top.sp"), instances)
     insts = {d["inst"] for d in devices}
     # [NET]
     assert instances["rr1"] == "rr1"

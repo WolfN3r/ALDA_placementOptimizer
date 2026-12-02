@@ -1,6 +1,6 @@
 """
 Netlist → block-JSON helpers shared by the netlist-driven block generators
-(011_netlisBlocksGenerator, 012_pdkDeviceGenerator): net classes, the
+(lib/backend_gpdk090, lib/backend_pdkjson of 013_deviceGenerator): net classes, the
 "netlist" section, pin labels, parallel-passive collapsing, placement_config.
 """
 from __future__ import annotations

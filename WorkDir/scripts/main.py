@@ -25,7 +25,7 @@ import pdk_detect
 # CONFIGURATION  (edit here — CLI args override these when provided)
 # =============================================================================
 SEED       =  42    # random seed passed to every script
-NUM_BLOCKS = 15    # number of transistor blocks to generate
+NUM_BLOCKS = 15    # number of devices of the random netlist (runs without --netlist)
 
 SAVE_FILES = True  # False → run without writing any files to disk
 VERSION    = "v01" # json structure version tag (see testFiles_naming.md)
@@ -65,7 +65,7 @@ def _save(data: dict, script_id: str, version: str = VERSION) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="ALDA placement optimizer hub")
     parser.add_argument("--seed",       type=int, default=SEED,       help="Random seed (default: %(default)s)")
-    parser.add_argument("--num-blocks", type=int, default=NUM_BLOCKS, help="Number of transistor blocks, ignored when --netlist is given (default: %(default)s)")
+    parser.add_argument("--num-blocks", type=int, default=NUM_BLOCKS, help="Devices of the random gpdk090 netlist (001), ignored when --netlist is given (default: %(default)s)")
     parser.add_argument("--netlist",    default="",  help="Path to a SPICE .sp netlist; activates netlist-driven block generation (013)")
     parser.add_argument("--run-mode",   default="exhaustive",         choices=["random", "exhaustive", "user"],
                         help="Solver selection mode (default: %(default)s)")
@@ -78,7 +78,8 @@ if __name__ == "__main__":
                         choices=["matched", "balanced", "mirrored"],
                         help="Symmetry constraint aggressiveness for netlist-driven runs (default: %(default)s)")
     parser.add_argument("--random-sizes", dest="random_sizes", action="store_true", default=False,
-                        help="With --netlist: randomize device sizes instead of using real netlist values (default: use real sizes)")
+                        help="With --netlist: random device sizes, equal within a group, instead of the netlist's (gpdk090 only; "
+                             "always on without --netlist)")
     parser.add_argument("--pdk", default="",
                         help="With --netlist: PDK folder under WorkDir/pdk/ (e.g. sky130) or gpdk090; "
                              "default: picked from the netlist's device models")
@@ -111,35 +112,25 @@ if __name__ == "__main__":
     version    = args.version
 
     # --- Stage 1: block generation ---
-    if args.netlist:
-        models = pdk_detect.models_in(args.netlist)
-        pdk_name, _ = pdk_detect.detect(models, _PDK_ROOT, args.pdk)
-    if args.netlist and args.random_sizes and pdk_name == pdk_detect.GPDK090:
-        # random sizes: 011 until 013 has step [R] (single_pass_device_generation.md D5)
-        gen = _load_script("011_netlisBlocksGenerator.py")
-        blocks_data: dict = gen.run(args.netlist, seed, sym_mode=args.sym_mode, random_sizes=True)
-        script_id_gen = "011"
-    elif args.netlist:
-        gen = _load_script("013_deviceGenerator.py")
-        blocks_data: dict = gen.run(args.netlist, seed, pdk=pdk_name, params_paths=args.params,
-                                     sym_mode=args.sym_mode, drop_unknown=args.drop_unknown)
-        script_id_gen = "013"
-    else:
-        gen = _load_script("001_L1blocksGenerator.py")
-        blocks_data: dict = gen.run(num_blocks, seed)
-        script_id_gen = "001"
-
-    if args.netlist:
-        pdk_detect.check_blocks(blocks_data, models, args.drop_unknown)
+    if not args.netlist:
+        args.netlist = str(_load_script("001_netlistGenerator.py").run(num_blocks, seed))
+        args.random_sizes = True
+    models = pdk_detect.models_in(args.netlist)
+    pdk_name, _ = pdk_detect.detect(models, _PDK_ROOT, args.pdk)
+    gen = _load_script("013_deviceGenerator.py")
+    blocks_data: dict = gen.run(args.netlist, seed, pdk=pdk_name, params_paths=args.params,
+                                 sym_mode=args.sym_mode, drop_unknown=args.drop_unknown,
+                                 random_sizes=args.random_sizes)
+    script_id_gen = "013"
+    pdk_detect.check_blocks(blocks_data, models, args.drop_unknown)
 
     if SAVE_FILES:
         _save(blocks_data, script_id_gen, version)
 
-    # --- Stage 1b: hierarchy rounds (netlist runs only) ---
-    if args.netlist:
-        blocks_data = _load_script("021_hierarchyOrder.py").run(blocks_data)
-        if SAVE_FILES:
-            _save(blocks_data, "021", version)
+    # --- Stage 1b: hierarchy rounds ---
+    blocks_data = _load_script("021_hierarchyOrder.py").run(blocks_data)
+    if SAVE_FILES:
+        _save(blocks_data, "021", version)
 
     # --- Stage 2: Placement optimization ---
     opt = _load_script("101_placementOptimizer.py")

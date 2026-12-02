@@ -42,7 +42,7 @@ def _load(name, path):
     return mod
 
 
-g012 = _load("g012_rings", _SCRIPTS / "012_pdkDeviceGenerator.py")
+g013 = _load("g013_rings", _SCRIPTS / "013_deviceGenerator.py")
 export_gds = _load("export_gds_rings", _WORKDIR / "pdk" / "export_gds.py")
 
 PDK = pcell.load_pdk("sky130")
@@ -79,7 +79,7 @@ def _run(text, tmp_path_factory):
     if text not in _CACHE:
         f = tmp_path_factory.mktemp("rings") / "n.spice"
         f.write_text(text)
-        _CACHE[text] = g012.run(str(f), 1)
+        _CACHE[text] = g013.run(str(f), 1, pdk="sky130")
     return _CACHE[text]
 
 
@@ -257,7 +257,7 @@ def test_t11_final_placement_keeps_every_ring_gap(netlist, pair):
     if pair[1] == "ILPOptimizer":
         pytest.importorskip("gurobipy")
     if netlist not in _CACHE:
-        _CACHE[netlist] = g012.run(str(_WORKDIR / "#Netlists" / f"{netlist}.sp"), 1)
+        _CACHE[netlist] = g013.run(str(_WORKDIR / "#Netlists" / f"{netlist}.sp"), 1, pdk="sky130")
     data, o101 = _CACHE[netlist], _o101()
     o101.TOPOLOGY, o101.OPTIMIZER = pair
     random.seed(0)
@@ -345,7 +345,7 @@ def test_t12_two_supplies_is_an_error(tmp_path):
     f = tmp_path / "n.spice"
     f.write_text(NSF_TWO_SUPPLIES)
     with pytest.raises(ValueError, match="(?i)vdd.*vdda|vdda.*vdd"):
-        g012.run(str(f), 1)
+        g013.run(str(f), 1, pdk="sky130")
 
 
 def test_t12_block_next_to_a_deep_n_well():
@@ -360,7 +360,7 @@ def test_t14_no_variant_farther_than_15um_from_its_ring():
     # Regression OPEN-043: devices > 15 µm from the ring tap. [RULE] LU.2 / LU.3: every point of an
     # opening is within 15 of the ring when its shorter side is ≤ 30. sky01 group of 4 variants
     # (openings 26.9 x 55.3, 21.3 x 77.3, 46.1 x 27.5, 35.3 x 38.6 before): the last one goes.
-    data = g012.run(str(_WORKDIR / "#Netlists" / "sky01_ota1.sp"), 1)
+    data = g013.run(str(_WORKDIR / "#Netlists" / "sky01_ota1.sp"), 1, pdk="sky130")
     side = lambda v: min(v["guard_ring"]["opening"][f"{a}_max"] - v["guard_ring"]["opening"][f"{a}_min"] for a in "xy")
     seen = 0
     for g in data["groups"]:

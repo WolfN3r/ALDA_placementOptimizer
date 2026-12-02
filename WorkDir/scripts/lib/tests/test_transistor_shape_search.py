@@ -1,7 +1,7 @@
 """
 Unit tests for the free-num_fingers MOSFET shape search
-(001_L1blocksGenerator.wmi_search_transistor_shape / wmi_search_unit_cell)
-and its integration with 011_netlisBlocksGenerator.
+(lib/block_shapes.wmi_search_transistor_shape / wmi_search_unit_cell)
+and its integration with 013_deviceGenerator (gpdk090).
 
 Regression context: the netlist's own num_fingers was previously used as-is
 to fold a transistor into (rows, cols), which for small/prime num_fingers
@@ -31,7 +31,8 @@ def _load_module(filename: str, name: str):
 
 @pytest.fixture(scope="module")
 def gen001():
-    return _load_module("001_L1blocksGenerator.py", "gen001_test")
+    import block_shapes
+    return block_shapes
 
 
 @pytest.fixture(scope="module")
@@ -84,15 +85,15 @@ def test_variants_span_the_full_configured_interval(gen001, tech_file):
     assert len(set(ars)) == len(ars), "no duplicate shapes expected among the 8 picks"
 
 
-# --- Integration: 011_netlisBlocksGenerator on a real netlist ---------------
+# --- Integration: 013_deviceGenerator on a real netlist ---------------
 
 _NETLIST = _SCRIPTS_DIR.parent / "#Netlists" / "m03_ota2.sp"
 
 
 @pytest.mark.skipif(not _NETLIST.exists(), reason="sample netlist not present")
 def test_real_netlist_mosfet_blocks_reach_configured_band():
-    gen011 = _load_module("011_netlisBlocksGenerator.py", "gen011_test")
-    result = gen011.run(str(_NETLIST), seed=42, sym_mode="aggressive", random_sizes=False)
+    gen013 = _load_module("013_deviceGenerator.py", "gen013_test")
+    result = gen013.run(str(_NETLIST), seed=42, sym_mode="aggressive", random_sizes=False)
 
     cfg = json.loads((_PDK_DIR / "generation_config.json").read_text())
     ar_cfg = cfg["generation_params"]["mosfet_variant_aspect_ratio"]
@@ -118,8 +119,8 @@ def test_real_netlist_composite_groups_are_reasonably_square():
     fixed '1 row x num_fingers cols' shape using the newly-searched (large)
     num_fingers produced groups with AR in the thousands. Composited groups
     should stay within a generous but bounded roundness after the fix."""
-    gen011 = _load_module("011_netlisBlocksGenerator.py", "gen011_test")
-    result = gen011.run(str(_NETLIST), seed=42, sym_mode="aggressive", random_sizes=False)
+    gen013 = _load_module("013_deviceGenerator.py", "gen013_test")
+    result = gen013.run(str(_NETLIST), seed=42, sym_mode="aggressive", random_sizes=False)
 
     checked = 0
     for g in result["groups"]:

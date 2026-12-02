@@ -30,8 +30,7 @@ def _load(name: str, file: str):
     return mod
 
 
-g011 = _load("g011", "011_netlisBlocksGenerator.py")
-g012 = _load("g012", "012_pdkDeviceGenerator.py")
+g013 = _load("g013", "013_deviceGenerator.py")
 g021 = _load("g021", "021_hierarchyOrder.py")
 
 
@@ -83,7 +82,7 @@ def test_policy_is_editable():
 
 @pytest.fixture(scope="module")
 def sky20():
-    return g021.run(g012.run(str(_NETLISTS / "sky20_ina_2opamp.sp"), 42, pdk_name="sky130"))
+    return g021.run(g013.run(str(_NETLISTS / "sky20_ina_2opamp.sp"), 42, pdk="sky130"))
 
 
 def test_sky20_bias_mirror_split(sky20):
@@ -100,12 +99,12 @@ def test_sky20_bias_mirror_split(sky20):
 # --- 11. digital groups across instances are split [D10] ------------------------------------
 
 def test_sky21_nor_latch_and_a08_nand_split():
-    sky21 = g021.run(g012.run(str(_NETLISTS / "sky21_sar_comparator.sp"), 42, pdk_name="sky130"))
+    sky21 = g021.run(g013.run(str(_NETLISTS / "sky21_sar_comparator.sp"), 42, pdk="sky130"))
     own = {b: o for b, o in sky21["hierarchy"]["block_owner"].items()}
     inst = {str(b["block_id"]): b["inst"] for b in sky21["blocks"]}
     assert {inst[b]: o for b, o in own.items() if inst[b].startswith("x4.")} == \
         {i: i.rsplit(".", 1)[0] for i in inst.values() if i.startswith("x4.")}
-    a08 = g021.run(g011.run(str(_NETLISTS / "a08_comparator1.sp"), 42))
+    a08 = g021.run(g013.run(str(_NETLISTS / "a08_comparator1.sp"), 42))
     inst = {str(b["block_id"]): b["inst"] for b in a08["blocks"]}
     assert {inst[b]: o for b, o in a08["hierarchy"]["block_owner"].items() if ".xi2." in inst[b]} == \
         {i: i.rsplit(".", 1)[0] for i in inst.values() if ".xi2." in i}
@@ -114,8 +113,8 @@ def test_sky21_nor_latch_and_a08_nand_split():
 # --- 13. flat netlists: generators unchanged [GOLD] -----------------------------------------
 
 @pytest.mark.parametrize("name, make", [
-    ("a11", lambda: g011.run(str(_NETLISTS / "a11_five_transistor_ota.sp"), 42)),
-    ("sky01", lambda: g012.run(str(_NETLISTS / "sky01_ota1.sp"), 42, pdk_name="sky130")),
+    ("a11", lambda: g013.run(str(_NETLISTS / "a11_five_transistor_ota.sp"), 42)),
+    ("sky01", lambda: g013.run(str(_NETLISTS / "sky01_ota1.sp"), 42, pdk="sky130")),
 ])
 def test_flat_netlist_groups_equal_master(name, make):
     gold = json.loads((_DATA / f"golden_flat_{name}.json").read_text())

@@ -36,8 +36,7 @@ def _load(name, file):
     return mod
 
 
-g011 = _load("g011_bulk", "011_netlisBlocksGenerator.py")
-g012 = _load("g012_bulk", "012_pdkDeviceGenerator.py")
+g013 = _load("g013_bulk", "013_deviceGenerator.py")
 
 PDK = pcell.load_pdk("sky130")
 NWELL_GAP = 1.27       # [PDK] nwell.2a
@@ -156,13 +155,13 @@ mn2 vout x1 VSSA VSSA nmos_rvt W=2 Nf=2 M=2
 _CACHE = {}
 
 
-def _run(gen, text, tmp_path_factory):
-    """011 / 012 run on an inline netlist; cached per (generator, netlist)."""
-    key = (gen.__name__, text)
+def _run(pdk, text, tmp_path_factory):
+    """013 run on an inline netlist; cached per (pdk, netlist)."""
+    key = (pdk, text)
     if key not in _CACHE:
-        f = tmp_path_factory.mktemp("bulk") / ("n.sp" if gen is g011 else "n.spice")
+        f = tmp_path_factory.mktemp("bulk") / ("n.sp" if pdk == "gpdk090" else "n.spice")
         f.write_text(text)
-        _CACHE[key] = gen.run(str(f), 1)
+        _CACHE[key] = g013.run(str(f), 1, pdk=pdk)
     return _CACHE[key]
 
 
@@ -241,7 +240,7 @@ def _centre(box):
 def test_b1_cascode_mirror_wells_012(tmp_path_factory):
     # [NET] mp1/mp2 bulk vdd, mp3 bulk n1, mp4 bulk n2; [R1][R3] one group, three wells;
     # [R5] n1/n2 are the sources of the symmetric pair mp3/mp4 → mirrored wells
-    d = _run(g012, C1, tmp_path_factory)
+    d = _run("sky130", C1, tmp_path_factory)
     g = _group_of(d, {"xmp1", "xmp2", "xmp3", "xmp4"})
     by_bulk, mirrors = _wells(d, g)
     assert by_bulk == {"vdd": {"xmp1", "xmp2"}, "n1": {"xmp3"}, "n2": {"xmp4"}}
@@ -254,7 +253,7 @@ def test_b1_cascode_mirror_wells_012(tmp_path_factory):
 
 def test_b1_cascode_mirror_wells_011(tmp_path_factory):
     # [D2] the wells key is built on the gpdk090 path too (no rings there)
-    d = _run(g011, C1_GPDK, tmp_path_factory)
+    d = _run("gpdk090", C1_GPDK, tmp_path_factory)
     g = _group_of(d, {"mp1", "mp2", "mp3", "mp4"})
     by_bulk, mirrors = _wells(d, g)
     assert by_bulk == {"vdda": {"mp1", "mp2"}, "n1": {"mp3"}, "n2": {"mp4"}}
@@ -265,7 +264,7 @@ def test_b1_cascode_mirror_wells_011(tmp_path_factory):
 
 def test_b2_all_vdd_one_well(tmp_path_factory):
     # [NET] every bulk on vdd → [R1] one well, one ring tied to vdd, all 8 copies (4 × m=2) inside
-    d = _run(g012, C2, tmp_path_factory)
+    d = _run("sky130", C2, tmp_path_factory)
     g = _group_of(d, {"xmp1", "xmp2", "xmp3", "xmp4"})
     by_bulk, mirrors = _wells(d, g)
     assert by_bulk == {"vdd": {"xmp1", "xmp2", "xmp3", "xmp4"}} and mirrors == set()
@@ -280,7 +279,7 @@ def test_b2_all_vdd_one_well(tmp_path_factory):
 
 def test_b3_dp_shared_tail_well(tmp_path_factory):
     # [NET] mp1, mp2 bulk tail → one well tied to tail; mp5 bulk vdd stays in its own vdd ring
-    d = _run(g012, C3, tmp_path_factory)
+    d = _run("sky130", C3, tmp_path_factory)
     g = _group_of(d, {"xmp1", "xmp2"})
     by_bulk, _ = _wells(d, g)
     assert by_bulk == {"tail": {"xmp1", "xmp2"}}
@@ -296,7 +295,7 @@ def test_b3_dp_shared_tail_well(tmp_path_factory):
 def test_b4_bulk_driven_dp_detected(tmp_path_factory):
     # [NET] same gate vbg, same source tail, bulks vinp / vinn → a bulk-driven dp; the input
     # nets are a symmetric net pair and mp1/mp2 a symmetric device pair
-    d = _run(g011, C4_GPDK, tmp_path_factory)
+    d = _run("gpdk090", C4_GPDK, tmp_path_factory)
     sc, name = d["symmetry_constraints"], _names(d)
     bulk_dp = [bb for bb in sc["building_blocks"] if bb["type"] == "dp" and bb.get("bulk_driven")]
     assert len(bulk_dp) == 1
@@ -309,7 +308,7 @@ def test_b4_bulk_driven_dp_detected(tmp_path_factory):
 
 def test_b4_bulk_driven_dp_wells(tmp_path_factory):
     # [R1][R5] two wells vinp | vinn, mirrored, each device in its own well
-    d = _run(g012, C4, tmp_path_factory)
+    d = _run("sky130", C4, tmp_path_factory)
     g = _group_of(d, {"xmp1", "xmp2"})
     by_bulk, mirrors = _wells(d, g)
     assert by_bulk == {"vinp": {"xmp1"}, "vinn": {"xmp2"}}
@@ -321,7 +320,7 @@ def test_b4_bulk_driven_dp_wells(tmp_path_factory):
 
 def test_b5_ota_dp_unchanged_load_split(tmp_path_factory):
     # [NET] dp bulks vss → one well; load as B1 with p1 / p2; both on the dp's axis
-    d = _run(g012, C6, tmp_path_factory)
+    d = _run("sky130", C6, tmp_path_factory)
     dp = _group_of(d, {"xmn1", "xmn2"})
     assert _wells(d, dp)[0] == {"vss": {"xmn1", "xmn2"}}
     load = _group_of(d, {"xmp1", "xmp2", "xmp3", "xmp4"})
@@ -339,7 +338,7 @@ def test_b6_one_sided_dp_bulk_is_error_012(tmp_path):
     f = tmp_path / "e1.spice"
     f.write_text(DP_ONE_SIDED)
     with pytest.raises(ValueError) as e:
-        g012.run(str(f), 1)
+        g013.run(str(f), 1, pdk="sky130")
     msg = e.value.args[0].lower()
     assert all(s in msg for s in ("xmp1", "xmp2", "tail", "vdd"))
 
@@ -349,7 +348,7 @@ def test_b6_one_sided_dp_bulk_is_error_011(tmp_path):
     f = tmp_path / "e1g.sp"
     f.write_text(DP_ONE_SIDED_GPDK)
     with pytest.raises(ValueError) as e:
-        g011.run(str(f), 1)
+        g013.run(str(f), 1)
     msg = e.value.args[0].lower()
     assert all(s in msg for s in ("mp1", "mp2", "tail", "vdda"))
 
@@ -358,7 +357,7 @@ def test_b6_one_sided_dp_bulk_is_error_011(tmp_path):
 
 def test_b7_instance_order_does_not_change_wells(tmp_path_factory):
     # [R1] wells and ties follow the bulk nets, not the first member (today: _rail(mem[0]))
-    a, b = _run(g012, C1, tmp_path_factory), _run(g012, C1_REVERSED, tmp_path_factory)
+    a, b = _run("sky130", C1, tmp_path_factory), _run("sky130", C1_REVERSED, tmp_path_factory)
     members = {"xmp1", "xmp2", "xmp3", "xmp4"}
     ga, gb = _group_of(a, members), _group_of(b, members)
     assert _wells(a, ga) == _wells(b, gb)
@@ -372,7 +371,7 @@ def test_b8_stack_with_different_bulks_not_merged(tmp_path_factory, caplog):
     # [R8] mp1 (bulk VDDA) and mp2 (bulk mid) share gate vin and the 2-connection net mid:
     # equal bulks would merge them; different bulks → two logical devices + a warning
     with caplog.at_level(logging.WARNING):
-        d = _run(g011, STACK_GPDK, tmp_path_factory)
+        d = _run("gpdk090", STACK_GPDK, tmp_path_factory)
     sc, name = d["symmetry_constraints"], _names(d)
     logical = [{name[b] for b in ld} for ld in sc["logical_devices"]]
     assert {"mp1"} in logical and {"mp2"} in logical
@@ -389,7 +388,7 @@ def test_b8_stack_with_different_bulks_not_merged(tmp_path_factory, caplog):
 def test_b9_mirrored_well_geometry(tmp_path_factory, text, members, pair):
     # [R5] mirrored wells: equal size, mirror images about the group's vertical axis (x = W/2),
     # same height level; [R7][PDK] differently tied n-wells ≥ 1.27 µm apart
-    d = _run(g012, text, tmp_path_factory)
+    d = _run("sky130", text, tmp_path_factory)
     g = _group_of(d, members)
     for v in g["matching_variants"]:
         rings = {r["tie"].lower(): r for r in _rings(v)}
@@ -425,7 +424,7 @@ def test_b11_pipeline_places_multi_well_block(tmp_path_factory, text, members, w
     o101.RUN_MODE = ""
     o101.TOPOLOGY, o101.OPTIMIZER = "BStarTopology", "SimulatedAnnealingOptimizer"
 
-    data = _run(g012, text, tmp_path_factory)
+    data = _run("sky130", text, tmp_path_factory)
     g = _group_of(data, members)
     random.seed(0)
     out = o101.run(copy.deepcopy(data))
@@ -463,6 +462,6 @@ def test_b10_nmos_own_bulk_gets_a_deep_n_well(tmp_path):
     # n-well, its p-ring on its own bulk (details: test_sky_rings_spacing T12)
     f = tmp_path / "e2.spice"
     f.write_text(NMOS_OWN_BULK)
-    d = g012.run(str(f), 1)
+    d = g013.run(str(f), 1, pdk="sky130")
     v = next(v for v in _group_of(d, {"xmn1"})["matching_variants"] if v["is_used"])
     assert {r["ring"]: r["tie"].lower() for r in v["guard_rings"]} == {"p_ring": "vout", "dnw_frame": "vdd"}

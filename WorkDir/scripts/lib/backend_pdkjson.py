@@ -2,7 +2,7 @@
 pdk.json back end of the one-pass generator (013_deviceGenerator.py), for every PDK folder
 WorkDir/pdk/<name>/pdk.json: devices from the netlist through lib/spice_parser and the model
 table in pdk.json (012's netlist_devices), blocks from the PCell footprints (lib/pcell; 012's
-block generator until 012 is removed, D1), and a structure for every group (from 012):
+block generator), and a structure for every group (from 012):
 every active MOS group, sensitive single transistor and resistor chain as rows of PCells in a
 tight guard ring (lib/structure_placer), routed inside it (lib/block_router); digital gates (by
 topology_type) as standard-cell rows; matched passive groups (all res or all cap, one model and
@@ -13,8 +13,9 @@ Back-end interface: see lib/backend_gpdk090.py.
 """
 from __future__ import annotations
 
-import importlib.util
 import itertools
+import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -22,10 +23,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from log_setup         import get_logger
 from hierarchy_builder import _PROXIMITY_TAGS
-from netlist_blocks    import POWER_ALIASES
+from netlist_blocks    import (POWER_ALIASES, build_netlist_json, classify_nets,
+                               collapse_passive_arrays, pin_assignment_for)
+from symmetry_detector import detect_symmetries
 from spice_parser      import parse_netlist
 import block_router
+import block_shapes
 import pcell
+import pin_access
 import structure_placer
 
 # =============================================================================
@@ -33,11 +38,12 @@ import structure_placer
 # =============================================================================
 DEBUG = False
 
-_GEN012 = Path(__file__).parents[1] / "012_pdkDeviceGenerator.py"
-
 # Aspect-ratio band (W/H) of the structure variants (012)
 _AR_MIN = 0.25
 _AR_MAX = 4.0
+
+# MIM cap W/L ratios at constant W*L (user 2026-11-08: roughly 1:3 to 3:1, one device)
+_CAP_RATIOS = (1 / 3, 1 / 2, 2 / 3, 1.0, 3 / 2, 2.0, 3.0)
 
 _PASSIVE_CLASSES = frozenset({"res", "cap"})
 _MOS_CLASSES = frozenset({"nmos", "pmos"})
@@ -45,8 +51,11 @@ _MOS_CLASSES = frozenset({"nmos", "pmos"})
 _DNW_RING = "dnw_frame"
 _GROUND_ALIASES = frozenset(a for a in POWER_ALIASES if "vdd" not in a and "vcc" not in a)
 _CC_TOPOLOGIES = frozenset({"diff_pair", "cross_coupled"})   # gates inward, common centroid first
+_COPY_ROW_NETS = 3          # gate + source + drain wires in the channel between copy rows
+_ENDS = ("n1", "n2")        # res "ends" pin group, k = 0 (bottom) first
 _IDENT_RE = re.compile(r"[A-Za-z_]\w*(?!\w|\s*\()")     # names, not function calls (sqrt(...))
 _ROUND = 6
+_LIMIT_TOL = 1e-6           # µm, netlist values against the PDK's parameter limits
 
 # =============================================================================
 # LOGGING
@@ -54,21 +63,9 @@ _ROUND = 6
 logger = get_logger(__name__, DEBUG)
 
 
-def _load_012():
-    """012's block generator and its helpers until 012 is removed (D1, round 3)."""
-    spec = importlib.util.spec_from_file_location("g012_backend", _GEN012)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-_g012 = _load_012()
-
 # =============================================================================
 # ALGORITHM
 # =============================================================================
-segment_pcell, segment_counts = _g012.segment_pcell, _g012.segment_counts
-
 
 # --- Netlist -> devices (from 012) ------------------------------------------------------
 
@@ -108,6 +105,267 @@ def netlist_devices(path, pdk: dict, params: dict, instances: dict | None = None
         })
     return ports, devices, hier
 
+
+# --- Copy arrays (from 012) -------------------------------------------------------------
+
+def copy_array(w: float, h: float, rows: int, cols: int, gx: float, gy: float) -> tuple[float, float]:
+    return (round(cols * w + (cols - 1) * gx, _ROUND), round(rows * h + (rows - 1) * gy, _ROUND))
+
+
+def copy_variants(w: float, h: float, copies: int, gx: float, gy: float) -> list:
+    """Every rows x cols factorisation of `copies` inside [_AR_MIN, _AR_MAX],
+    closest to square first (is_used); the closest-to-square one alone when
+    none is inside. Pins are added by the caller."""
+    cands = []
+    for rows in range(1, copies + 1):
+        if copies % rows:
+            continue
+        cols = copies // rows
+        W, H = copy_array(w, h, rows, cols, gx, gy)
+        cands.append((max(W / H, H / W), rows, cols, W, H))
+    cands.sort()
+    kept = [c for c in cands if _AR_MIN <= c[3] / c[4] <= _AR_MAX] or cands[:1]
+    return [{
+        "layout":        {"rows": rows, "cols": cols, "aspect_ratio": round(W / H, 3)},
+        "main_bbox":     {"x_min": 0.0, "y_min": 0.0, "x_max": W, "y_max": H},
+        "pin_positions": {},
+        "is_used":       i == 0,
+        "rotation_deg":  0,
+    } for i, (_, rows, cols, W, H) in enumerate(kept)]
+
+
+def segment_pcell(pdk: dict, model: str, L: float, s: int) -> dict | None:
+    """PCell parameters of one of s equal series segments of a resistor of
+    netlist length L, None when shorter than the PCell allows. Every segment
+    brings its own end resistance (R = rcon + r_per_um * L), so the s
+    segments together are shorter than L by (s - 1) * rcon / r_per_um."""
+    ser = pdk["devices"][model]["series"]
+    L_seg = (L - (s - 1) * ser["rcon"] / ser["r_per_um"]) / s
+    if s > 1 and L_seg < ser["L_min"]:
+        return None
+    return pcell.pcell_params(pdk, model, {"L": L_seg})
+
+
+def segment_counts(pdk: dict, model: str, L: float, k: int) -> list:
+    """Segment counts s = 1, 2, ... for a chain of k equal resistors of length
+    L, up to the first whose one row of k*s segments is at least as wide as tall.
+    Only s = 1 for a model without a series (end-resistance) model in pdk.json."""
+    if "series" not in pdk["devices"][model]:
+        return [1]
+    gx = pdk["devices"][model]["gap"]["x"]
+    counts, s = [], 1
+    while (p := segment_pcell(pdk, model, L, s)) is not None:
+        counts.append(s)
+        uw, uh = pcell.footprint(pdk, model, p)
+        W, H = copy_array(uw, uh, 1, k * s, gx, 0.0)
+        if W >= H:
+            break
+        s += 1
+    return counts
+
+
+def cap_shapes(pdk: dict, model: str, W: float, L: float) -> list:
+    """PCell parameters of the cap reshaped to each _CAP_RATIOS W/L at its W*L."""
+    area = W * L
+    return [pcell.pcell_params(pdk, model, {"W": math.sqrt(area * r), "L": math.sqrt(area / r)})
+            for r in _CAP_RATIOS]
+
+
+def _gaps(pdk: dict, model: str, params: dict) -> tuple[float, float]:
+    """Same-model gaps (x in a row, y between equal rows); MOS rows use the
+    routed x gap and the structure_placer channel rule; ringless classes use
+    their structure-to-structure gap."""
+    d = pdk["devices"][model]
+    if "x_routed" in d.get("gap", {}):
+        return d["gap"]["x_routed"], structure_placer.channel_gap(pdk, model, _COPY_ROW_NETS, "R0", "R0", params)
+    if "gap" in d:
+        return d["gap"]["x"], d["gap"]["y"]["r0_r0"]
+    g = pdk["structure_gap"][f"{d['class']}|{d['class']}"]["min"]
+    return g, g
+
+
+def _cap_detail(pdk: dict, model: str, params: dict, slots: list, terminals: dict) -> dict:
+    """Viewer / export detail of a MIM cap variant in the block frame (same "routing" shape as
+    lib/block_router): per copy the met3 bottom plate (the whole cell), capm (w x l at the PCell
+    origin), the met4 top plate and the met4 bottom-plate strap (pdk.json pins), both as block
+    pins. magic extracts the cap as (*mimcap, *m3): n1 = top plate, n2 = bottom plate."""
+    fp = pdk["devices"][model]["footprint"]
+    x0, y0 = pcell._linear(fp["x0"], params), pcell._linear(fp["y0"], params)
+    layer = {g: next(n for n, l in pdk["routing"]["layers"].items() if l["gds"] == pg["layer"])
+             for g, pg in pdk["devices"][model]["pins"].items()}      # met4 (cap_mim_m3_1), met5 (m3_2 top)
+    pins, devices = [], []
+    for s in slots:
+        ox, oy = s["x"] - s["w"] / 2 - x0, s["y"] - s["h"] / 2 - y0
+        mv = lambda r: [round(r[0] + ox, _ROUND), round(r[1] + oy, _ROUND), round(r[2] + ox, _ROUND), round(r[3] + oy, _ROUND)]
+        top = mv(pcell.pin_rects(pdk, model, params, "top")[0])
+        bottom = mv(pcell.pin_rects(pdk, model, params, "bottom")[0])
+        pins += [{"net": terminals["n1"], "layer": layer["top"], "rect": top, "side": "top_plate"},
+                 {"net": terminals["n2"], "layer": layer["bottom"], "rect": bottom, "side": "bottom_plate"}]
+        devices.append({"row": s["row"], "col": s["col"], "block_id": s["block_id"],
+                        "cap": {"met3": [round(s["x"] - s["w"] / 2, _ROUND), round(s["y"] - s["h"] / 2, _ROUND),
+                                         round(s["x"] + s["w"] / 2, _ROUND), round(s["y"] + s["h"] / 2, _ROUND)],
+                                "capm": mv((0.0, 0.0, params["w"], params["l"])), "top": top, "bottom": bottom}})
+    return {"shapes": [], "pins": pins, "devices": devices}
+
+
+def _pin_detail(pdk: dict, model: str, params: dict, slots: list, terminals: dict) -> dict:
+    """Viewer detail of a variant without in-block routing: per copy every pdk.json pin
+    rect in the block frame with its layer (gds) and terminal. A group named after a
+    terminal is that terminal; "ends" (res) are _ENDS by order; others (MOS sd) have none."""
+    fp = pdk["devices"][model]["footprint"]
+    x0, y0 = pcell._linear(fp["x0"], params), pcell._linear(fp["y0"], params)
+    rects = {g: pcell.pin_rects(pdk, model, params, g) for g in pdk["devices"][model]["pins"]}
+    devices = []
+    for s in slots:
+        ox, oy = s["x"] - s["w"] / 2 - x0, s["y"] - s["h"] / 2 - y0
+        pins = []
+        for g, rs in rects.items():
+            for k, r in enumerate(rs):
+                term = g if g in terminals else _ENDS[k] if g == "ends" and k < len(_ENDS) else None
+                pins.append({"terminal": term or g, "net": terminals.get(term) or "",
+                             "layer": pdk["devices"][model]["pins"][g]["layer"],
+                             "rect": [round(r[0] + ox, _ROUND), round(r[1] + oy, _ROUND),
+                                      round(r[2] + ox, _ROUND), round(r[3] + oy, _ROUND)]})
+        devices.append({"row": s["row"], "col": s["col"], "block_id": s["block_id"], "pins": pins})
+    return {"devices": devices}
+
+
+# --- Blocks (from 012) --------------------------------------------------------------------
+
+def _device_block(dev: dict, pdk: dict, hierarchy_map: dict, pdk_name: str) -> dict:
+    model, cls = dev["pdk_type"], dev["device_class"]
+    missing = [k for k, v in dev["parsed"].items() if v is None]
+    if missing:
+        return {"block_id": dev["block_id"], "inst": dev["inst"],
+                "error": f"unresolved netlist values {missing}", "generation_attempts": 1}
+    illegal = [f"{k} = {dev['parsed'][k]:g} (allowed {lo:g} to {hi:g})"
+               for k, (lo, hi) in pdk["devices"][model].get("limits", {}).items()
+               if not lo - _LIMIT_TOL <= dev["parsed"][k] <= hi + _LIMIT_TOL]
+    if illegal:
+        return {"block_id": dev["block_id"], "inst": dev["inst"],
+                "error": f"{model}: {', '.join(illegal)}", "generation_attempts": 1}
+    p = pcell.pcell_params(pdk, model, dev["parsed"])
+    uw, uh = pcell.footprint(pdk, model, p)
+    shapes = cap_shapes(pdk, model, dev["parsed"]["W"], dev["parsed"]["L"]) if cls == "cap" else [p]
+    variants = []
+    for shape in shapes:
+        sw, sh = pcell.footprint(pdk, model, shape)
+        gx, gy = _gaps(pdk, model, shape)
+        for v in copy_variants(sw, sh, dev["copies"], gx, gy):
+            wrap = structure_placer.ring_wrap(pdk, model, v["main_bbox"]["x_max"], v["main_bbox"]["y_max"], "R0", "R0")
+            ox, oy = (wrap[2], wrap[3]) if wrap else (0.0, 0.0)
+            if wrap:
+                v["main_bbox"]["x_max"], v["main_bbox"]["y_max"] = wrap[0], wrap[1]
+            # copy positions (centres, unrotated frame) + ring, for the GDS export and the blueprint
+            v["slots"] = [{"block_id": dev["block_id"], "dummy": False, "row": r, "col": c, "orient": "R0",
+                           "x": round(ox + c * (sw + gx) + sw / 2, _ROUND), "y": round(oy + r * (sh + gy) + sh / 2, _ROUND),
+                           "w": sw, "h": sh}
+                          for r in range(v["layout"]["rows"]) for c in range(v["layout"]["cols"])]
+            v["guard_ring"] = wrap[4] if wrap else None
+            v["unit_pcell"] = shape
+            if cls == "cap":
+                v["routing"] = _cap_detail(pdk, model, shape, v["slots"], dev["terminals"])
+            else:
+                v["detail"] = _pin_detail(pdk, model, shape, v["slots"], dev["terminals"])
+            variants.append(v)
+    if len(shapes) > 1:
+        variants.sort(key=lambda v: max(v["layout"]["aspect_ratio"], 1 / v["layout"]["aspect_ratio"]))
+        for i, v in enumerate(variants):
+            v["is_used"] = i == 0
+    if cls in _PASSIVE_CLASSES:
+        for v in list(variants):
+            if abs(v["main_bbox"]["x_max"] - v["main_bbox"]["y_max"]) >= pdk["grid"]:
+                rv = block_shapes.rotate_variant_90cw(v, pdk["grid"])
+                # slots stay in the unrotated frame; consumers rotate them by rotation_deg (90° CW)
+                rv["slots"], rv["guard_ring"], rv["unit_pcell"] = v["slots"], v["guard_ring"], v["unit_pcell"]
+                for key in ("routing", "detail"):
+                    if key in v:
+                        rv[key] = v[key]
+                variants.append(rv)
+    num_pins = len(dev["terminals"])
+    for v in variants:
+        v["pin_positions"] = block_shapes.center_pin_positions(
+            num_pins, v["main_bbox"]["x_max"], v["main_bbox"]["y_max"], pdk["grid"])
+    parameters = {"width": dev["parsed"].get("W"), "length": dev["parsed"].get("L"),
+                  "multiplier": dev["copies"], "pcell": p}
+    if "nf" in dev["parsed"]:
+        parameters["num_fingers"] = int(dev["parsed"]["nf"])
+    block = {
+        "device_type":         model,
+        "device_class":        cls,
+        "spacing_key":         f"{pdk_name}:{pdk['devices'][model]['ring'] or cls}",     # lib/spacing
+        "block_id":            dev["block_id"],
+        "inst":                dev["inst"],
+        "hierarchy_path":      hierarchy_map.get(dev["inst"], ""),
+        "parameters":          parameters,
+        "variants":            variants,
+        "num_pins":            num_pins,
+        "generation_attempts": 1,
+    }
+    if cls not in _PASSIVE_CLASSES:
+        block["unit_cell_w"], block["unit_cell_h"] = uw, uh
+    return block
+
+
+def generate_blocks(devices: list, pdk: dict, top_ports: list, hierarchy_map: dict, pdk_name: str) -> tuple:
+    """(blocks, netlist, symmetry_constraints) — same steps as 011's
+    wmi_generate_netlist_blocks, sizes from the netlist, shapes from pdk.json."""
+    all_nets = {n for d in devices for n in d["terminals"].values() if n}
+    power_nets  = {n for n in all_nets if n.lower() in POWER_ALIASES}
+    signal_nets = {p for p in top_ports if p.lower() not in POWER_ALIASES}
+    net_class   = classify_nets(all_nets, top_ports)
+
+    collapsed, inst_to_mult, passive_cluster_info = collapse_passive_arrays(devices)
+    sym_result = detect_symmetries(collapsed, signal_nets, power_nets)
+    self_sym = {bid for g in sym_result["groups"] for bid in g["self_symmetric"]}
+
+    blocks = []
+    for dev in collapsed:
+        block = _device_block(dev, pdk, hierarchy_map, pdk_name)
+        if "error" in block:
+            logger.warning("Block %d (%s): %s", dev["block_id"], dev["inst"], block["error"])
+        else:
+            if dev["block_id"] in self_sym:
+                block["variants"] = [v for v in block["variants"] if v["rotation_deg"] == 0]
+            if inst_to_mult.get(dev["inst"], 1) > 1:
+                block["array_multiplier"] = inst_to_mult[dev["inst"]]
+            block["pin_assignment"] = pin_assignment_for(dev)
+            block["terminals"] = dev["terminals"]
+            pin_nets = {lbl: dev["terminals"][t] for t, lbl in block["pin_assignment"].items() if dev["terminals"].get(t)}
+            for v in block["variants"]:
+                if v.get("routing"):
+                    pin_access.attach(v, v, pin_nets)
+            bulk = dev["terminals"].get("bulk", "") or dev["terminals"].get("substrate", "")
+            if bulk and bulk.lower() in POWER_ALIASES:
+                block["power_rail"] = "VDD" if "vdd" in bulk.lower() else "VSS"
+        blocks.append(block)
+
+    block_shapes.wmi_adjust_power_pin_positions(
+        [b for b in blocks if "error" not in b and "power_rail" in b], pdk["grid"])
+    netlist = build_netlist_json([b for b in blocks if "error" not in b], net_class)
+    sym_constraints = {
+        "groups":              sym_result["groups"],
+        "passive_clusters":    passive_cluster_info,
+        "symmetric_net_pairs": sym_result["symmetric_net_pairs"],
+        "self_symmetric_nets": sym_result["self_symmetric_nets"],
+        "building_blocks":     sym_result["building_blocks"],
+        "logical_devices":     sym_result["logical_devices"],
+    }
+    return blocks, netlist, sym_constraints
+
+
+# --- Netlist dummies (from 012) -----------------------------------------------------------
+
+def split_netlist_dummies(devices: list) -> tuple[list, list]:
+    """(devices, dummies): a dummy has every terminal on one supply net."""
+    keep, dummies = [], []
+    for d in devices:
+        nets = set(d["terminals"].values())
+        if len(nets) == 1 and next(iter(nets)).lower() in POWER_ALIASES:
+            dummies.append({"inst": d["inst"], "model": d["pdk_type"], "parsed": d["parsed"], "copies": d["copies"]})
+        else:
+            keep.append(d)
+    return keep, dummies
 
 
 # --- Matched structures (from 012) -----------------------------------------------------
@@ -316,9 +574,9 @@ def _cap_variants(pdk: dict, mem: list) -> list:
     detail, one copy per member), closest to square first."""
     model, p = mem[0]["device_type"], mem[0]["parameters"]["pcell"]
     sw, sh = pcell.footprint(pdk, model, p)
-    gx, gy = _g012._gaps(pdk, model, p)
+    gx, gy = _gaps(pdk, model, p)
     variants = []
-    for grid in _g012.copy_variants(sw, sh, len(mem), gx, gy):
+    for grid in copy_variants(sw, sh, len(mem), gx, gy):
         rows, cols = grid["layout"]["rows"], grid["layout"]["cols"]
         slots, routing = [], {"shapes": [], "pins": [], "devices": []}
         for i, m in enumerate(mem):
@@ -327,7 +585,7 @@ def _cap_variants(pdk: dict, mem: list) -> list:
                     "x": round(c * (sw + gx) + sw / 2, _ROUND), "y": round(r * (sh + gy) + sh / 2, _ROUND),
                     "w": sw, "h": sh, "orient": "R0"}
             slots.append(slot)
-            for key, items in _g012._cap_detail(pdk, model, p, [slot], m["terminals"]).items():
+            for key, items in _cap_detail(pdk, model, p, [slot], m["terminals"]).items():
                 routing[key] += items
         variants.append({"kind": "cap", "rows": rows, "cols": cols, "cols_per_device": 1,
                          "matching_type": "array", "dummy_cols_per_side": 0, "dummy_rows_top_bottom": 0,
@@ -419,6 +677,16 @@ def add_structures(groups: list, blocks: list, sym_constraints: dict, top_ports:
 
 # --- Back end --------------------------------------------------------------------
 
+def _load_params(paths) -> dict:
+    params: dict = {}
+    for p in paths:
+        data = json.loads(Path(p).read_text(encoding="utf-8"))
+        if not isinstance(data, dict) or not all(isinstance(v, (int, float)) for v in data.values()):
+            raise ValueError(f"{p}: expected a flat JSON object of numbers")
+        params.update(data)
+    return params
+
+
 class Backend:
     def __init__(self, pdk_name: str, params_paths=()):
         self.pdk_name, self.pdk = pdk_name, pcell.load_pdk(pdk_name)
@@ -426,7 +694,7 @@ class Backend:
                     "guard_rings", "tracks", "layout_policy"):
             if key not in self.pdk:
                 raise KeyError(f"run: pdk.json missing {key!r}")
-        self.params = _g012._load_params(params_paths)
+        self.params = _load_params(params_paths)
         self.technology = self.pdk["pdk"]
         self.generation_params = {"pdk": pdk_name, "params_files": [Path(p).name for p in params_paths]}
 
@@ -434,7 +702,7 @@ class Backend:
         top_ports, devices, hierarchy_map = netlist_devices(path, self.pdk, self.params, instances)
         if not devices:
             raise ValueError(f"No {self.pdk['pdk']} devices found in {path.name}")
-        devices, self.netlist_dummies = _g012.split_netlist_dummies(devices)
+        devices, self.netlist_dummies = split_netlist_dummies(devices)
         if self.netlist_dummies:
             logger.info("Netlist dummies dropped: %s", [d["inst"] for d in self.netlist_dummies])
         self.top_ports, self.dnw_net = top_ports, deep_n_well_net(devices, top_ports, self.pdk)
@@ -445,7 +713,10 @@ class Backend:
         self.dnw_net = data["dnw_net"]
 
     def blocks(self, devices: list, top_ports: list, hierarchy_map: dict, seed: int) -> tuple:
-        return _g012.generate_blocks(devices, self.pdk, top_ports, hierarchy_map, self.pdk_name)
+        return generate_blocks(devices, self.pdk, top_ports, hierarchy_map, self.pdk_name)
+
+    def random_size(self, devices: list, rng) -> dict:
+        raise ValueError(f"{self.pdk_name}: no size ranges in pdk.json; --random-sizes is gpdk090 only")
 
     def structures(self, groups: list, blocks: list, sym_constraints: dict, top_ports: list,
                    placement_config: dict) -> tuple:
