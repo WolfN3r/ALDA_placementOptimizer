@@ -21,6 +21,19 @@ pip install -r requirements.txt
 
 Python 3.13 (the version this project is developed and tested on; the code uses 3.10+ syntax such as `str | None`). Gurobi (free academic licence, installed via `requirements.txt`) is required for ILP-based optimizers and needs a Python version that `gurobipy` supports — all other topologies work without it.
 
+### Native kernels (optional, Rust)
+
+The SequencePair SA (also the SPSA warmup) has a native Rust version in `native/` (module `alda_native`), ~70× faster with the same placements. Without it everything runs in Python. The run log names the path in use (`Kernels: native …` / `Kernels: Python`), and `python main.py --native off` forces Python.
+
+```bash
+# once: Rust (version pinned in native/rust-toolchain.toml, installed automatically by rustup)
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+pip install -r requirements-dev.txt          # maturin
+cd native && maturin develop --release       # builds and installs alda_native into the venv
+```
+
+Rebuild after changing `native/src/`. Pack and cost equal the Python code exactly (`tests/test_native_seqpair.py`).
+
 ## Run the optimizer
 
 ```bash
@@ -51,6 +64,7 @@ python main.py --no-routing
 | `--optimizer CLASS` | — | Required when `--run-mode user`. Available: `SimulatedAnnealingOptimizer`, `ILPOptimizer`, `PSOOptimizer` |
 | `--version TAG` | `v01` | Version suffix appended to all output JSON filenames |
 | `--no-routing` | false | Skip stage 201 (Anaroute) even when `RUN_ROUTING = True` in the config block |
+| `--native auto\|off` | `auto` | `auto`: native (Rust) kernels when `alda_native` is installed; `off`: Python only (sets `ALDA_NATIVE=0`) |
 
 Output JSON → `WorkDir/json_files/`, logs → `WorkDir/logs/`.
 

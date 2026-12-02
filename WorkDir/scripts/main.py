@@ -14,6 +14,7 @@ CLI usage (used by the viewer's Simulate dialog):
 import argparse
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -90,7 +91,12 @@ if __name__ == "__main__":
     parser.add_argument("--placer-map", dest="placer_map", default="",
                         help='With --netlist: JSON file {subckt: {"topology", "optimizer", "params": {CONSTANT: value}}} '
                              "overriding the placer of single subckt rounds")
+    parser.add_argument("--native", default="auto", choices=["auto", "off"],
+                        help="auto: native (Rust) kernels when alda_native is installed; off: Python only "
+                             "(sets ALDA_NATIVE=0, also for the warmup workers) (default: %(default)s)")
     args = parser.parse_args()
+    if args.native == "off":
+        os.environ["ALDA_NATIVE"] = "0"
 
     seed       = args.seed
     num_blocks = args.num_blocks
