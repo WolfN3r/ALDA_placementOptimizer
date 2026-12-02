@@ -1,7 +1,9 @@
 """DRC checker — pure Python, no Qt dependencies.
 
 Checks minimum spacing between placed main_bbox rectangles using topology
-rules from a PDK JSON file (gpdk090_device_rules.json format).
+rules from a PDK JSON file (gpdk090_device_rules.json format), or, for a run
+of a characterised PDK (generation_params.pdk), the gap of each spacing_key
+pair from pdk/<pdk>/pdk.json (lib/spacing, same in x and y).
 """
 from __future__ import annotations
 
@@ -11,8 +13,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import spacing
+
 if TYPE_CHECKING:
     from json_loader import PlacementData
+
+_WORKDIR = Path(__file__).parent.parent
 
 # ---------------------------------------------------------------------------
 # DRC category → (fill hex colour, alpha 0-255) used by placement_scene
@@ -36,6 +42,7 @@ class DRCRules:
     device_topology: dict   # {device_type: {"device_group": str, "bulk": str}}
     device_spacing: dict    # {device_type: {category: {"active": float, "poly": float}}}
     between_topologies: dict  # {category: {"active|WPE_active": float, ...}}
+    pdk: str = ""             # set for a pdk.json file: gaps come from spacing_key pairs
 
 
 @dataclass
@@ -66,6 +73,13 @@ class DRCViolation:
 # Public API
 # ---------------------------------------------------------------------------
 
+def rules_path(pdk: str | None) -> Path:
+    """Rules file of a run: its PDK's pdk.json, else the gpdk090 rules."""
+    if pdk:
+        return _WORKDIR / "pdk" / pdk / "pdk.json"
+    return _WORKDIR / "myPDK" / "gpdk090_device_rules.json"
+
+
 def load_rules(pdk_path: str | Path) -> DRCRules:
     """Load and validate a PDK rules JSON file.
 
@@ -77,6 +91,8 @@ def load_rules(pdk_path: str | Path) -> DRCRules:
     if not p.exists():
         raise FileNotFoundError(f"PDK file not found: {p}")
     raw: dict = json.loads(p.read_text(encoding="utf-8"))
+    if "block_gap" in raw:
+        return DRCRules(device_topology={}, device_spacing={}, between_topologies={}, pdk=raw["pdk"])
 
     missing = [k for k in ("device_topology", "device_spacing", "between_topologies")
                if k not in raw]
@@ -107,7 +123,7 @@ def run_drc(data: PlacementData, rules: DRCRules) -> list[DRCViolation]:
         if block is None:
             continue
         rot = _get_rotation(data, bid)
-        placed[bid] = (pb.main_bbox, block.device_type, rot)
+        placed[bid] = (pb.main_bbox, block.spacing_key if rules.pdk else block.device_type, rot)
 
     bids = sorted(placed.keys())
     violations: list[DRCViolation] = []
@@ -177,6 +193,9 @@ def _get_required_spacing(
     rules: DRCRules, dt_a: str, dt_b: str
 ) -> tuple[str, str, float, float]:
     """Return (section, category, req_active_µm, req_poly_µm)."""
+    if rules.pdk:   # dt_a / dt_b are spacing_keys; diagonal pairs skipped as for non-WPE rules
+        gap = spacing.compute_block_spacing({"spacing_key": dt_a}, {"spacing_key": dt_b}).x_spacing
+        return ("block_gap", "block_gap", gap, gap)
     section, category = _classify_pair(dt_a, dt_b, rules)
 
     if section == "device_spacing":

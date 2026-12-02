@@ -8,7 +8,7 @@ instance that contains it; a matched group spanning instances is split (each ins
 its part) or lifted (all members go to the lowest common ancestor) according to
 SPANNING_POLICY. A round without own blocks and without non-empty children is skipped.
 
-Input:  py011 / py012 JSON (needs "instances", "blocks", "groups").
+Input:  py013 JSON (needs "instances", "blocks", "groups").
 Output: the same JSON plus
         "hierarchy": {"top": subckt,
                       "rounds": [{"subckt", "rep_path", "instances", "own_block_ids",
@@ -18,7 +18,7 @@ Output: the same JSON plus
                       "block_owner": {block_id: instance path ("" = top)}}
 
 CLI usage:
-    python 021_hierarchyOrder.py <py011_or_py012.json>   -> <name>_py021.json next to it
+    python 021_hierarchyOrder.py <py013.json>   -> <name>_py021.json next to it
 """
 
 # =============================================================================
@@ -30,9 +30,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
-import pcell
 from hier_placer import boundary_nets
-from hierarchy_builder import build_groups
 from log_setup import get_logger
 
 # =============================================================================
@@ -151,21 +149,17 @@ def build_rounds(instances: dict, blocks: list, owner: dict) -> list:
 # =============================================================================
 
 def round_groups(data: dict, own_ids: list, top: bool) -> list:
-    """Groups of one round, built by the generator's own code from the round's blocks only
-    (build_groups skips devices it is not given, so a split group keeps the round's part)."""
+    """Groups of one round, built by the generator (013.regroup) from the round's blocks only
+    (grouping skips devices it is not given, so a split group keeps the round's part); nets
+    leaving the round count as ports."""
     by_id = {b["block_id"]: b for b in data["blocks"] if "error" not in b}
     own = [by_id[b] for b in own_ids]
-    sc = data["symmetry_constraints"]
-    groups = build_groups(sc, own, data["placement_config"])
-    pdk_name = data["generation_params"].get("pdk")
-    if pdk_name:        # 012: sky130-style structures, nets leaving the round count as ports
-        ports = boundary_nets(data["netlist"]["nets"], set(own_ids)) | (set(data["top_ports"]) if top else set())
-        groups = _gen012().add_structures(groups, own, sc, sorted(ports), pcell.load_pdk(pdk_name), data["dnw_net"])
-    return groups
+    ports = boundary_nets(data["netlist"]["nets"], set(own_ids)) | (set(data.get("top_ports", [])) if top else set())
+    return _gen013().regroup(data, own, sorted(ports))
 
 
-def _gen012():
-    spec = importlib.util.spec_from_file_location("g012", Path(__file__).parent / "012_pdkDeviceGenerator.py")
+def _gen013():
+    spec = importlib.util.spec_from_file_location("g013", Path(__file__).parent / "013_deviceGenerator.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -188,10 +182,10 @@ def run(data: dict) -> dict:
 
 def main_standalone() -> None:
     if len(sys.argv) != 2:
-        logger.error("usage: python 021_hierarchyOrder.py <py011_or_py012.json>")
+        logger.error("usage: python 021_hierarchyOrder.py <py013.json>")
         sys.exit(1)
     src = Path(sys.argv[1])
-    out = src.with_name(src.stem.replace("_py011", "_py021").replace("_py012", "_py021") + ".json")
+    out = src.with_name(src.stem.replace("_py011", "_py021").replace("_py012", "_py021").replace("_py013", "_py021") + ".json")
     if out == src:
         out = src.with_name(src.stem + "_py021.json")
     out.write_text(json.dumps(run(json.loads(src.read_text(encoding="utf-8"))), indent=2), encoding="utf-8")

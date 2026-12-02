@@ -1,0 +1,63 @@
+// Device / structure generation as in the code on hier-placement (2026-11-29).
+// Red = gpdk090 values that still reach a sky130 run.
+digraph device_generation {
+  rankdir=TB;
+  node [shape=box, style="rounded,filled", fillcolor="#f4f4f4", fontname="Helvetica", fontsize=11];
+  edge [fontname="Helvetica", fontsize=9];
+
+  main [label="main.py\n--netlist X [--pdk sky130]", fillcolor="#dde8ff"];
+
+  subgraph cluster_offline {
+    label="once per PDK, in the Docker container (KLayout + PDK PCells)"; style=dashed;
+    convert  [label="pdk_convert.py\nconvert.json → characterize.json"];
+    charact  [label="characterize_pdk.py\nruns every PCell, measures\nfootprints, pins, gaps, rings"];
+    pdkjson  [label="pdk/sky130/pdk.json\nfootprint, pins, gap, block_gap,\nstructure_gap, guard_rings, routing\n(no layer geometry)", shape=note, fillcolor="#fff6d5"];
+    convert -> charact -> pdkjson;
+  }
+
+  subgraph cluster_011 {
+    label="011_netlisBlocksGenerator  (no --pdk: gpdk090)"; style=rounded;
+    p11   [label="spice_parser + netlist_blocks\ngpdk090 block sizes"];
+    sym11 [label="symmetry_detector"];
+    bg11  [label="hierarchy_builder.build_groups"];
+    p11 -> sym11 -> bg11;
+  }
+
+  subgraph cluster_012 {
+    label="012_pdkDeviceGenerator  (--pdk sky130)"; style=rounded;
+    p12   [label="spice_parser + netlist_devices\npcell.footprint(pdk.json)\nblocks get spacing_key 'sky130:<ring>'"];
+    sym12 [label="symmetry_detector"];
+    bg12  [label="hierarchy_builder.build_groups\n(the same function as 011)"];
+    add   [label="add_structures\nstructure_placer + block_router"];
+    keep  [label="passive pair groups (MIM caps, mirrored mode)\nkeep build_groups' variants:\nno slots, gpdk090 sizes   (OPEN-008 → OPEN-054)", fillcolor="#ffd9d9"];
+    p12 -> sym12 -> bg12 -> add;
+    add -> keep [label="not MOS / digital /\nres chain → untouched", style=dashed, color="#c00000"];
+  }
+
+  topo [label="topology_library + matching_engine\ndummies 1/side, intra_spacing −0.24 µm\n= gpdk090 summary variants", fillcolor="#ffd9d9"];
+  bg11 -> topo [dir=both, arrowtail=none];
+  bg12 -> topo [color="#c00000", label="every group first\ngets these", fontcolor="#c00000"];
+
+  rebuilt [label="rebuilt with sky130 rules:\nMOS groups, digital gates,\nresistor chains, sensitive singles\n(overwrite matching_variants)", fillcolor="#d9f2d9"];
+  add -> rebuilt;
+
+  main -> p11 [label="no --pdk"];
+  main -> p12 [label="--pdk sky130 (manual)"];
+  // dotted grey = "reads this file" (data, no call back): pdk.json is written only by characterize_pdk
+  pdkjson -> p12 [label="reads", style=dotted, color="#888888", fontcolor="#888888"];
+  pdkjson -> add [label="reads", style=dotted, color="#888888", fontcolor="#888888"];
+
+  h021 [label="021_hierarchyOrder"];
+  p101 [label="101_placementOptimizer\n(SP / B* / ILP / PSO / SA)"];
+  spacing [label="lib/spacing.compute_block_spacing", shape=diamond];
+  gpdkrules [label="myPDK/gpdk090_device_rules.json", shape=note, fillcolor="#fff6d5"];
+  bg11 -> h021; rebuilt -> h021; keep -> h021;
+  h021 -> p101 -> spacing;
+  spacing -> pdkjson   [label="reads: spacing_key 'pdk:…'\n→ block_gap / structure_gap", style=dotted, color="#888888", fontcolor="#888888"];
+  spacing -> gpdkrules [label="reads: device_type only\n(011 blocks)", style=dotted, color="#888888", fontcolor="#888888"];
+
+  export [label="pdk/export_gds.py\nin the container: draws every slot\nwith the PDK's own KLayout PCells", fillcolor="#dde8ff"];
+  p101 -> export [label="placement JSON"];
+  pdkjson -> export [label="reads", style=dotted, color="#888888", fontcolor="#888888"];
+  keep -> export [label="KeyError 'slots'", color="#c00000", fontcolor="#c00000", style=dashed];
+}

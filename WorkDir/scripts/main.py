@@ -18,6 +18,9 @@ import os
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).parent / "lib"))
+import pdk_detect
+
 # =============================================================================
 # CONFIGURATION  (edit here — CLI args override these when provided)
 # =============================================================================
@@ -30,6 +33,7 @@ VERSION    = "v01" # json structure version tag (see testFiles_naming.md)
 RUN_ROUTING = True  # Set True to run stage 201 (requires MAGICAL Docker)
 
 _OUTPUT_DIR = Path(__file__).parent.parent / "json_files"
+_PDK_ROOT   = Path(__file__).parent.parent / "pdk"
 
 # =============================================================================
 # HELPERS
@@ -62,7 +66,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="ALDA placement optimizer hub")
     parser.add_argument("--seed",       type=int, default=SEED,       help="Random seed (default: %(default)s)")
     parser.add_argument("--num-blocks", type=int, default=NUM_BLOCKS, help="Number of transistor blocks, ignored when --netlist is given (default: %(default)s)")
-    parser.add_argument("--netlist",    default="",  help="Path to a SPICE .sp netlist; activates netlist-driven block generation (011)")
+    parser.add_argument("--netlist",    default="",  help="Path to a SPICE .sp netlist; activates netlist-driven block generation (013)")
     parser.add_argument("--run-mode",   default="exhaustive",         choices=["random", "exhaustive", "user"],
                         help="Solver selection mode (default: %(default)s)")
     parser.add_argument("--topology",   default="",  help="Topology class name (required when --run-mode user)")
@@ -76,7 +80,11 @@ if __name__ == "__main__":
     parser.add_argument("--random-sizes", dest="random_sizes", action="store_true", default=False,
                         help="With --netlist: randomize device sizes instead of using real netlist values (default: use real sizes)")
     parser.add_argument("--pdk", default="",
-                        help="With --netlist: PDK folder under WorkDir/pdk/ (e.g. sky130); activates 012 (real PDK devices) instead of 011")
+                        help="With --netlist: PDK folder under WorkDir/pdk/ (e.g. sky130) or gpdk090; "
+                             "default: picked from the netlist's device models")
+    parser.add_argument("--drop-unknown", dest="drop_unknown", action="store_true", default=False,
+                        help="With --netlist: drop devices without a valid block (sizing / limits) "
+                             "with a warning instead of stopping; listed in dropped_devices")
     parser.add_argument("--params", action="append", default=[],
                         help="With --pdk: JSON file of design parameter values, e.g. result.json (repeatable, later files win)")
     parser.add_argument("--warmup-strategy", dest="warmup_strategy", default="",
@@ -103,20 +111,26 @@ if __name__ == "__main__":
     version    = args.version
 
     # --- Stage 1: block generation ---
-    if args.netlist and args.pdk:
-        gen = _load_script("012_pdkDeviceGenerator.py")
-        blocks_data: dict = gen.run(args.netlist, seed, pdk_name=args.pdk,
-                                     params_paths=args.params, sym_mode=args.sym_mode)
-        script_id_gen = "012"
-    elif args.netlist:
+    if args.netlist:
+        models = pdk_detect.models_in(args.netlist)
+        pdk_name, _ = pdk_detect.detect(models, _PDK_ROOT, args.pdk)
+    if args.netlist and args.random_sizes and pdk_name == pdk_detect.GPDK090:
+        # random sizes: 011 until 013 has step [R] (single_pass_device_generation.md D5)
         gen = _load_script("011_netlisBlocksGenerator.py")
-        blocks_data: dict = gen.run(args.netlist, seed, sym_mode=args.sym_mode,
-                                     random_sizes=args.random_sizes)
+        blocks_data: dict = gen.run(args.netlist, seed, sym_mode=args.sym_mode, random_sizes=True)
         script_id_gen = "011"
+    elif args.netlist:
+        gen = _load_script("013_deviceGenerator.py")
+        blocks_data: dict = gen.run(args.netlist, seed, pdk=pdk_name, params_paths=args.params,
+                                     sym_mode=args.sym_mode, drop_unknown=args.drop_unknown)
+        script_id_gen = "013"
     else:
         gen = _load_script("001_L1blocksGenerator.py")
         blocks_data: dict = gen.run(num_blocks, seed)
         script_id_gen = "001"
+
+    if args.netlist:
+        pdk_detect.check_blocks(blocks_data, models, args.drop_unknown)
 
     if SAVE_FILES:
         _save(blocks_data, script_id_gen, version)
