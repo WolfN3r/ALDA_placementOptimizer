@@ -29772,7 +29772,7 @@
     }
    ],
    "intra_spacing": {
-    "x_um": -0.24,
+    "x_um": 0.0,
     "y_um": 0.0
    },
    "ungroup": false,
@@ -96722,7 +96722,7 @@
     }
    ],
    "intra_spacing": {
-    "x_um": -0.24,
+    "x_um": 0.0,
     "y_um": 0.0
    },
    "ungroup": false,
@@ -293661,7 +293661,7 @@
     }
    ],
    "intra_spacing": {
-    "x_um": -0.24,
+    "x_um": 0.0,
     "y_um": 0.0
    },
    "ungroup": false,
@@ -303289,7 +303289,7 @@
     }
    ],
    "intra_spacing": {
-    "x_um": -0.24,
+    "x_um": 0.0,
     "y_um": 0.0
    },
    "ungroup": false,
@@ -321613,7 +321613,7 @@
     }
    ],
    "intra_spacing": {
-    "x_um": -0.24,
+    "x_um": 0.0,
     "y_um": 0.0
    },
    "ungroup": false,
@@ -339937,7 +339937,7 @@
     }
    ],
    "intra_spacing": {
-    "x_um": -0.24,
+    "x_um": 0.0,
     "y_um": 0.0
    },
    "ungroup": false,

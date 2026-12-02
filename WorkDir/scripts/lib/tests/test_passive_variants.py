@@ -18,14 +18,15 @@ from pathlib import Path
 
 import pytest
 
+import backend_pdkjson
 import pcell
 import structure_placer as sp
 
 _SCRIPTS = Path(__file__).resolve().parents[2]
 _DATA = Path(__file__).resolve().parent / "data"
-_spec = importlib.util.spec_from_file_location("g012", _SCRIPTS / "012_pdkDeviceGenerator.py")
-g012 = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(g012)
+_spec = importlib.util.spec_from_file_location("g013", _SCRIPTS / "013_deviceGenerator.py")
+g013 = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(g013)
 
 PDK = pcell.load_pdk("sky130")
 R069, R035 = "sky130_fd_pr__res_high_po_0p69", "sky130_fd_pr__res_xhigh_po_0p35"
@@ -45,15 +46,15 @@ def _res(bid, n1, n2, copies, L=1.27):
 def test_p1_segment_len_high_po_short():
     # [MODEL]+[HAND] L 2.37, s 2: (2.37 - 0.793512) / 2 = 0.788244 -> len 0.668244 -> 0.67
     # R check: 2*389.90 + 491.36*2*0.79 = 1556.2 vs 389.90 + 491.36*2.37 = 1554.4 (+0.1 %)
-    assert g012.segment_pcell(PDK, R069, 2.37, 2)["len"] == pytest.approx(0.67, abs=TOL)
-    assert g012.segment_pcell(PDK, R069, 2.37, 1)["len"] == pytest.approx(2.25, abs=TOL)
+    assert backend_pdkjson.segment_pcell(PDK, R069, 2.37, 2)["len"] == pytest.approx(0.67, abs=TOL)
+    assert backend_pdkjson.segment_pcell(PDK, R069, 2.37, 1)["len"] == pytest.approx(2.25, abs=TOL)
     # [HAND] s 3: (2.37 - 2*0.793512) / 3 = 0.260992 < 0.62
-    assert g012.segment_pcell(PDK, R069, 2.37, 3) is None
+    assert backend_pdkjson.segment_pcell(PDK, R069, 2.37, 3) is None
 
 
 def test_p2_segment_len_xhigh_long():
     # [MODEL]+[HAND] L 50, s 2: (50 - 0.102866) / 2 = 24.948567 -> len 24.828567 -> 24.83
-    assert g012.segment_pcell(PDK, R035, 50.0, 2)["len"] == pytest.approx(24.83, abs=TOL)
+    assert backend_pdkjson.segment_pcell(PDK, R035, 50.0, 2)["len"] == pytest.approx(24.83, abs=TOL)
 
 
 # ── P3: how many segments ─────────────────────────────────────────────────────
@@ -62,9 +63,9 @@ def test_p3_segment_counts_stop_at_square():
     # [PDK]+[HAND] high_po_0p69, L 50, one row of s segments: W = 1.27 s - 0.37 (s - 1)
     #   s 9:  (50 - 8*0.793512) / 9 = 4.850204 -> len 4.73, H 9.45, W 8.47  (W < H)
     #   s 10: (50 - 9*0.793512) / 10 = 4.285839 -> len 4.17, H 8.89, W 9.37 (W >= H, last)
-    assert g012.segment_counts(PDK, R069, 50.0, 1) == list(range(1, 11))
+    assert backend_pdkjson.segment_counts(PDK, R069, 50.0, 1) == list(range(1, 11))
     # [NET]+[HAND] xr25 L 2.9972: s 2 len 0.98 (W 2.17 < H 5.70); s 3 L 0.47 < 0.62 -> stop
-    assert g012.segment_counts(PDK, R069, 2.9972030887418635, 1) == [1, 2]
+    assert backend_pdkjson.segment_counts(PDK, R069, 2.9972030887418635, 1) == [1, 2]
 
 
 # ── P4 / P5: one row, series order, dummies at both ends ──────────────────────
@@ -90,7 +91,7 @@ def test_p5_chain_segments_in_series_order():
 # ── P6: cap shapes at constant area ───────────────────────────────────────────
 
 def test_p6_cap_shapes():
-    shapes = g012.cap_shapes(PDK, CAP, 19.095, 19.095)
+    shapes = backend_pdkjson.cap_shapes(PDK, CAP, 19.095, 19.095)
     assert len(shapes) == 7                                    # ratios 1/3 1/2 2/3 1 3/2 2 3
     by_ratio = {round(p["w"] / p["l"], 1): p for p in shapes}
     # [HAND] A = 364.619; r 3: w sqrt(3A) = 33.0735 -> 33.075, l sqrt(A/3) = 11.0245 -> 11.025
@@ -104,7 +105,7 @@ def test_p6_cap_shapes():
 # ── P7 / P8: 012 end to end (ota1) ────────────────────────────────────────────
 
 def _ota1():
-    return g012.run(str(_DATA / "ota1.spice"), 1, pdk_name="sky130",
+    return g013.run(str(_DATA / "ota1.spice"), 1, pdk="sky130",
                     params_paths=[str(_DATA / "ota1_params.json")])
 
 

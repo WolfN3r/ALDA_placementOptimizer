@@ -23,7 +23,7 @@ def _load(filename, name):
     return mod
 
 
-g011 = _load("011_netlisBlocksGenerator.py", "g011_composite")
+g013 = _load("013_deviceGenerator.py", "g013_composite")
 o101 = _load("101_placementOptimizer.py", "o101_composite")
 
 SPICE = """
@@ -45,7 +45,7 @@ mpb outp x2 vdd vdd pmos w=4 l=0.2
 def built(tmp_path_factory):
     f = tmp_path_factory.mktemp("comp") / "c.sp"
     f.write_text(SPICE)
-    data = g011.run(str(f), 1, "balanced")
+    data = g013.run(str(f), 1, sym_mode="balanced")
     block_by_id = {b["block_id"]: b for b in data["blocks"] if "error" not in b}
     nets = data["netlist"]["nets"]
     comps, excluded = build_composite_blocks(data["groups"], block_by_id, nets)

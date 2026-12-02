@@ -19,8 +19,8 @@ Log files land in `WorkDir/logs/`.
 ### Run the optimizer standalone on an existing block JSON
 
 ```bash
-python 101_placementOptimizer.py ../json_files/s42_n10_py001_v01.json
-# writes → ../json_files/s42_n10_py101_v01.json
+python 101_placementOptimizer.py ../json_files/s42_n15_py013_v01.json
+# writes → ../json_files/s42_n15_py101_v01.json
 ```
 
 ---
@@ -38,7 +38,7 @@ Scripts follow the pattern `{stage}{index}_nameOfScript.py`:
 
 | Prefix | Stage | Meaning |
 |--------|-------|---------|
-| `001`  | Stage 0, Script 01 | Block generation (pre-placement) |
+| `001`  | Stage 0, Script 01 | Random netlist generation (runs without a netlist) |
 | `101`  | Stage 1, Script 01 | Placement optimizer |
 
 Output JSON files: `s{seed}_n{n_blocks}_py{prefix}_{version}.json`
@@ -60,12 +60,12 @@ Runs all stages in sequence. Edit the configuration block at the top:
 
 ---
 
-### `001_L1blocksGenerator.py` — Block Generator
+### `001_netlistGenerator.py` — Random Netlist Generator
 
-Generates random transistor blocks from the gpdk090 PDK with symmetry constraints and a netlist. Produces the input JSON for stage 1.
+Writes a random gpdk090 SPICE netlist (diff pairs, current mirrors, single devices, random wiring) for runs without `--netlist`; `main.py` then runs it through `013_deviceGenerator.py` with random sizes (equal within a group).
 
 **Reads from:** `WorkDir/myPDK/`
-**Outputs:** `{blocks[], netlist{}, symmetry_constraints{}, generation_params{}}`
+**Outputs:** `WorkDir/#Netlists/generated/r_s{seed}_n{N}.sp`
 
 ---
 

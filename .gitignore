@@ -19,6 +19,7 @@ WorkDir/json_files/*.json
 WorkDir/testFiles/*
 WorkDir/route_output/*
 WorkDir/traces/*
+WorkDir/#Netlists/generated/
 .temp/*
 
 # Images

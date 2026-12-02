@@ -198,10 +198,10 @@ def test_s9_resistor_chain():
 # ── S10 / S11: 012 end to end on the copy of the 05 netlist ───────────────────
 
 def _run_miller():
-    spec = importlib.util.spec_from_file_location("g012", _SCRIPTS / "012_pdkDeviceGenerator.py")
-    g012 = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(g012)
-    return g012.run(str(_DATA / "miller_ota_sized.spice"), 1, pdk_name="sky130")
+    spec = importlib.util.spec_from_file_location("g013", _SCRIPTS / "013_deviceGenerator.py")
+    g013 = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(g013)
+    return g013.run(str(_DATA / "miller_ota_sized.spice"), 1, pdk="sky130")
 
 
 def test_s10_netlist_dummies_removed():

@@ -53,8 +53,7 @@ def _load(filename, name):
     return mod
 
 
-g011 = _load("011_netlisBlocksGenerator.py", "g011_corpus")
-g012 = _load("012_pdkDeviceGenerator.py", "g012_corpus")
+g013 = _load("013_deviceGenerator.py", "g013_corpus")
 o101 = _load("101_placementOptimizer.py", "o101_corpus")
 o101.WARMUP_N_RUNS = 0
 o101.SA_MAX_ITER = 3000
@@ -69,8 +68,8 @@ def _is_sky(netlist: Path) -> bool:
 @functools.lru_cache(maxsize=None)
 def _generate(netlist: Path) -> dict:
     if _is_sky(netlist):
-        return g012.run(str(netlist), 1, pdk_name="sky130", sym_mode=SYM_MODE)
-    return g011.run(str(netlist), 1, SYM_MODE)
+        return g013.run(str(netlist), 1, pdk="sky130", sym_mode=SYM_MODE)
+    return g013.run(str(netlist), 1, sym_mode=SYM_MODE)
 
 
 def _netlists():

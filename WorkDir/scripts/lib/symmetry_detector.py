@@ -24,7 +24,7 @@ Every device ends in at most one pair; there are no self-symmetric devices
 .claude/plans/eick_symmetry_detection_rewrite.md,
 lib/tests/test_symmetry_detection_eick.py.
 
-Public API (called from 011_netlisBlocksGenerator.py):
+Public API (called from the back ends of 013_deviceGenerator.py):
   detect_symmetries(devices, port_nets, power_nets) -> dict
   find_passive_arrays(devices)                      -> list
 """
@@ -140,7 +140,7 @@ def _terminal_nets(dev: dict) -> Dict[str, str]:
 
 
 def _polarity(L: dict) -> str:
-    """device_class (PDK-generic, set by 012) wins; gpdk090 names carry "pmos"."""
+    """device_class (PDK-generic, set by lib/backend_pdkjson) wins; gpdk090 names carry "pmos"."""
     if L.get("device_class"):
         return "p" if L["device_class"] == "pmos" else "n"
     return "p" if "pmos" in L["pdk_type"].lower() else "n"

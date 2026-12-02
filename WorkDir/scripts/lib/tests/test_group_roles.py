@@ -20,12 +20,9 @@ from pathlib import Path
 import pytest
 
 _SCRIPTS = Path(__file__).resolve().parents[2]
-_spec = importlib.util.spec_from_file_location("g011_roles", _SCRIPTS / "011_netlisBlocksGenerator.py")
-g011 = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(g011)
-_spec = importlib.util.spec_from_file_location("g012_roles", _SCRIPTS / "012_pdkDeviceGenerator.py")
-g012 = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(g012)
+_spec = importlib.util.spec_from_file_location("g013_roles", _SCRIPTS / "013_deviceGenerator.py")
+g013 = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(g013)
 
 _NETLISTS = _SCRIPTS.parent / "#Netlists"
 
@@ -35,7 +32,7 @@ _NETLISTS = _SCRIPTS.parent / "#Netlists"
 def _generate(tmp_path, spice, mode="mirrored"):
     f = tmp_path / "c.sp"
     f.write_text(spice)
-    return g011.run(str(f), 1, mode)
+    return g013.run(str(f), 1, sym_mode=mode)
 
 
 def _view(data):
@@ -225,9 +222,9 @@ def test_g8_corpus_group_roles_consistent(netlist):
     # sky130 netlists go through 012 (real PDK devices), all others through 011.
     try:
         if "sky130_fd_pr" in netlist.read_text(errors="ignore"):
-            data = g012.run(str(netlist), 42, pdk_name="sky130", sym_mode="mirrored")
+            data = g013.run(str(netlist), 42, pdk="sky130", sym_mode="mirrored")
         else:
-            data = g011.run(str(netlist), 42, "mirrored")
+            data = g013.run(str(netlist), 42, sym_mode="mirrored")
     except ValueError:
         pytest.skip("netlist has no devices")
     seen: set = set()
@@ -293,7 +290,7 @@ def test_g11_bias_driven_current_sources_merge():
     # a30_telescopic_ota.sp: m10/m9 (gate vbiasp2, drives PMOS only) are current
     # sources, not switches (switch = gate also drives the opposite polarity) → their
     # pair merges into one self-symmetric group, like the cascodes m5/m6.
-    data = g011.run(str(_NETLISTS / "a30_telescopic_ota.sp"), 1, "mirrored")
+    data = g013.run(str(_NETLISTS / "a30_telescopic_ota.sp"), 1, sym_mode="mirrored")
     _, groups = _view(data)
     for members in ({"m9", "m10"}, {"m5", "m6"}, {"m7", "m8"}):
         assert _role(groups, members)["role"] == "self"

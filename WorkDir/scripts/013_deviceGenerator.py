@@ -6,6 +6,8 @@ Holds no PDK code: a back end per PDK kind reads the devices and builds the geom
   netlist -> back end: devices ([A] parse + flatten, [B] devices)
           -> back end: blocks, netlist, symmetry constraints
           -> [C] groups (hierarchy_builder.group_blocks, no PDK)
+          -> [R] random_sizes: one random size per group (every member) and per other device
+             (back end: random_size, resize), then blocks and groups again
           -> back end: a structure for every group ([D])
           -> D3: a group the back end cannot build stops the run, unless drop_unknown: its
              devices are dropped (their blocks get "error", listed in "dropped_devices").
@@ -15,8 +17,9 @@ every WorkDir/pdk/<name>/pdk.json -> lib/backend_pdkjson.py. A new kind of PDK (
 PCell source) is a new back-end module with the same interface and one line in BACKENDS.
 
 Standalone:  python 013_deviceGenerator.py <netlist> <seed> [--pdk sky130] [--params f.json ...]
-             [--sym-mode balanced] [--drop-unknown]      JSON on stdout (debugging only)
-Pipeline:    run(netlist_path, seed, pdk, params_paths, sym_mode, drop_unknown)   (pdk default gpdk090)
+             [--sym-mode balanced] [--drop-unknown] [--random-sizes]   JSON on stdout (debugging only)
+Pipeline:    run(netlist_path, seed, pdk, params_paths, sym_mode, drop_unknown, random_sizes)
+             (pdk default gpdk090; random_sizes: gpdk090 only, pdk.json has no size ranges)
              regroup(data, blocks, top_ports)    groups of some blocks of a run (021 rounds)
 """
 
@@ -24,6 +27,7 @@ Pipeline:    run(netlist_path, seed, pdk, params_paths, sym_mode, drop_unknown) 
 # 1. IMPORTS
 # =============================================================================
 import json
+import random
 import sys
 from pathlib import Path
 
@@ -74,6 +78,22 @@ def drop_unbuilt(groups: list, blocks: list, unbuilt_ids: list, drop_unknown: bo
     return [g for g in groups if g["group_id"] not in unbuilt_ids], blocks, dropped
 
 
+def randomize_sizes(devices: list, blocks: list, groups: list, sym_constraints: dict, backend, seed: int) -> list:
+    """[R] (plan D5): devices with one random size per group, given to every member (matching
+    stays intact), and one per other block; a collapsed passive array follows its representative."""
+    block_of = {b["inst"]: b["block_id"] for b in blocks}
+    for c in sym_constraints["passive_clusters"]:
+        block_of.update({i: c["representative_block_id"] for i in c["original_insts"]})
+    unit = {b: ("block", b) for b in block_of.values()}
+    unit.update({b: ("group", g["group_id"]) for g in groups for b in g["block_ids"]})
+    members: dict = {}
+    for d in devices:
+        members.setdefault(unit[block_of[d["inst"]]], []).append(d)
+    rng = random.Random(seed)
+    size = {key: backend.random_size(devs, rng) for key, devs in members.items()}
+    return [backend.resize(d, size[unit[block_of[d["inst"]]]]) for d in devices]
+
+
 # =============================================================================
 # 5. ENTRY POINT
 # =============================================================================
@@ -91,7 +111,7 @@ def regroup(data: dict, blocks: list, top_ports: list) -> list:
 
 
 def run(netlist_path: str, seed: int, pdk: str = GPDK090, params_paths=(), sym_mode: str = "balanced",
-        drop_unknown: bool = False) -> dict:
+        drop_unknown: bool = False, random_sizes: bool = False) -> dict:
     path = Path(netlist_path)
     if not path.exists():
         raise FileNotFoundError(f"Netlist not found: {path}")
@@ -105,8 +125,13 @@ def run(netlist_path: str, seed: int, pdk: str = GPDK090, params_paths=(), sym_m
     logger.info("Done: %d blocks (%d valid), %d nets", len(blocks), n_valid, netlist["num_nets"])
 
     pconf = placement_config(sym_mode)
-    groups, unbuilt = backend.structures(group_blocks(sym_constraints, blocks, pconf), blocks, sym_constraints,
-                                         top_ports, pconf)
+    groups = group_blocks(sym_constraints, blocks, pconf)
+    if random_sizes:
+        devices = randomize_sizes(devices, blocks, groups, sym_constraints, backend, seed)
+        blocks, netlist, sym_constraints = backend.blocks(devices, top_ports, hierarchy_map, seed)
+        groups = group_blocks(sym_constraints, blocks, pconf)
+        logger.info("Random sizes: %d blocks resized", sum(1 for b in blocks if "error" not in b))
+    groups, unbuilt = backend.structures(groups, blocks, sym_constraints, top_ports, pconf)
     groups, blocks, dropped = drop_unbuilt(groups, blocks, unbuilt, drop_unknown)
     if dropped:
         valid = [b for b in blocks if "error" not in b]
@@ -118,6 +143,7 @@ def run(netlist_path: str, seed: int, pdk: str = GPDK090, params_paths=(), sym_m
             "seed":           seed,
             "source_netlist": path.name,
             **backend.generation_params,
+            **({"random_sizes": True} if random_sizes else {}),
         },
         "technology":           backend.technology,
         "placement_config":     pconf,
@@ -144,10 +170,12 @@ def main_standalone() -> None:
                         dest="sym_mode")
     parser.add_argument("--drop-unknown", action="store_true", dest="drop_unknown",
                         help="drop the devices of groups the back end cannot build (warning) instead of stopping")
+    parser.add_argument("--random-sizes", action="store_true", dest="random_sizes",
+                        help="random device sizes, equal within a group (gpdk090 only)")
     args = parser.parse_args()
     try:
         result = run(args.netlist, args.seed, args.pdk, params_paths=args.params, sym_mode=args.sym_mode,
-                     drop_unknown=args.drop_unknown)
+                     drop_unknown=args.drop_unknown, random_sizes=args.random_sizes)
         print(json.dumps(result, ensure_ascii=False, indent=2))
     except (FileNotFoundError, ValueError, KeyError) as exc:
         logger.error("%s", exc)

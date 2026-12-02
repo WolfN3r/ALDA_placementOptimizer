@@ -76,11 +76,11 @@ def _load(name: str, file: str):
 
 
 def test_single_round_equals_old_path():
-    g011 = _load("g011", "011_netlisBlocksGenerator.py")
+    g013 = _load("g013", "013_deviceGenerator.py")
     g021 = _load("g021", "021_hierarchyOrder.py")
     opt = _load("opt101", "101_placementOptimizer.py")
     opt.RUN_MODE, opt.TOPOLOGY, opt.OPTIMIZER = "user", "SequencePairTopology", "SimulatedAnnealingOptimizer"
-    data = g021.run(g011.run(str(_NETLISTS / "a11_five_transistor_ota.sp"), 42))
+    data = g021.run(g013.run(str(_NETLISTS / "a11_five_transistor_ota.sp"), 42))
     assert len(data["hierarchy"]["rounds"]) == 1
     random.seed(42)   # SA and the sequence-pair seed use the global random module
     old = opt.optimize(copy.deepcopy({k: v for k, v in data.items() if k != "hierarchy"}))

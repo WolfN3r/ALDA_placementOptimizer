@@ -11,14 +11,17 @@ Back-end interface (same in every back-end module):
                                               -> (blocks, netlist, symmetry_constraints)
   .structures(groups, blocks, sym_constraints, top_ports, placement_config)
                                               -> (groups, ids of groups it cannot build)
+  .random_size(devices, rng)                  -> one random size for these devices (step [R];
+                                              ValueError when the PDK has no size ranges)
+  .resize(device, size)                       -> the device with that size
   .generation_params, .technology, .extras(instances)   -> output keys of this back end
   .resume(data)                               state .read() keeps, taken from a run's output
                                               (021 rebuilds groups per round without a netlist)
 """
 from __future__ import annotations
 
-import importlib.util
 import json
+import random
 import re
 import sys
 from collections import OrderedDict
@@ -28,6 +31,10 @@ from typing import NamedTuple
 sys.path.insert(0, str(Path(__file__).parent))
 from log_setup       import get_logger
 from matching_engine import gpdk090_group_variants
+from symmetry_detector import detect_symmetries
+from netlist_blocks import (POWER_ALIASES, build_netlist_json, classify_nets,
+                            collapse_passive_arrays, pin_assignment_for)
+import block_shapes
 
 # =============================================================================
 # CONSTANTS
@@ -35,7 +42,6 @@ from matching_engine import gpdk090_group_variants
 DEBUG = False
 
 _PDK_DIR = Path(__file__).parents[2] / "myPDK"
-_GEN011 = Path(__file__).parents[1] / "011_netlisBlocksGenerator.py"
 
 _MODEL_MAP: dict = {
     "nmos_rvt": "nmos_rvt", "nmos_lvt": "nmos_lvt", "nmos_hvt": "nmos_hvt",
@@ -81,6 +87,14 @@ _SPICE_SUFFIXES: dict = {
     "f": 1e-15, "p": 1e-12, "n": 1e-9, "u": 1e-6,
     "m": 1e-3, "k": 1e3, "meg": 1e6, "g": 1e9,
 }
+
+# --- Resistor serpentine cutter --------------------------------------------
+_RESISTOR_SPLIT_TARGET_N_COUNT = 4    # distinct N values per resistor (x2 for the 0/90 twin
+                                       # => up to 8 variants) — a per-resistor shape-diversity
+                                       # budget. Sampling is even in N-index, not aspect ratio.
+_PASSIVE_ASPECT_MIN = 1.0
+_PASSIVE_ASPECT_MAX = 5.0
+_M1_SPACING = 0.12                    # myPDK/gpdk090_tech_simple.json: metal_layers.M1.min_spacing
 
 # =============================================================================
 # LOGGING
@@ -486,16 +500,317 @@ def parse_and_flatten(path: str, instances: dict | None = None) -> tuple:
 
 
 
+# --- Resistor serpentine cutter (from 011) --------------------------------------------
+
+def _accepted_split_range(L: float, W: float, grid: float, L_min: float) -> list:
+    accepted: list = []
+    n = 1
+    while True:
+        seg_len = L / n
+        if seg_len < L_min:
+            break
+        w_block = block_shapes.snap_to_grid(seg_len, grid)
+        h_block = block_shapes.snap_to_grid(W * n + (n - 1) * _M1_SPACING, grid)
+        if w_block > 0 and h_block > 0:
+            long_side, short_side = max(w_block, h_block), min(w_block, h_block)
+            if _PASSIVE_ASPECT_MIN <= long_side / short_side <= _PASSIVE_ASPECT_MAX:
+                accepted.append(n)
+        n += 1
+    return accepted
+
+
+def _select_representative_ns(accepted: list, target_count: int) -> list:
+    if len(accepted) <= target_count:
+        return accepted
+    lo, hi = accepted[0], accepted[-1]
+    picked = {lo + round(i * (hi - lo) / (target_count - 1)) for i in range(target_count)}
+    return sorted(picked)
+
+
+def _generate_resistor_variants(L: float, W: float, num_pins: int, grid: float, L_min: float) -> list:
+    accepted = _accepted_split_range(L, W, grid, L_min)
+    variants: list = []
+    for n in _select_representative_ns(accepted, _RESISTOR_SPLIT_TARGET_N_COUNT):
+        seg_len = L / n
+        w_block = block_shapes.snap_to_grid(seg_len, grid)
+        h_block = block_shapes.snap_to_grid(W * n + (n - 1) * _M1_SPACING, grid)
+        variants.append({
+            "main_bbox":     {"x_min": 0.0, "y_min": 0.0, "x_max": w_block, "y_max": h_block},
+            "pin_positions": block_shapes.center_pin_positions(num_pins, w_block, h_block, grid),
+            "is_used":       False,
+            "rotation_deg":  0,
+        })
+        variants.append({
+            "main_bbox":     {"x_min": 0.0, "y_min": 0.0, "x_max": h_block, "y_max": w_block},
+            "pin_positions": block_shapes.center_pin_positions(num_pins, h_block, w_block, grid),
+            "is_used":       False,
+            "rotation_deg":  90,
+        })
+    return variants
+
+
+# --- Passive block variant generator / capacitor placeholder seam (from 011) ---------
+
+def _generate_passive_block(
+    W: float, L: float, pdk_type: str, num_pins: int, grid: float
+) -> dict:
+    W_s = block_shapes.snap_to_grid(W, grid)
+    L_s = block_shapes.snap_to_grid(L, grid)
+    if W_s <= 0 or L_s <= 0:
+        return {"device_type": pdk_type, "parameters": {"width": W, "length": L}, "variants": []}
+
+    variants = [{
+        "main_bbox":     {"x_min": 0.0, "y_min": 0.0, "x_max": W_s, "y_max": L_s},
+        "pin_positions": block_shapes.center_pin_positions(num_pins, W_s, L_s, grid),
+        "is_used":       False,
+        "rotation_deg":  0,
+    }]
+    if abs(W_s - L_s) > grid:
+        variants.append({
+            "main_bbox":     {"x_min": 0.0, "y_min": 0.0, "x_max": L_s, "y_max": W_s},
+            "pin_positions": block_shapes.center_pin_positions(num_pins, L_s, W_s, grid),
+            "is_used":       False,
+            "rotation_deg":  90,
+        })
+    return {"device_type": pdk_type, "parameters": {"width": W, "length": L}, "variants": variants}
+
+
+def _generate_capacitor_variants(L: float, W: float, num_pins: int, grid: float) -> list:
+    """Placeholder — identical to the pre-existing simple-rectangle behavior.
+    Real capacitor-specific variant/symmetry logic is future work; kept as its
+    own function so that work has an obvious home."""
+    return _generate_passive_block(W, L, "cap_mom", num_pins, grid)["variants"]
+
+
+# --- MOSFET shape search (from 011) --------------------------------------------------
+#
+# Two independent searches per MOSFET block:
+#   - variants (this device's own full, multiplier-scaled shape) — used when
+#     the block is placed on its own.
+#   - unit_cell_w/h (the M=1 basis) — used by hierarchy_builder.build_groups()
+#     / matching_engine.compute_matching_variants() when this block ends up
+#     composited into a matched array with others. wmi_search_unit_cell() is a
+#     pure function of (device_type, width, length), so any two devices that
+#     share those (matched or not) get an identical unit cell "for free",
+#     with no need to track which symmetry family a device belongs to.
+
+def _generate_mosfet_shapes(
+    dev_by_id: dict,
+    mosfet_ids: set,
+    wlm_of:    dict,
+    tech_file: dict,
+    ar_min:    float,
+    ar_max:    float,
+) -> dict:
+    results: dict = {}
+    unit_cell_cache: dict = {}
+
+    for bid in mosfet_ids:
+        dev      = dev_by_id[bid]
+        pdk_type = dev["pdk_type"]
+        W, L, M  = wlm_of[bid]
+        try:
+            res = block_shapes.wmi_search_transistor_shape(tech_file, W, L, M, ar_min, ar_max, pdk_type, 4)
+            cache_key = (pdk_type, round(W, 6), round(L, 6))
+            if cache_key not in unit_cell_cache:
+                unit_cell_cache[cache_key] = block_shapes.wmi_search_unit_cell(
+                    tech_file, W, L, ar_min, ar_max, pdk_type)
+            uw, uh, _ = unit_cell_cache[cache_key]
+            res["unit_cell_w"], res["unit_cell_h"] = uw, uh
+            results[bid] = res
+        except Exception as exc:
+            results[bid] = {"error": str(exc)}
+
+    return results
+
+
+# --- Main block generator (from 011) ------------------------------------------------
+
+def _generate_blocks_real_sizes(
+    collapsed: list,
+    tech_file: dict,
+    config: dict,
+    sym_result: dict,
+    hierarchy_map: dict,
+    inst_to_mult: dict,
+) -> list:
+    """Real-sizing path: parsed W/L/M from the netlist's own .param cascade
+    (num_fingers is a searched layout choice, not read from the netlist),
+    resistor serpentine splitter, no pair_b2a forced-copy (real W/L already
+    make detected symmetric pairs match without it)."""
+    grid               = tech_file["technology_info"]["manufacturing_grid"]
+    rot_cfg            = config.get("rotation_variants")
+    device_constraints = tech_file["device_constraints"]
+    res_L_min          = device_constraints.get("res_poly", {}).get("L", {}).get("min", 1.0)
+    ar_cfg             = config["generation_params"]["mosfet_variant_aspect_ratio"]
+
+    self_sym_set = {bid for g in sym_result["groups"] for bid in g["self_symmetric"]}
+
+    dev_by_id  = {d["block_id"]: d for d in collapsed}
+    mosfet_ids = {d["block_id"] for d in collapsed if d["device_group"] != "passive"}
+
+    def _resolve_real_wlm(dev: dict) -> tuple:
+        pdk_type = dev["pdk_type"]
+        pp       = dev["parsed_params"]
+        pdk_dc   = device_constraints.get(pdk_type, device_constraints.get("nmos_rvt"))
+        W = pp["width"]  if pp["width"]  is not None else pdk_dc["W"]["default"]
+        L = pp["length"] if pp["length"] is not None else pdk_dc["L"]["default"]
+        if pp["width"] is None or pp["length"] is None:
+            logger.warning("Block %d (%s): missing W or L on device line, using PDK default (%s/%s)",
+                            dev["block_id"], pdk_type, W, L)
+        M = int(round(pp["multiplier"]))
+        return W, L, M
+
+    wlm_of         = {bid: _resolve_real_wlm(dev_by_id[bid]) for bid in mosfet_ids}
+    mosfet_results = _generate_mosfet_shapes(
+        dev_by_id, mosfet_ids, wlm_of, tech_file, ar_cfg["min"], ar_cfg["max"])
+
+    blocks: list = []
+
+    for dev in collapsed:
+        bid      = dev["block_id"]
+        pdk_type = dev["pdk_type"]
+        is_pass  = (dev["device_group"] == "passive")
+        num_pins = len(dev["terminals"]) if is_pass else 4
+        m_mult   = inst_to_mult.get(dev["inst"], 1)
+        pp       = dev["parsed_params"]
+
+        if is_pass:
+            W, L = pp["width"], pp["length"]
+            if W is None or L is None:
+                # Decision #9 — passives get NO PDK-default fallback for a missing
+                # dimension (unlike MOSFETs): there's no sensible "default resistor
+                # length", so this is always a clean error block, never a crash.
+                block = {"block_id": bid, "inst": dev["inst"],
+                         "error": "no resolvable L/W for passive device", "generation_attempts": 0}
+            elif pdk_type == "res_poly":
+                variants = _generate_resistor_variants(L, W, num_pins, grid, res_L_min)
+                if variants:
+                    block = {
+                        "device_type":         pdk_type,
+                        "block_id":            bid,
+                        "inst":                dev["inst"],
+                        "hierarchy_path":      hierarchy_map.get(dev["inst"], ""),
+                        "parameters":          {"width": W, "length": L},
+                        "variants":            variants,
+                        "num_pins":            num_pins,
+                        "generation_attempts": 1,
+                    }
+                else:
+                    block = {"block_id": bid, "inst": dev["inst"],
+                             "error": "no accepted split variants", "generation_attempts": 1}
+            else:
+                variants = _generate_capacitor_variants(L, W, num_pins, grid)
+                if variants:
+                    block = {
+                        "device_type":         pdk_type,
+                        "block_id":            bid,
+                        "inst":                dev["inst"],
+                        "hierarchy_path":      hierarchy_map.get(dev["inst"], ""),
+                        "parameters":          {"width": W, "length": L},
+                        "variants":            variants,
+                        "num_pins":            num_pins,
+                        "generation_attempts": 1,
+                    }
+                else:
+                    block = {"block_id": bid, "inst": dev["inst"],
+                             "error": "no variants", "generation_attempts": 1}
+
+        else:  # MOSFET
+            res = mosfet_results[bid]
+            if "error" in res:
+                block = {"block_id": bid, "inst": dev["inst"],
+                          "error": res["error"], "generation_attempts": 1}
+                logger.warning("Block %d (%s): generation failed: %s", bid, pdk_type, res["error"])
+            else:
+                block_shapes.append_rotation_90(res["variants"], rot_cfg, grid)
+                block = {
+                    "device_type":         res["device_type"],
+                    "block_id":            bid,
+                    "inst":                dev["inst"],
+                    "hierarchy_path":      hierarchy_map.get(dev["inst"], ""),
+                    "parameters":          res["parameters"],
+                    "variants":            res["variants"],
+                    "num_pins":            num_pins,
+                    "generation_attempts": 1,
+                    "unit_cell_w":         res["unit_cell_w"],
+                    "unit_cell_h":         res["unit_cell_h"],
+                }
+                logger.debug("Block %d (%s): %d variant(s)  unit_cell=%.3f×%.3f",
+                             bid, pdk_type, len(block["variants"]), res["unit_cell_w"], res["unit_cell_h"])
+
+        if bid in self_sym_set and "error" not in block:
+            block["variants"] = [v for v in block["variants"] if v.get("rotation_deg", 0) == 0]
+
+        if "error" not in block and block.get("variants"):
+            block["variants"][0]["is_used"] = True
+
+        if m_mult > 1 and "error" not in block:
+            block["array_multiplier"] = m_mult
+
+        if "error" not in block:
+            pa = pin_assignment_for(dev)
+            block["pin_assignment"] = pa
+            block["terminals"]      = dev["terminals"]
+            bulk_net = dev["terminals"].get("bulk", "") or dev["terminals"].get("substrate", "")
+            if bulk_net and bulk_net.lower() in POWER_ALIASES:
+                block["power_rail"] = "VDD" if "vdd" in bulk_net.lower() else "VSS"
+
+        blocks.append(block)
+
+    return blocks
+
+
+def wmi_generate_netlist_blocks(
+    flat_devices: list,
+    tech_file: dict,
+    config: dict,
+    seed: int,
+    top_ports: list,
+    hierarchy_map: dict,
+) -> tuple:
+    random.seed(seed)
+    grid = tech_file["technology_info"]["manufacturing_grid"]
+
+    all_nets: set = set()
+    for dev in flat_devices:
+        for net in dev["terminals"].values():
+            if net:
+                all_nets.add(net)
+
+    power_nets  = {n for n in all_nets if n.lower() in POWER_ALIASES}
+    signal_nets = {p for p in top_ports if p.lower() not in POWER_ALIASES}
+    net_class   = classify_nets(all_nets, top_ports)
+
+    # Step 1 — collapse parallel passive arrays
+    collapsed, inst_to_mult, passive_cluster_info = collapse_passive_arrays(flat_devices)
+
+    # Step 2 — detect symmetries on the collapsed device list
+    sym_result = detect_symmetries(collapsed, signal_nets, power_nets)
+
+    # Step 3 — sizes from the device's (W, L, M); 013's step [R] puts random ones there
+    blocks = _generate_blocks_real_sizes(
+        collapsed, tech_file, config, sym_result, hierarchy_map, inst_to_mult)
+
+    block_shapes.wmi_adjust_power_pin_positions(
+        [b for b in blocks if "error" not in b and "power_rail" in b], grid
+    )
+
+    valid   = [b for b in blocks if "error" not in b]
+    netlist = build_netlist_json(valid, net_class)
+
+    sym_constraints = {
+        "groups":               sym_result["groups"],
+        "passive_clusters":     passive_cluster_info,
+        "symmetric_net_pairs":  sym_result["symmetric_net_pairs"],
+        "self_symmetric_nets":  sym_result["self_symmetric_nets"],
+        "building_blocks":      sym_result["building_blocks"],
+        "logical_devices":      sym_result["logical_devices"],
+    }
+    return blocks, netlist, sym_constraints
+
 
 # --- Back end --------------------------------------------------------------------
-
-def _load_011():
-    """011's block generator (wmi_generate_netlist_blocks) until 011 is removed (D1, round 3)."""
-    spec = importlib.util.spec_from_file_location("g011_backend", _GEN011)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
 
 class Backend:
     def __init__(self, pdk_name: str, params_paths=()):
@@ -521,8 +836,26 @@ class Backend:
         """.read() keeps no state."""
 
     def blocks(self, devices: list, top_ports: list, hierarchy_map: dict, seed: int) -> tuple:
-        return _load_011().wmi_generate_netlist_blocks(devices, self.tech_file, self.config, seed, top_ports,
-                                                       hierarchy_map)
+        return wmi_generate_netlist_blocks(devices, self.tech_file, self.config, seed, top_ports, hierarchy_map)
+
+    def random_size(self, devices: list, rng) -> dict:
+        """One random size for all `devices` (013 step [R]): W, L inside every device's
+        generation_config design_constraints and PDK device_constraints, on the width/length
+        step; m even in multiplier_range for MOS (passives keep theirs)."""
+        gp = self.config["generation_params"]
+        dc = [c[d["pdk_type"]] for d in devices
+              for c in (self.config["design_constraints"], self.tech_file["device_constraints"]) if d["pdk_type"] in c]
+        lo = lambda k: max(c[k]["min"] for c in dc)
+        hi = lambda k: min(c[k]["max"] for c in dc)
+        size = {"width":  block_shapes.snap_to_step(rng.uniform(lo("W"), hi("W")), gp["width_range"]["step"]),
+                "length": block_shapes.snap_to_step(rng.uniform(lo("L"), hi("L")), gp["length_range"]["step"])}
+        if any(d["device_group"] != "passive" for d in devices):
+            size["multiplier"] = rng.randrange(gp["multiplier_range"]["min"], gp["multiplier_range"]["max"] + 1, 2)
+        return size
+
+    def resize(self, device: dict, size: dict) -> dict:
+        keys = size if device["device_group"] != "passive" else ("width", "length")
+        return dict(device, parsed_params={**device["parsed_params"], **{k: size[k] for k in keys}})
 
     def structures(self, groups: list, blocks: list, sym_constraints: dict, top_ports: list,
                    placement_config: dict) -> tuple:

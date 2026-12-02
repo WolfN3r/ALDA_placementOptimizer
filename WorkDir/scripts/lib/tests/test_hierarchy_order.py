@@ -28,13 +28,12 @@ def _load(name: str, file: str):
     return mod
 
 
-g011 = _load("g011", "011_netlisBlocksGenerator.py")
-g012 = _load("g012", "012_pdkDeviceGenerator.py")
+g013 = _load("g013", "013_deviceGenerator.py")
 g021 = _load("g021", "021_hierarchyOrder.py")
 
 
 def _sky(path) -> dict:
-    return g021.run(g012.run(str(path), 42, pdk_name="sky130"))
+    return g021.run(g013.run(str(path), 42, pdk="sky130"))
 
 
 @pytest.fixture(scope="module")
@@ -54,7 +53,7 @@ def sky22():
 
 @pytest.fixture(scope="module")
 def a08():
-    return g021.run(g011.run(str(_NETLISTS / "a08_comparator1.sp"), 42))
+    return g021.run(g013.run(str(_NETLISTS / "a08_comparator1.sp"), 42))
 
 
 def _rounds(data) -> dict:
@@ -170,7 +169,7 @@ def test_differing_instance_warns(tmp_path, caplog):
 # --- 8. TOP-only netlist [NET] ------------------------------------------------------------
 
 def test_top_only_netlist():
-    data = g021.run(g011.run(str(_NETLISTS / "a11_five_transistor_ota.sp"), 42))
+    data = g021.run(g013.run(str(_NETLISTS / "a11_five_transistor_ota.sp"), 42))
     rounds = data["hierarchy"]["rounds"]
     assert [r["subckt"] for r in rounds] == ["five_transistor_ota"]
     assert sorted(rounds[0]["own_block_ids"]) == [0, 1, 2, 3, 4]

@@ -8,20 +8,20 @@ check_blocks(data, models, drop)     -> ValueError on `error` blocks, or (drop) 
                                         and data["dropped_devices"]
 
 A PDK is every WorkDir/pdk/<name>/pdk.json (its `devices`) plus gpdk090, the default,
-matched by 011's model tables. Models are read as 011 reads them: an M line's model is
+matched by lib/backend_gpdk090's model tables. Models are read as it reads them: an M line's model is
 its 6th token, other lines take the last positional token, a token naming a .subckt
 of the file is a call; an R/C line that is no call is a gpdk090 passive.
 """
 from __future__ import annotations
 
 import functools
-import importlib.util
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from log_setup import get_logger
 from pcell import pdk_tree
+from backend_gpdk090 import _CAPACITOR_MODELS, _MODEL_MAP, _RESISTOR_MODELS
 from spice_parser import _logical_lines, _read_subckts
 
 # =============================================================================
@@ -31,7 +31,6 @@ DEBUG = False
 
 GPDK090 = "gpdk090"
 _R_LINE, _C_LINE = "<R line>", "<C line>"     # 011 places any R/C line as res_poly / cap_mom
-_GEN011 = Path(__file__).parents[1] / "011_netlisBlocksGenerator.py"
 
 logger = get_logger(__name__, DEBUG)
 
@@ -41,10 +40,7 @@ logger = get_logger(__name__, DEBUG)
 
 @functools.cache
 def _gpdk090_models() -> frozenset:
-    spec = importlib.util.spec_from_file_location("gen011", _GEN011)
-    gen = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(gen)
-    return frozenset(gen._MODEL_MAP) | gen._RESISTOR_MODELS | gen._CAPACITOR_MODELS | {_R_LINE, _C_LINE}
+    return frozenset(_MODEL_MAP) | _RESISTOR_MODELS | _CAPACITOR_MODELS | {_R_LINE, _C_LINE}
 
 
 def models_in(path) -> dict:

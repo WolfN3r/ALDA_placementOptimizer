@@ -105,7 +105,7 @@ def _netlist_devices(path: Path) -> int:
 
 @pytest.mark.parametrize("name", ["sky01_ota1", "sky02_comp"])
 def test_every_netlist_device_placed_exactly_once(name):
-    g012 = _load("012_pdkDeviceGenerator.py", "g012_digital")
+    g013 = _load("013_deviceGenerator.py", "g013_digital")
     o101 = _load("101_placementOptimizer.py", "o101_digital")
     o101.WARMUP_N_RUNS = 0
     o101.SA_MAX_ITER = 3000
@@ -113,7 +113,7 @@ def test_every_netlist_device_placed_exactly_once(name):
     o101.TOPOLOGY, o101.OPTIMIZER = "SequencePairTopology", "SimulatedAnnealingOptimizer"
 
     netlist = _NETLISTS / f"{name}.sp"
-    data = g012.run(str(netlist), 1, pdk_name="sky130", sym_mode="balanced")
+    data = g013.run(str(netlist), 1, pdk="sky130", sym_mode="balanced")
     valid = [b["block_id"] for b in data["blocks"] if "error" not in b]
     assert len(valid) + len(data.get("netlist_dummies", [])) == _netlist_devices(netlist)
 

@@ -30,8 +30,7 @@ def nodes():
         spec.loader.exec_module(mod)
         return mod
 
-    g011, g012, o101 = (load(f) for f in ("011_netlisBlocksGenerator.py", "012_pdkDeviceGenerator.py",
-                                          "101_placementOptimizer.py"))
+    g013, o101 = (load(f) for f in ("013_deviceGenerator.py", "101_placementOptimizer.py"))
     o101.WARMUP_N_RUNS, o101.RUN_MODE = 0, ""
     o101.TOPOLOGY, o101.OPTIMIZER = "SequencePairTopology", "SimulatedAnnealingOptimizer"
 
@@ -39,7 +38,7 @@ def nodes():
     def build(net, mode):
         import pipeline
         path = str(next((scripts.parent / "#Netlists").glob(net + "_*.sp")))
-        data = g012.run(path, 1, "sky130", (), mode) if net.startswith("sky") else g011.run(path, 1, mode)
+        data = g013.run(path, 1, "sky130" if net.startswith("sky") else "gpdk090", (), mode)
         got = {}
 
         class Stop(Exception):
