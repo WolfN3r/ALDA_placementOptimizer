@@ -50,13 +50,13 @@ def _load(filename, name):
     return mod
 
 
-g012 = _load("012_pdkDeviceGenerator.py", "g012_leaks")
+g013 = _load("013_deviceGenerator.py", "g013_leaks")
 
 
 def _generate_sky130(netlist: Path) -> dict:
     """The only place that names the generator: single_pass_device_generation.md Phase 4
     changes this function (file + call) and nothing else in this test."""
-    return g012.run(str(netlist), 1, pdk_name="sky130")
+    return g013.run(str(netlist), 1, pdk="sky130")
 
 
 g021 = _load("021_hierarchyOrder.py", "g021_leaks")

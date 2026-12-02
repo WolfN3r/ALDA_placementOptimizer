@@ -6,6 +6,7 @@ Given a list of blocks and a topology-rules dict (from topology_library),
 compute every (rows × cols_per_device) combination that satisfies the matching
 constraints and return a list of bounding-rectangle variants.  The placement
 optimizer picks from these variants exactly as it picks block rotation variants.
+gpdk090_group_variants is the gpdk090 back end of hierarchy_builder.group_blocks.
 """
 
 # =============================================================================
@@ -18,6 +19,9 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from log_setup import get_logger
+from topology_library import get_topology_rules
+from spacing import compute_block_spacing
+from hierarchy_builder import _PROXIMITY_TAGS, _polarity
 
 # =============================================================================
 # 2. CONSTANTS
@@ -180,3 +184,66 @@ def compute_matching_variants(blocks: list, rules: dict) -> List[dict]:
         num_devices, total_M, dev_w, dev_h, len(variants),
     )
     return variants
+
+
+def _proximity_variants(block_ids: List[int], block_by_id: dict) -> List[dict]:
+    """
+    Standard-cell style layout of a digital block: P row above N row, devices left
+    to right in role order, gaps from the PDK spacing rules between the types
+    (spacing.compute_block_spacing — same rules the placers enforce).
+    """
+    def dims(bid: int) -> tuple[float, float]:
+        variants = block_by_id[bid]["variants"]
+        bb = next((v for v in variants if v.get("is_used")), variants[0])["main_bbox"]
+        return bb["x_max"] - bb["x_min"], bb["y_max"] - bb["y_min"]
+
+    rows = {"p": [b for b in block_ids if _polarity(block_by_id[b]) == "p"],
+            "n": [b for b in block_ids if _polarity(block_by_id[b]) == "n"]}
+    width, height = 0.0, 0.0
+    for pol, row in rows.items():
+        if not row:
+            continue
+        gap = compute_block_spacing(block_by_id[row[0]], block_by_id[row[0]]).x_spacing
+        width = max(width, sum(dims(b)[0] for b in row) + gap * (len(row) - 1))
+        height += max(dims(b)[1] for b in row)
+    if rows["p"] and rows["n"]:
+        height += compute_block_spacing(block_by_id[rows["p"][0]], block_by_id[rows["n"][0]]).y_spacing
+    return [{
+        "rows": 2 if rows["p"] and rows["n"] else 1,
+        "cols_per_device": 1,
+        "dummy_cols_per_side": 0,
+        "dummy_rows_top_bottom": 0,
+        "matching_type": "proximity",
+        "width_um": round(width, 4),
+        "height_um": round(height, 4),
+    }]
+
+
+def gpdk090_group_variants(groups: List[dict], all_blocks: list, placement_config: dict) -> List[dict]:
+    """
+    gpdk090 back end of hierarchy_builder.group_blocks: every active group gets its
+    matching_variants (digital blocks: one standard-cell variant) and the topology's
+    intra_spacing; passive groups pass unchanged. Keys keep the order of the JSON files.
+
+    placement_config keys read here:
+      enable_matching  bool  — compute matching_variants for active groups
+    """
+    enable_matching = placement_config.get("enable_matching", True)
+    block_by_id = {b["block_id"]: b for b in all_blocks if "error" not in b}
+    out: List[dict] = []
+    for g in groups:
+        tag = g["topology_type"]
+        if tag == "passive_free":
+            out.append(g)
+            continue
+        rules = get_topology_rules(tag)
+        if tag in _PROXIMITY_TAGS:
+            variants = _proximity_variants(g["block_ids"], block_by_id)
+        else:
+            members = [block_by_id[b] for b in g["block_ids"] if b in block_by_id]
+            variants = compute_matching_variants(members, rules) if enable_matching and members else []
+        head = {k: g[k] for k in ("group_id", "topology_type", "block_ids")}
+        out.append({**head, "matching_variants": variants,
+                    "intra_spacing": {"x_um": rules["intra_spacing_x"], "y_um": rules["intra_spacing_y"]},
+                    **{k: v for k, v in g.items() if k not in head}})
+    return out

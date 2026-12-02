@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""
+One-pass device generator (plan single_pass_device_generation.md; replaces 011 and 012).
+Holds no PDK code: a back end per PDK kind reads the devices and builds the geometry.
+
+  netlist -> back end: devices ([A] parse + flatten, [B] devices)
+          -> back end: blocks, netlist, symmetry constraints
+          -> [C] groups (hierarchy_builder.group_blocks, no PDK)
+          -> back end: a structure for every group ([D])
+          -> D3: a group the back end cannot build stops the run, unless drop_unknown: its
+             devices are dropped (their blocks get "error", listed in "dropped_devices").
+
+Back ends (BACKENDS, the only place that names them): gpdk090 -> lib/backend_gpdk090.py,
+every WorkDir/pdk/<name>/pdk.json -> lib/backend_pdkjson.py. A new kind of PDK (e.g. another
+PCell source) is a new back-end module with the same interface and one line in BACKENDS.
+
+Standalone:  python 013_deviceGenerator.py <netlist> <seed> [--pdk sky130] [--params f.json ...]
+             [--sym-mode balanced] [--drop-unknown]      JSON on stdout (debugging only)
+Pipeline:    run(netlist_path, seed, pdk, params_paths, sym_mode, drop_unknown)   (pdk default gpdk090)
+             regroup(data, blocks, top_ports)    groups of some blocks of a run (021 rounds)
+"""
+
+# =============================================================================
+# 1. IMPORTS
+# =============================================================================
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent / "lib"))
+from log_setup         import get_logger
+from hierarchy_builder import group_blocks
+from netlist_blocks    import build_netlist_json, classify_nets, placement_config
+from pdk_detect        import GPDK090
+import backend_gpdk090
+import backend_pdkjson
+
+# =============================================================================
+# 2. CONSTANTS
+# =============================================================================
+DEBUG = False
+
+# PDK name -> back-end module; any other name is a WorkDir/pdk/<name>/pdk.json
+BACKENDS = {GPDK090: backend_gpdk090}
+DEFAULT_BACKEND = backend_pdkjson
+
+# =============================================================================
+# 3. LOGGING
+# =============================================================================
+logger = get_logger(__name__, DEBUG)
+
+# =============================================================================
+# 4. ALGORITHM
+# =============================================================================
+
+def drop_unbuilt(groups: list, blocks: list, unbuilt_ids: list, drop_unknown: bool) -> tuple:
+    """D3: (groups, blocks, dropped devices) without the groups the back end cannot build;
+    ValueError naming them unless drop_unknown."""
+    if not unbuilt_ids:
+        return groups, blocks, []
+    by_id = {b["block_id"]: b for b in blocks if "error" not in b}
+    unbuilt = [g for g in groups if g["group_id"] in unbuilt_ids]
+    names = "; ".join(f"group {g['group_id']} {g['topology_type']} "
+                      f"({', '.join(by_id[b]['inst'] for b in g['block_ids'] if b in by_id)})" for g in unbuilt)
+    if not drop_unknown:
+        raise ValueError(f"the back end cannot build {names}; --drop-unknown drops their devices")
+    logger.warning("Dropped, the back end cannot build: %s", names)
+    dropped = [{"inst": by_id[b]["inst"], "block_id": b, "group_id": g["group_id"], "topology_type": g["topology_type"]}
+               for g in unbuilt for b in g["block_ids"] if b in by_id]
+    gone = {d["block_id"] for d in dropped}
+    blocks = [{"block_id": b["block_id"], "inst": b["inst"], "generation_attempts": 1,
+               "error": "dropped: the back end cannot build its group"} if b["block_id"] in gone else b
+              for b in blocks]
+    return [g for g in groups if g["group_id"] not in unbuilt_ids], blocks, dropped
+
+
+# =============================================================================
+# 5. ENTRY POINT
+# =============================================================================
+
+def regroup(data: dict, blocks: list, top_ports: list) -> list:
+    """Groups of some of a run's blocks ([C] + [D] again; 021's hierarchy rounds). top_ports: the
+    nets that leave these blocks. ValueError if the back end cannot build a group."""
+    pdk = data["generation_params"].get("pdk", GPDK090)
+    backend = BACKENDS.get(pdk, DEFAULT_BACKEND).Backend(pdk)
+    backend.resume(data)
+    sc, pconf = data["symmetry_constraints"], data["placement_config"]
+    groups, unbuilt = backend.structures(group_blocks(sc, blocks, pconf), blocks, sc, top_ports, pconf)
+    drop_unbuilt(groups, blocks, unbuilt, drop_unknown=False)
+    return groups
+
+
+def run(netlist_path: str, seed: int, pdk: str = GPDK090, params_paths=(), sym_mode: str = "balanced",
+        drop_unknown: bool = False) -> dict:
+    path = Path(netlist_path)
+    if not path.exists():
+        raise FileNotFoundError(f"Netlist not found: {path}")
+    backend = BACKENDS.get(pdk, DEFAULT_BACKEND).Backend(pdk, params_paths)
+
+    logger.info("Parsing: %s  pdk=%s  params=%s  sym_mode=%s", path.name, pdk, list(params_paths), sym_mode)
+    instances: dict = {}
+    top_ports, devices, hierarchy_map = backend.read(path, instances)
+    blocks, netlist, sym_constraints = backend.blocks(devices, top_ports, hierarchy_map, seed)
+    n_valid = sum(1 for b in blocks if "error" not in b)
+    logger.info("Done: %d blocks (%d valid), %d nets", len(blocks), n_valid, netlist["num_nets"])
+
+    pconf = placement_config(sym_mode)
+    groups, unbuilt = backend.structures(group_blocks(sym_constraints, blocks, pconf), blocks, sym_constraints,
+                                         top_ports, pconf)
+    groups, blocks, dropped = drop_unbuilt(groups, blocks, unbuilt, drop_unknown)
+    if dropped:
+        valid = [b for b in blocks if "error" not in b]
+        netlist = build_netlist_json(valid, classify_nets({n for b in valid for n in b["terminals"].values() if n},
+                                                          top_ports))
+    out = {
+        "generation_params": {
+            "num_of_blocks":  len(blocks),
+            "seed":           seed,
+            "source_netlist": path.name,
+            **backend.generation_params,
+        },
+        "technology":           backend.technology,
+        "placement_config":     pconf,
+        "blocks":               blocks,
+        "netlist":              netlist,
+        "symmetry_constraints": sym_constraints,
+        "groups":               groups,
+        **backend.extras(instances),
+    }
+    if drop_unknown:
+        out["dropped_devices"] = dropped
+    return out
+
+
+def main_standalone() -> None:
+    import argparse
+    parser = argparse.ArgumentParser(description="Generate placement JSON from a SPICE netlist (one pass)")
+    parser.add_argument("netlist", help="Path to SPICE netlist")
+    parser.add_argument("seed", type=int, help="Seed")
+    parser.add_argument("--pdk", default=GPDK090, help=f"{GPDK090} (default) or a folder under WorkDir/pdk/ (e.g. sky130)")
+    parser.add_argument("--params", action="append", default=[],
+                        help="JSON file of design parameter values (repeatable, later files win; pdk.json PDKs)")
+    parser.add_argument("--sym-mode", default="balanced", choices=["matched", "balanced", "mirrored"],
+                        dest="sym_mode")
+    parser.add_argument("--drop-unknown", action="store_true", dest="drop_unknown",
+                        help="drop the devices of groups the back end cannot build (warning) instead of stopping")
+    args = parser.parse_args()
+    try:
+        result = run(args.netlist, args.seed, args.pdk, params_paths=args.params, sym_mode=args.sym_mode,
+                     drop_unknown=args.drop_unknown)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    except (FileNotFoundError, ValueError, KeyError) as exc:
+        logger.error("%s", exc)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main_standalone()
