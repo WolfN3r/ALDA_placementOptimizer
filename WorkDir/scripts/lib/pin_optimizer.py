@@ -22,6 +22,9 @@ import math
 from itertools import combinations
 from pathlib import Path
 
+import pcell
+import pdk_fallback
+
 # PDK geometry constants (gpdk090, from gpdk090_tech_simple.json)
 _PIN_W       = 0.24   # signal pin rectangle width/height (µm); VIA1 cut+2×enc
 _PIN_HALF    = _PIN_W / 2     # 0.12
@@ -46,8 +49,16 @@ def _s6(v: float) -> float:
     return round(v, 6)
 
 
-def _load_default_pdk() -> dict:
-    return json.loads(_DEFAULT_PDK_PATH.read_text(encoding="utf-8"))
+def _load_pdk(blocks: dict) -> dict:
+    """Routing grid of the blocks' pdk.json PDK (spacing_key "<pdk>:…"), slot offset half a
+    track pitch; gpdk090 tech when no block has one."""
+    name = next((b["spacing_key"].split(":")[0] for b in blocks.values()
+                 if ":" in (b.get("spacing_key") or "")), None)
+    if name is None:
+        return json.loads(_DEFAULT_PDK_PATH.read_text(encoding="utf-8"))
+    pitch = pcell.load_pdk(name)["tracks"]["pitch"]
+    return {"routing_grid": {"vertical_pitch": pitch, "offset_y": pitch / 2},
+            "routing_widths": {"wire_width_tables": {}}}
 
 
 def _net_rail(net_id: str) -> str | None:
@@ -208,8 +219,9 @@ def _compute_chip_rails(placed_blocks: dict, nets: list, pdk: dict) -> dict:
     y_min = min(b["y_min"] for b in chip_bboxes)
     y_max = max(b["y_max"] for b in chip_bboxes)
 
-    tables  = pdk["routing_widths"]["wire_width_tables"].get("power", [[0, _CHIP_RAIL_W]])
-    rail_w  = float(tables[0][1]) if tables else _CHIP_RAIL_W
+    tables  = pdk["routing_widths"]["wire_width_tables"].get("power")
+    rail_w  = float(tables[0][1]) if tables else pdk_fallback.use(
+        "routing", "power rail width", [], _CHIP_RAIL_W, "pin_optimizer._CHIP_RAIL_W")
     gap     = 5.0 * float(pdk["routing_grid"]["vertical_pitch"])   # 5 × 0.28 = 1.40 µm
 
     vdd_name, vss_name = _power_net_names(nets)
@@ -250,7 +262,7 @@ def optimize_pin_positions(
     pdk           : PDK tech dict (auto-loaded if None)
     """
     if pdk is None:
-        pdk = _load_default_pdk()
+        pdk = _load_pdk(blocks)
 
     pwr = _build_pwr_map(placed_blocks, blocks, nets)
 
