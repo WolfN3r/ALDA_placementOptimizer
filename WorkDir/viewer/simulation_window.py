@@ -451,7 +451,6 @@ class SimulationWindow(QMainWindow):
             str(_MAIN_PY),
             "--seed",       str(seed),
             "--run-mode",   mode,
-            "--no-routing",          # routing is owned by the Router checkbox below
         ]
 
         # Warmup args (only override when the user actually changed from defaults)

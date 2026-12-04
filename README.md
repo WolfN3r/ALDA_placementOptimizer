@@ -48,8 +48,8 @@ python main.py --netlist "../#Netlists/a11_five_transistor_ota.sp" --seed 42
 # Single topology/optimizer pair
 python main.py --run-mode user --topology BStarTopology --optimizer SimulatedAnnealingOptimizer
 
-# Skip the Anaroute routing stage
-python main.py --no-routing
+# With the Anaroute routing stage (needs the MAGICAL Docker image)
+python main.py --route
 ```
 
 ### CLI flags
@@ -63,7 +63,7 @@ python main.py --no-routing
 | `--topology CLASS` | — | Required when `--run-mode user`. Available: `BStarTopology`, `SequencePairTopology`, `ILPTopology`, `PSOTopology` |
 | `--optimizer CLASS` | — | Required when `--run-mode user`. Available: `SimulatedAnnealingOptimizer`, `ILPOptimizer`, `PSOOptimizer` |
 | `--version TAG` | `v01` | Version suffix appended to all output JSON filenames |
-| `--no-routing` | false | Skip stage 201 (Anaroute) even when `RUN_ROUTING = True` in the config block |
+| `--route` | false | Run stage 201 (Anaroute, MAGICAL Docker); off unless given or `RUN_ROUTING = True` in the config block |
 | `--native auto\|off` | `auto` | `auto`: native (Rust) kernels when `alda_native` is installed; `off`: Python only (sets `ALDA_NATIVE=0`) |
 
 Output JSON → `WorkDir/json_files/`, logs → `WorkDir/logs/`.
