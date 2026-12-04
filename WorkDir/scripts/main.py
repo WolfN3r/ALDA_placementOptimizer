@@ -10,6 +10,7 @@ CLI usage (used by the viewer's Simulate dialog):
     python main.py --seed 7  --num-blocks 10 --run-mode user \
                    --topology BStarTopology --optimizer SimulatedAnnealingOptimizer
     python main.py --solver highs --solver-preset fast     # ILP without a Gurobi licence
+    python main.py --route                                  # + routing stage 201 (MAGICAL Docker)
 """
 
 import argparse
@@ -31,7 +32,7 @@ NUM_BLOCKS = 15    # number of devices of the random netlist (runs without --net
 SAVE_FILES = True  # False → run without writing any files to disk
 VERSION    = "v01" # json structure version tag (see testFiles_naming.md)
 
-RUN_ROUTING = True  # Set True to run stage 201 (requires MAGICAL Docker)
+RUN_ROUTING = False  # True → run stage 201 without --route (requires MAGICAL Docker)
 
 _OUTPUT_DIR = Path(__file__).parent.parent / "json_files"
 _PDK_ROOT   = Path(__file__).parent.parent / "pdk"
@@ -96,8 +97,8 @@ if __name__ == "__main__":
     parser.add_argument("--topology",   default="",  help="Topology class name (required when --run-mode user)")
     parser.add_argument("--optimizer",  default="",  help="Optimizer class name (required when --run-mode user)")
     parser.add_argument("--version",    default=VERSION, help="Output version tag (default: %(default)s)")
-    parser.add_argument("--no-routing", dest="no_routing", action="store_true", default=False,
-                        help="Skip routing stage (stage 201) even when RUN_ROUTING=True in config")
+    parser.add_argument("--route", action="store_true", default=RUN_ROUTING,
+                        help="Run the routing stage 201 (Anaroute, needs the MAGICAL Docker image) (default: off)")
     parser.add_argument("--sym-mode", dest="sym_mode", default="balanced",
                         choices=["matched", "balanced", "mirrored"],
                         help="Symmetry constraint aggressiveness for netlist-driven runs (default: %(default)s)")
@@ -174,7 +175,7 @@ if __name__ == "__main__":
         _save(placement_data, "101", version)
 
     # --- Stage 3: Routing (requires MAGICAL Docker, magical_szaboga1_dev_wmi:latest) ---
-    if RUN_ROUTING and not args.no_routing:
+    if args.route:
         router = _load_script("201_routingOptimizer.py")
         routing_data: dict = router.run(placement_data)
         if SAVE_FILES:
