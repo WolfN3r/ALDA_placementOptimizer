@@ -7,7 +7,8 @@ Placement engine on small hand-built gpdk090 blocks — tests approved 2026-11-0
   [GRID] gpdk090_tech_simple.json manufacturing_grid 0.005 µm (sky130 pdk.json grid is the same)
   [BUG]  regression of a recorded bug (.claude/knowledge/notes/)
 
-Topology / optimizer pairs: SP+SA, B*-tree+SA, PSO+PSO, ILP+ILP (skipped without gurobipy).
+Topology / optimizer pairs: SP+SA, B*-tree+SA, PSO+PSO, ILP+ILP (HiGHS and Gurobi; Gurobi skipped
+without gurobipy or a full licence).
 """
 import random
 import sys
@@ -15,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+import milp
 from bstar_topology import BStarTopology
 from cost_evaluator import CostEvaluator
 from pipeline import OptimizationPipeline, build_default_registry
@@ -176,28 +178,31 @@ def test_sa_returns_its_best_state(topo_cls):
 
 # ── 2 + 3 + 6 + grid: full pipeline result of every topology / optimizer pair ─
 
-def _optimizer_kwargs(opt_cls):
+def _optimizer_kwargs(opt_cls, backend):
     if opt_cls is PSOOptimizer:
         return {"pso_config": PSOConfig(max_iter=300)}
     if opt_cls.__name__ == "ILPOptimizer":
-        pytest.importorskip("gurobipy")
-        from ilp_optimizer import GurobiParams
-        return {"gurobi_params": GurobiParams(verbose=False)}
+        if backend == "gurobi" and not milp.gurobi_licensed():
+            pytest.skip("no gurobipy or no full Gurobi licence")
+        from ilp_optimizer import SolverParams
+        return {"solver_params": SolverParams(backend=backend, verbose=False)}
     return {}
 
 
-PAIRS = build_default_registry().supported_pairs()
+# (topology, optimizer, MILP backend of the ILP)
+PAIRS = [(t, o, b) for t, o in build_default_registry().supported_pairs()
+         for b in (("highs", "gurobi") if o.__name__ == "ILPOptimizer" else ("",))]
 
 
-@pytest.mark.parametrize("pair", PAIRS, ids=lambda p: f"{p[0].__name__}+{p[1].__name__}")
+@pytest.mark.parametrize("pair", PAIRS, ids=lambda p: f"{p[0].__name__}+{p[1].__name__}" + (f"-{p[2]}" if p[2] else ""))
 @pytest.mark.parametrize("case", SYM_CASES)
 def test_pipeline_result_is_legal_symmetric_on_grid(pair, case):
-    topo_cls, opt_cls = pair
+    topo_cls, opt_cls, backend = pair
     random.seed(5)
     blocks = _blocks()
     res = OptimizationPipeline(
         topo_cls, opt_cls, sa_config=SAConfig(max_iterations=3000), sym_groups=SYM_CASES[case],
-        optimizer_kwargs=_optimizer_kwargs(opt_cls),
+        optimizer_kwargs=_optimizer_kwargs(opt_cls, backend),
     ).run(blocks, NETS)
     assert res.status == "success", res.error_message
     rects = {b: (p["main_bbox"]["x_min"], p["main_bbox"]["y_min"], p["main_bbox"]["x_max"], p["main_bbox"]["y_max"])

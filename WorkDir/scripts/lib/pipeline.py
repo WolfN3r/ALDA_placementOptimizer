@@ -216,6 +216,10 @@ class OptimizationPipeline:
                 stacklevel=2,
             )
 
+    def _pin_backend(self) -> str:
+        """The ILP's solver choice for the pin ILP too; "auto" for runs without SolverParams."""
+        return getattr(self._optimizer_kwargs.get("solver_params"), "backend", "auto")
+
     def run(
         self,
         blocks: dict,
@@ -396,8 +400,10 @@ class OptimizationPipeline:
                     placed_i = _compute_placed_blocks(pos_i_norm, blocks, vm_i)
                     try:
                         from pin_optimizer import optimize_pin_positions
-                        placed_i = optimize_pin_positions(placed_i, nets, blocks)
+                        placed_i = optimize_pin_positions(placed_i, nets, blocks, backend=self._pin_backend())
                     except Exception as _pin_exc:
+                        if self._pin_backend() == "gurobi":
+                            raise   # explicit Gurobi: the run fails with its error
                         warnings.warn(f"pin_optimizer skipped for warmup entry: {_pin_exc}")
                     placed_i = pin_access.assign(placed_i, nets, blocks, vm_i)
                     ilp_entries.append({
@@ -483,8 +489,10 @@ class OptimizationPipeline:
             placed = _compute_placed_blocks(final_positions, blocks, variant_map)
             try:
                 from pin_optimizer import optimize_pin_positions
-                placed = optimize_pin_positions(placed, nets, blocks)
+                placed = optimize_pin_positions(placed, nets, blocks, backend=self._pin_backend())
             except Exception as _pin_exc:
+                if self._pin_backend() == "gurobi":
+                    raise   # explicit Gurobi: the run fails with its error
                 warnings.warn(f"pin_optimizer skipped: {_pin_exc}")
             placed = pin_access.assign(placed, nets, blocks, variant_map)
             result.placed_blocks = placed

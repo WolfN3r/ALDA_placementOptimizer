@@ -20,7 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
 from log_setup      import get_logger
 import native
-from ilp_optimizer     import GurobiParams
+from ilp_optimizer     import SolverParams
 from pso_optimizer     import PSOConfig
 from spacing           import GRID, pdk_grid
 from sa_optimizer      import SAConfig
@@ -75,17 +75,27 @@ _GPDK_TECH        = Path(__file__).parent.parent / "myPDK" / "gpdk090_tech_simpl
 # --- Power rails -------------------------------------------------------------
 USE_POWER_RAILS = True   # VDD net pulled to canvas top, VSS net pulled to canvas bottom via HPWL
 
-# --- Gurobi ML parameter injection hook -------------------------------------
+# --- ILP solver / ML parameter injection hook --------------------------------
 # A future ML model reads netlist features externally, predicts the best
-# parameter values, constructs a GurobiParams instance, and assigns it here
-# before calling optimize().  None → solver uses GurobiParams() defaults.
+# parameter values, constructs a SolverParams instance, and assigns it here
+# before calling optimize().  None → solver uses SolverParams() defaults.
+# backend: "auto" (Gurobi with a full licence, else HiGHS) | "highs" | "gurobi".
 #
-# Fields most worth ML-tuning (depend on netlist structure):
+# Gurobi fields most worth ML-tuning (SolverParams.gurobi, depend on netlist structure):
 #   mip_focus  — small/easy netlists: 2 (prove optimum); large: 1 (feasibility first)
 #   symmetry   — correlates with number of symmetry groups in the netlist
 #   cuts       — dense big-M netlists: 2–3; sparse netlists: 0–1
 #   heuristics — tightly-coupled netlists: higher → finds incumbent faster
-ILP_GUROBI_PARAMS= GurobiParams(verbose=False) #| None = None
+ILP_SOLVER_PARAMS = SolverParams(verbose=False) #| None = None
+
+# Solver presets (main.py --solver-preset; plan klayout_plugin.md §6.3):
+#   name: (ILP time limit s, ILP gap, warmup runs, SPSA s per run Python SA, same native SA)
+# "balanced" = the values above / below; SPSA native seconds scale with the Python ones.
+SOLVER_PRESETS = {
+    "fast":     (2.0,  0.05, 4,  5.0, 0.5),
+    "balanced": (5.0,  0.03, 8, 10.0, 1.0),
+    "precise":  (30.0, 0.01, 8, 20.0, 2.0),
+}
 
 # --- PSO tuning -------------------------------------------------------------
 # Tuning signals for ~15 analog blocks with tight DRC spacing:
@@ -120,8 +130,8 @@ PSO_CONFIG = PSOConfig(
 # WARMUP_VISUALIZE: when True, all warmup placements are saved in the output
 #   JSON under placement.warmup_runs so the viewer can display them.
 # WARMUP_EXHAUSTIVE_ILP: when True, a full ILP pass is run for each warmup
-#   result and N ILP placements are stored for comparison (serial — one Gurobi
-#   instance at a time due to license constraints).
+#   result and N ILP placements are stored for comparison (serial — one solver
+#   instance at a time; Gurobi licence constraints).
 # WARMUP_SPSA_TIMEOUT_SEC: wall-clock budget per SPSA run (ignored for other strategies).
 # Note: RUN_MODE == "exhaustive" ignores WARMUP_STRATEGY/WARMUP_EXHAUSTIVE_ILP for
 # the ILP pair and instead tries every strategy above once each, keeping the best
@@ -146,6 +156,14 @@ logger = get_logger(__name__, DEBUG)
 # =============================================================================
 # 4. ALGORITHM
 # =============================================================================
+
+def apply_solver_preset(name: str) -> None:
+    """Set the ILP time limit / gap and the warmup runs / SPSA seconds of SOLVER_PRESETS[name]."""
+    global WARMUP_N_RUNS, WARMUP_SPSA_TIMEOUT_SEC, WARMUP_SPSA_NATIVE_SEC
+    t, gap, runs, spsa_sec, spsa_native_sec = SOLVER_PRESETS[name]
+    ILP_SOLVER_PARAMS.time_limit, ILP_SOLVER_PARAMS.mip_gap = t, gap
+    WARMUP_N_RUNS, WARMUP_SPSA_TIMEOUT_SEC, WARMUP_SPSA_NATIVE_SEC = runs, spsa_sec, spsa_native_sec
+
 
 def _build_blocks_dict(raw_blocks: list) -> dict:
     """Convert the blocks list (from py001 JSON) to a block_id-keyed dict."""
@@ -637,8 +655,8 @@ def optimize(data: dict) -> dict:
     # Used in exhaustive/random mode so ILP kwargs don't pollute SA/PSO runs.
     per_opt_kwargs: dict = {}
     ilp_kwargs: dict = {}
-    if ILP_GUROBI_PARAMS is not None:
-        ilp_kwargs["gurobi_params"] = ILP_GUROBI_PARAMS
+    if ILP_SOLVER_PARAMS is not None:
+        ilp_kwargs["solver_params"] = ILP_SOLVER_PARAMS
     if WARMUP_N_RUNS > 0:
         ilp_kwargs["warmup_config"] = WarmupConfig(
             strategy         = WARMUP_STRATEGY,

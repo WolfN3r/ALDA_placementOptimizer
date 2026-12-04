@@ -19,7 +19,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Python 3.13 (the version this project is developed and tested on; the code uses 3.10+ syntax such as `str | None`). Gurobi (free academic licence, installed via `requirements.txt`) is required for ILP-based optimizers and needs a Python version that `gurobipy` supports — all other topologies work without it.
+Python 3.13 (the version this project is developed and tested on; the code uses 3.10+ syntax such as `str | None`). The ILP-based optimizers run on HiGHS (open source, `highspy`) or Gurobi (free academic licence); both are installed via `requirements.txt`. `main.py --solver auto` (default) uses Gurobi when its licence is valid and HiGHS otherwise, so the ILP also runs without a Gurobi licence; `--solver highs|gurobi` forces one, `--solver-preset fast|balanced|precise` sets time limit, gap and warmups.
 
 ### Native kernels (optional, Rust)
 

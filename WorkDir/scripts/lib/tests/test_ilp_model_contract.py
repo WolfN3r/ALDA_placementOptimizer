@@ -47,17 +47,17 @@ CASES = {
 
 
 @pytest.mark.parametrize("case", CASES)
-def test_canvas_bound_keeps_optimum_feasible(case):
+def test_canvas_bound_keeps_optimum_feasible(case, backend):
     """Regression OPEN-026: MILP infeasible for 2 single-variant blocks and for 2 pairs, and
     the optimum cut off for 3 blocks (22.5 reported as optimal instead of 13.4 / 13.6);
     cause: _big_m gave one spacing gap, too little for an inactive r-row and for the box."""
-    pytest.importorskip("gurobipy")
-    from ilp_optimizer import GurobiParams, _solve_mip_gurobi
+    from ilp_optimizer import SolverParams, _solve_mip
     specs, sym, expected = CASES[case]
     blocks = {str(i + 1): _block(t, (w, h)) for i, (t, w, h) in enumerate(specs)}
-    pos, _, term = _solve_mip_gurobi(
+    pos, _, term = _solve_mip(
         list(blocks), blocks, [], sym, 1.0, 0.0, 0.0, 1.0, None,
-        GurobiParams(verbose=False, debug=False, mip_gap=0.0, log_file=""), use_power_rails=False)
+        SolverParams(backend=backend, verbose=False, debug=False, mip_gap=0.0, log_file=""),
+        use_power_rails=False)
     assert term == "optimal"
     W = max(pos[b][0] + specs[int(b) - 1][1] for b in pos)
     H = max(pos[b][1] + specs[int(b) - 1][2] for b in pos)

@@ -3,14 +3,15 @@ ILP placement optimizer — solves one MILP to place all blocks optimally.
 
 Enforces non-overlap with PDK-aware DRC spacing (from spacing.py LUT),
 multi-variant block selection, vertical symmetry groups, and HPWL connectivity.
-Uses gurobipy directly (academic or commercial license required).
+Built with lib/milp.py and solved by HiGHS or Gurobi (SolverParams.backend; "auto" =
+Gurobi with a full licence, else HiGHS).
 
 Accepts SAConfig for pipeline interface parity; ignores all SA-specific fields.
 Objective weights (area vs. HPWL) are read from CostEvaluator so results are
 comparable with B*+SA and SP+SA runs on the same JSON.
 
-ML parameter injection: set ILP_GUROBI_PARAMS in 101_placementOptimizer.py to a
-GurobiParams instance before calling optimize() to override solver parameters.
+ML parameter injection: set ILP_SOLVER_PARAMS in 101_placementOptimizer.py to a
+SolverParams instance before calling optimize() to override solver parameters.
 """
 from __future__ import annotations
 
@@ -27,6 +28,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).parent))
 from spacing       import GRID, compute_block_spacing, snap_to_grid
 from log_setup     import get_logger
+import milp
 from cost_evaluator import objective_terms
 from placement_rules import canvas_bound, mirror_anchors, variant_dims as _variant_dims
 
@@ -36,33 +38,20 @@ from placement_rules import canvas_bound, mirror_anchors, variant_dims as _varia
 DEBUG            = False
 ILP_LARGE_N_WARN = 20   # log warning when n_blocks exceeds this
 
-# Cost tracing: MIPSOL only fires when Gurobi finds a genuinely new incumbent,
+# Cost tracing: the solution callback only fires on a genuinely new incumbent,
 # which can be sparse (few distinct incumbents on an easy/small problem). To
 # get a denser time-resolved curve, the callback also re-logs the last known
-# incumbent's breakdown at every periodic MIP/MIPNODE poll, at most this often.
+# incumbent's breakdown at every periodic solver poll, at most this often.
 ILP_TRACE_MIN_SAMPLE_INTERVAL_SEC = 0.002
 
 
 @dataclasses.dataclass
-class GurobiParams:
+class GurobiOptions:
     """
-    Gurobi solver parameters. All fields are ML-tunable.
-    Defaults give a good general baseline; ML can override per netlist.
-
+    Gurobi-only tuning parameters. All fields are ML-tunable.
     Fields that depend most on netlist structure (high ML-tuning priority):
       mip_focus, symmetry, cuts, heuristics
     """
-
-    threads: int = 15
-    # Parallel B&B threads. Scales well to physical core count.
-    # More threads → faster wall-clock; no benefit beyond physical cores.
-
-    time_limit: float = 5.0
-    # Hard wall-clock limit in seconds. Solver returns best incumbent found so far.
-
-    mip_gap: float = 0.03
-    # Stop when gap between best incumbent and LP bound ≤ this fraction.
-    # Tighter → longer solve but finds better solutions; 3% is a good trade-off.
 
     mip_focus: int = 2
     # 0=balanced, 1=feasibility first, 2=optimality, 3=best-bound.
@@ -96,19 +85,50 @@ class GurobiParams:
     improve_start_gap: float = 0.05
     # Switch from heuristic improvement to B&B when gap falls below this fraction.
 
+    def as_params(self) -> dict:
+        return {
+            "MIPFocus": self.mip_focus, "Cuts": self.cuts, "MIRCuts": self.mir_cuts,
+            "ImpliedCuts": self.implied_cuts, "Symmetry": self.symmetry,
+            "Heuristics": self.heuristics, "NoRelHeurTime": self.no_rel_heur_time,
+            "ImproveStartGap": self.improve_start_gap, "Presolve": 2,
+        }
+
+
+@dataclasses.dataclass
+class SolverParams:
+    """
+    MILP solver parameters for the ILP placement, shared by both backends.
+    Defaults give a good general baseline; ML can override per netlist.
+    """
+
+    backend: str = "auto"
+    # "auto" (Gurobi with a full licence, else HiGHS) | "highs" | "gurobi" — milp.resolve_backend.
+
+    threads: int = 15
+    # Parallel B&B threads. Scales well to physical core count.
+    # More threads → faster wall-clock; no benefit beyond physical cores.
+
+    time_limit: float = 5.0
+    # Hard wall-clock limit in seconds. Solver returns best incumbent found so far.
+
+    mip_gap: float = 0.03
+    # Stop when gap between best incumbent and LP bound ≤ this fraction.
+    # Tighter → longer solve but finds better solutions; 3% is a good trade-off.
+
+    gurobi: GurobiOptions = dataclasses.field(default_factory=GurobiOptions)
+    # Gurobi-only tuning; HiGHS ignores it.
+
     verbose: bool = True
-    # True → print Gurobi B&B log to console. Use for diagnostics.
+    # True → print the solver's B&B log to console. Use for diagnostics.
     # Key lines to read: "Root relaxation" (LP gap), "MIP gap" at time limit,
     # "Explored N nodes" (large N = loose LP relaxation, not a thread problem).
 
     log_file: str = "gurobi_ilp.log"
-    # Write full Gurobi log to this path (e.g. "logs/gurobi_ilp.log").
-    # Non-empty value also sets verbose=True automatically inside Gurobi.
-    # Use m.write("model.lp") (add temporarily in _solve_mip_gurobi) to export
-    # the LP for inspection in Gurobi's interactive shell.
+    # Write the full solver log to this path (e.g. "logs/gurobi_ilp.log"); both backends.
+    # Non-empty value also turns on the solver's log output.
 
     debug: bool = True
-    # True → write full Gurobi B&B log to WorkDir/logs/gurobi_ilp_<timestamp>.log
+    # True → write full B&B log to WorkDir/logs/<backend>_ilp_<timestamp>.log
     # and force verbose output. Use to diagnose slow solves:
     #   "Root relaxation" line shows LP gap at root node.
     #   "Explored N nodes" line shows B&B effort (large N = loose LP relaxation).
@@ -164,7 +184,7 @@ def _start_directions(
     return directions
 
 
-def _solve_mip_gurobi(
+def _solve_mip(
     bids:             list[str],
     blocks:           dict,
     nets:             list,
@@ -174,108 +194,88 @@ def _solve_mip_gurobi(
     ar_weight:        float,
     target_ar:        float,
     warm_positions:   dict[str, tuple[float, float]] | None,
-    params:           GurobiParams,
+    params:           SolverParams | None = None,
     use_power_rails:  bool = True,
     variant_map:      dict[str, int] | None = None,
     evaluator:        Any = None,
     observer:         Any = None,
 ) -> tuple[dict[str, tuple[float, float]], dict[str, int], str]:
     """
-    Build and solve the analog placement MILP with gurobipy.
+    Build the analog placement MILP (lib/milp.py) and solve it with params.backend.
 
     area_weight/wl_weight/ar_weight/target_ar all come from the same
     CostWeights instance the CostEvaluator scores with (single source of
     truth: 101_placementOptimizer.py) — no cost-function values are
-    hardcoded here or in GurobiParams.
+    hardcoded here or in SolverParams.
     Returns (positions, variant_map, termination) where termination is
     "optimal", "feasible", or "infeasible".
     warm_positions None → no MIP start. When the solver finds no feasible point the
     positions are warm_positions (None without a start) and termination "infeasible".
 
     evaluator/observer (both optional): when observer has a `record` method
-    (lib/cost_trace.TraceObserver), a Gurobi MIPSOL callback is registered
+    (lib/cost_trace.TraceObserver), a solution callback is registered
     that reconstructs positions from each new incumbent and re-scores them
     with `evaluator.evaluate_breakdown()` (same formula as the objective,
-    without Gurobi's phantom W/H, OPEN-029).
+    without the solver's phantom W/H, OPEN-029).
     """
-    try:
-        import gurobipy as gp
-        from gurobipy import GRB
-    except ImportError as exc:
-        raise ImportError(
-            "gurobipy is not installed. Obtain a free academic license at "
-            "https://www.gurobi.com/academia/academic-program-and-licenses/ "
-            "then: pip install gurobipy"
-        ) from exc
+    params = params or SolverParams()
+    backend = milp.resolve_backend(params.backend)
+    variant_map = variant_map or {}
 
     n = len(bids)
     bid_set = set(bids)
     U_x, U_y = canvas_bound(bids, blocks)
 
-    m = gp.Model("analog_placement")
+    m = milp.Model("analog_placement")
+    verbose, log_file = params.verbose, params.log_file
     if params.debug:
         from datetime import datetime
         log_dir = Path(__file__).parent.parent.parent / "logs"
         log_dir.mkdir(parents=True, exist_ok=True)
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-        m.Params.LogFile    = str(log_dir / f"gurobi_ilp_{ts}.log")
-        m.Params.OutputFlag = 1
-    else:
-        m.Params.OutputFlag = 1 if (params.verbose or params.log_file) else 0
-        if params.log_file:
-            m.Params.LogFile = params.log_file
-    m.Params.Threads          = params.threads
-    m.Params.TimeLimit        = params.time_limit
-    m.Params.MIPGap           = params.mip_gap
-    m.Params.MIPFocus         = params.mip_focus
-    m.Params.Cuts             = params.cuts
-    m.Params.MIRCuts          = params.mir_cuts
-    m.Params.ImpliedCuts      = params.implied_cuts
-    m.Params.Symmetry         = params.symmetry
-    m.Params.Heuristics       = params.heuristics
-    m.Params.NoRelHeurTime    = params.no_rel_heur_time
-    m.Params.ImproveStartGap  = params.improve_start_gap
-    m.Params.Presolve         = 2
+        verbose, log_file = True, str(log_dir / f"{backend}_ilp_{ts}.log")
 
     # Canvas bounding-box variables
-    W = m.addVar(lb=0.0, ub=U_x, name="W")
-    H = m.addVar(lb=0.0, ub=U_y, name="H")
+    W = m.add_var(lb=0.0, ub=U_x, name="W")
+    H = m.add_var(lb=0.0, ub=U_y, name="H")
 
     # Symmetric AR dead-band penalty: cost = ar_weight * max(0, W - target_ar*H, H - target_ar*W).
     # AR = max(W,H)/min(W,H) <= target_ar  <=>  W <= target_ar*H  AND  H <= target_ar*W,
     # so violating either side (too wide OR too tall) is captured by the same
     # auxiliary variable excess_ar >= 0 via two linear inequalities.
-    excess_ar = m.addVar(lb=0.0, name="excess_ar")
-    m.addConstr(excess_ar >= W - target_ar * H, name="ar_deadband_wide")
-    m.addConstr(excess_ar >= H - target_ar * W, name="ar_deadband_tall")
+    excess_ar = m.add_var(lb=0.0, name="excess_ar")
+    m.add_constr(excess_ar >= W - target_ar * H, name="ar_deadband_wide")
+    m.add_constr(excess_ar >= H - target_ar * W, name="ar_deadband_tall")
 
     # Variant dimensions — computed early so position variable bounds can use them
     all_dims: dict[str, list[tuple[float, float]]] = {bid: _variant_dims(blocks[bid]) for bid in bids}
 
     # Block position variables — upper bound tightened to U - min_block_dim.
     # Provably valid: boundary constraint x[bid]+w[bid] ≤ W ≤ U_x implies
-    # x[bid] ≤ U_x - w[bid] ≤ U_x - min_width. Tighter bounds help Gurobi's
+    # x[bid] ≤ U_x - w[bid] ≤ U_x - min_width. Tighter bounds help the
     # presolver propagate through the non-overlap constraints.
     x: dict[str, Any] = {
-        bid: m.addVar(lb=0.0,
-                      ub=max(0.0, U_x - min(d[0] for d in all_dims[bid])),
-                      name=f"x_{bid}")
+        bid: m.add_var(lb=0.0,
+                       ub=max(0.0, U_x - min(d[0] for d in all_dims[bid])),
+                       name=f"x_{bid}")
         for bid in bids
     }
     y: dict[str, Any] = {
-        bid: m.addVar(lb=0.0,
-                      ub=max(0.0, U_y - min(d[1] for d in all_dims[bid])),
-                      name=f"y_{bid}")
+        bid: m.add_var(lb=0.0,
+                       ub=max(0.0, U_y - min(d[1] for d in all_dims[bid])),
+                       name=f"y_{bid}")
         for bid in bids
     }
 
     # Origins on the manufacturing grid: x = GRID * integer. Continuous x/y let the
     # HPWL term align pin centres of odd-grid-width blocks, half a grid step off.
+    grid_k: dict[tuple[str, str], Any] = {}
     for bid in bids:
         for v, name, U, i in ((x[bid], "gx", U_x, 0), (y[bid], "gy", U_y, 1)):
             ub = max(0.0, U - min(d[i] for d in all_dims[bid]))
-            k = m.addVar(lb=0.0, ub=math.floor(ub / GRID + 1e-6), vtype=GRB.INTEGER, name=f"{name}_{bid}")
-            m.addConstr(v == GRID * k, name=f"{name}_on_grid_{bid}")
+            k = m.add_var(lb=0.0, ub=math.floor(ub / GRID + 1e-6), kind="I", name=f"{name}_{bid}")
+            grid_k[(name, bid)] = k
+            m.add_constr(v == GRID * k, name=f"{name}_on_grid_{bid}")
 
     # Variant selection
     w: dict[str, Any] = {}
@@ -289,22 +289,22 @@ def _solve_mip_gurobi(
             h[bid] = dims[0][1]
             s[bid] = []
         else:
-            s[bid] = [m.addVar(vtype=GRB.BINARY, name=f"s_{bid}_{k}") for k in range(len(dims))]
-            m.addConstr(gp.quicksum(s[bid]) == 1, name=f"var_sel_{bid}")
-            w[bid] = gp.quicksum(dims[k][0] * s[bid][k] for k in range(len(dims)))
-            h[bid] = gp.quicksum(dims[k][1] * s[bid][k] for k in range(len(dims)))
+            s[bid] = [m.add_var(kind="B", name=f"s_{bid}_{k}") for k in range(len(dims))]
+            m.add_constr(milp.quicksum(s[bid]) == 1, name=f"var_sel_{bid}")
+            w[bid] = milp.quicksum(dims[k][0] * s[bid][k] for k in range(len(dims)))
+            h[bid] = milp.quicksum(dims[k][1] * s[bid][k] for k in range(len(dims)))
 
     # Boundary constraints
     for bid in bids:
-        m.addConstr(x[bid] + w[bid] <= W, name=f"bnd_x_{bid}")
-        m.addConstr(y[bid] + h[bid] <= H, name=f"bnd_y_{bid}")
+        m.add_constr(x[bid] + w[bid] <= W, name=f"bnd_x_{bid}")
+        m.add_constr(y[bid] + h[bid] <= H, name=f"bnd_y_{bid}")
 
     # Valid inequality: W*H >= total_block_area, and by AM-GM W+H >= 2*sqrt(area).
     # Lifts the LP lower bound on the area objective term by ~6 µm for n=10,
     # reducing the root LP gap from ~14% toward ~5%.
     total_area_lb = sum(min(wd * ht for wd, ht in all_dims[bid]) for bid in bids)
     if total_area_lb > 0.0:
-        m.addConstr(W + H >= 2.0 * math.sqrt(total_area_lb), name="bbox_area_lb")
+        m.add_constr(W + H >= 2.0 * math.sqrt(total_area_lb), name="bbox_area_lb")
 
     # Build set of symmetric pairs whose non-overlap is provably implied by symmetry.
     # For pair (a, b) with a as designated left partner: y[a]==y[b] and
@@ -334,27 +334,27 @@ def _solve_mip_gurobi(
                 continue   # non-overlap implied by tightened sym_left constraint
             sr = compute_block_spacing(blocks[bi], blocks[bj])
             ax, ay = sr.x_spacing, sr.y_spacing
-            rv = [m.addVar(vtype=GRB.BINARY, name=f"r_{bi}_{bj}_{k}") for k in range(4)]
+            rv = [m.add_var(kind="B", name=f"r_{bi}_{bj}_{k}") for k in range(4)]
             r_vars[(bi, bj)] = rv
             # Big-M per pair: an inactive row must allow the largest distance in the
             # canvas, x_i + w_i + ax - x_j <= U_x + ax.
             Mx, My = U_x + ax, U_y + ay
             # k=0: i is left of j
-            m.addConstr(x[bi] + w[bi] + ax <= x[bj] + Mx * (1 - rv[0]), name=f"no_{bi}_{bj}_0")
+            m.add_constr(x[bi] + w[bi] + ax <= x[bj] + Mx * (1 - rv[0]), name=f"no_{bi}_{bj}_0")
             # k=1: i is below j
-            m.addConstr(y[bi] + h[bi] + ay <= y[bj] + My * (1 - rv[1]), name=f"no_{bi}_{bj}_1")
+            m.add_constr(y[bi] + h[bi] + ay <= y[bj] + My * (1 - rv[1]), name=f"no_{bi}_{bj}_1")
             # k=2: j is left of i
-            m.addConstr(x[bj] + w[bj] + ax <= x[bi] + Mx * (1 - rv[2]), name=f"no_{bi}_{bj}_2")
+            m.add_constr(x[bj] + w[bj] + ax <= x[bi] + Mx * (1 - rv[2]), name=f"no_{bi}_{bj}_2")
             # k=3: j is below i
-            m.addConstr(y[bj] + h[bj] + ay <= y[bi] + My * (1 - rv[3]), name=f"no_{bi}_{bj}_3")
-            m.addConstr(gp.quicksum(rv) >= 1, name=f"no_sum_{bi}_{bj}")
+            m.add_constr(y[bj] + h[bj] + ay <= y[bi] + My * (1 - rv[3]), name=f"no_{bi}_{bj}_3")
+            m.add_constr(milp.quicksum(rv) >= 1, name=f"no_sum_{bi}_{bj}")
 
     # Symmetry constraints — vertical axis (A | A'): same y-row, x-mirrored
     for gi, group in enumerate(sym_groups):
         axis = group.get("axis", "vertical")
         if axis != "vertical":
             logger.warning("ILP: group %d has axis '%s' — enforcing vertical (A | A')", gi, axis)
-        x_sym = m.addVar(lb=0.0, name=f"x_sym_{gi}")
+        x_sym = m.add_var(lb=0.0, name=f"x_sym_{gi}")
 
         for pair in group.get("pairs", []):
             if not isinstance(pair, (list, tuple)) or len(pair) < 2:
@@ -362,24 +362,24 @@ def _solve_mip_gurobi(
             a, b = str(pair[0]), str(pair[1])
             if a not in bid_set or b not in bid_set:
                 continue
-            m.addConstr(x[a] + x[b] + w[a] == 2 * x_sym, name=f"sym_x_{gi}_{a}_{b}")
-            m.addConstr(y[a] == y[b],                      name=f"sym_y_{gi}_{a}_{b}")
+            m.add_constr(x[a] + x[b] + w[a] == 2 * x_sym, name=f"sym_x_{gi}_{a}_{b}")
+            m.add_constr(y[a] == y[b],                      name=f"sym_y_{gi}_{a}_{b}")
             # Tightened: include half the x-spacing so non-overlap of (a,b) is
             # implied by symmetry alone — the r-variable for this pair is skipped.
             sr_ab = compute_block_spacing(blocks[a], blocks[b])
-            m.addConstr(
+            m.add_constr(
                 x[a] + w[a] + sr_ab.x_spacing / 2.0 <= x_sym,
                 name=f"sym_left_{gi}_{a}",
             )
             # Partners have the same variant list (101 `_share_pair_variants`).
             for k in range(len(s[a])):
-                m.addConstr(s[a][k] == s[b][k], name=f"sym_var_{gi}_{a}_{b}_{k}")
+                m.add_constr(s[a][k] == s[b][k], name=f"sym_var_{gi}_{a}_{b}_{k}")
 
         for ss in group.get("self_symmetric", []):
             ss_bid = str(ss)
             if ss_bid not in bid_set:
                 continue
-            m.addConstr(2 * x[ss_bid] + w[ss_bid] == 2 * x_sym, name=f"sym_self_{gi}_{ss_bid}")
+            m.add_constr(2 * x[ss_bid] + w[ss_bid] == 2 * x_sym, name=f"sym_self_{gi}_{ss_bid}")
 
     # HPWL — O(m·deg) per-net min/max formulation.
     # 4 variables per net (x_lo, x_hi, y_lo, y_hi) + 4 constraints per block in net.
@@ -395,10 +395,10 @@ def _solve_mip_gurobi(
     hpwl_bids = terms.hpwl_bids   # ei → bids, also for the warm-start computation
 
     for ei, net_bids in hpwl_bids.items():
-        x_lo[ei] = m.addVar(lb=0.0,         name=f"xlo_{ei}")
-        x_hi[ei] = m.addVar(lb=0.0, ub=U_x, name=f"xhi_{ei}")
-        y_lo[ei] = m.addVar(lb=0.0,         name=f"ylo_{ei}")
-        y_hi[ei] = m.addVar(lb=0.0, ub=U_y, name=f"yhi_{ei}")
+        x_lo[ei] = m.add_var(lb=0.0,         name=f"xlo_{ei}")
+        x_hi[ei] = m.add_var(lb=0.0, ub=U_x, name=f"xhi_{ei}")
+        y_lo[ei] = m.add_var(lb=0.0,         name=f"ylo_{ei}")
+        y_hi[ei] = m.add_var(lb=0.0, ub=U_y, name=f"yhi_{ei}")
 
         for nbid in net_bids:
             dims = all_dims[nbid]
@@ -406,12 +406,12 @@ def _solve_mip_gurobi(
                 xc = x[nbid] + dims[0][0] / 2.0
                 yc = y[nbid] + dims[0][1] / 2.0
             else:
-                xc = x[nbid] + gp.quicksum(dims[k][0] / 2.0 * s[nbid][k] for k in range(len(dims)))
-                yc = y[nbid] + gp.quicksum(dims[k][1] / 2.0 * s[nbid][k] for k in range(len(dims)))
-            m.addConstr(x_lo[ei] <= xc, name=f"hpwl_xlo_{ei}_{nbid}")
-            m.addConstr(x_hi[ei] >= xc, name=f"hpwl_xhi_{ei}_{nbid}")
-            m.addConstr(y_lo[ei] <= yc, name=f"hpwl_ylo_{ei}_{nbid}")
-            m.addConstr(y_hi[ei] >= yc, name=f"hpwl_yhi_{ei}_{nbid}")
+                xc = x[nbid] + milp.quicksum(dims[k][0] / 2.0 * s[nbid][k] for k in range(len(dims)))
+                yc = y[nbid] + milp.quicksum(dims[k][1] / 2.0 * s[nbid][k] for k in range(len(dims)))
+            m.add_constr(x_lo[ei] <= xc, name=f"hpwl_xlo_{ei}_{nbid}")
+            m.add_constr(x_hi[ei] >= xc, name=f"hpwl_xhi_{ei}_{nbid}")
+            m.add_constr(y_lo[ei] <= yc, name=f"hpwl_ylo_{ei}_{nbid}")
+            m.add_constr(y_hi[ei] >= yc, name=f"hpwl_yhi_{ei}_{nbid}")
 
     # Power rail proximity — per-pin linear y-penalty.
     # A bounding-box formulation would cause LP relaxation issues (all VDD/VSS
@@ -429,12 +429,12 @@ def _solve_mip_gurobi(
         if not s[bid]:
             yoff = variants[0].get("pin_positions", {}).get(pname, {}).get("y", 0.0) if variants else 0.0
             return y[bid] + yoff
-        return y[bid] + gp.quicksum(
+        return y[bid] + milp.quicksum(
             variants[k].get("pin_positions", {}).get(pname, {}).get("y", 0.0) * s[bid][k]
             for k in range(len(variants))
         )
 
-    power_proximity_expr = gp.LinExpr()
+    power_proximity_expr = milp.LinExpr()
     for bid, pname in terms.vdd_pins:
         power_proximity_expr += H - _pin_y_expr(bid, pname)
     for bid, pname in terms.vss_pins:
@@ -453,155 +453,119 @@ def _solve_mip_gurobi(
         anchor_x, anchor_y = mirror_anchors(
             {bid: blocks[bid] for bid in bids}, sym_groups, n_power_bids > 0)
     if anchor_x is not None:
-        m.addConstr(2 * x[anchor_x] + w[anchor_x] <= W, name=f"mirror_x_{anchor_x}")
+        m.add_constr(2 * x[anchor_x] + w[anchor_x] <= W, name=f"mirror_x_{anchor_x}")
     if anchor_y is not None:
-        m.addConstr(2 * y[anchor_y] + h[anchor_y] <= H, name=f"mirror_y_{anchor_y}")
+        m.add_constr(2 * y[anchor_y] + h[anchor_y] <= H, name=f"mirror_y_{anchor_y}")
     logger.debug("ILP mirror-break anchors: x=%s  y=%s", anchor_x, anchor_y)
 
     # Objective
     n_nets_used = max(len(x_lo), 1)
-    hpwl_expr = gp.quicksum(
+    hpwl_expr = milp.quicksum(
         (x_hi[ei] - x_lo[ei]) + (y_hi[ei] - y_lo[ei]) for ei in x_lo
     ) if x_lo else 0.0
     power_scale = (wl_weight / n_power_bids) if n_power_bids else 0.0
-    m.setObjective(
+    m.minimize(
         area_weight * (W + H)
         + (wl_weight / n_nets_used) * hpwl_expr
         + power_scale * power_proximity_expr
-        + ar_weight * excess_ar,
-        GRB.MINIMIZE,
+        + ar_weight * excess_ar
     )
 
-    # MIP start from warm_positions: x, y, s and r only. Gurobi completes W, H, HPWL,
+    # MIP start from warm_positions: x, y, s and r only. The solver completes W, H, HPWL,
     # x_sym, excess_ar and the grid integers; an illegal layout is rejected.
+    # HiGHS keeps only the given integers and re-solves the continuous rest, so it also
+    # gets the grid integers — this fixes x and y to the start's positions.
     # No warm_positions → no MIP start at all.
     if warm_positions is not None:
-        _vmap = variant_map or {}
+        for bid in bids:
+            m.set_start(x[bid], warm_positions[bid][0])
+            m.set_start(y[bid], warm_positions[bid][1])
+            if backend == "highs":
+                m.set_start(grid_k[("gx", bid)], round(warm_positions[bid][0] / GRID))
+                m.set_start(grid_k[("gy", bid)], round(warm_positions[bid][1] / GRID))
 
         # The warmups hold the mirror anchors themselves; a start on the wrong side is rejected.
         start_dims: dict[str, tuple[float, float]] = {}
         for bid in bids:
-            k = _vmap.get(bid, 0)
+            k = variant_map.get(bid, 0)
             start_dims[bid] = all_dims[bid][k] if k < len(all_dims[bid]) else all_dims[bid][0]
-        for bid in bids:
-            x[bid].Start = warm_positions[bid][0]
-            y[bid].Start = warm_positions[bid][1]
 
         directions = _start_directions(bids, warm_positions, start_dims, blocks, sym_pair_skip)
         for pair, k_best in directions.items():
             for k in range(4):
-                r_vars[pair][k].Start = 1 if k == k_best else 0
+                m.set_start(r_vars[pair][k], 1 if k == k_best else 0)
 
         for bid in bids:
-            chosen_k = _vmap.get(bid, 0)
+            chosen_k = variant_map.get(bid, 0)
             for k, sv in enumerate(s[bid]):
-                sv.Start = 1.0 if k == chosen_k else 0.0
+                m.set_start(sv, 1.0 if k == chosen_k else 0.0)
 
-    logger.debug("ILP: model has %d vars, %d constrs", m.NumVars, m.NumConstrs)
+    logger.debug("ILP: model has %d vars, %d constrs", len(m.vars), len(m.constrs))
 
+    def _decode(val, fmt) -> tuple[dict[str, tuple[float, float]], dict[str, int]]:
+        """(positions, variant map) from a value lookup; fmt rounds each coordinate."""
+        pos: dict[str, tuple[float, float]] = {}
+        vmap: dict[str, int] = {}
+        for bid in bids:
+            pos[bid] = (fmt(val(x[bid])), fmt(val(y[bid])))
+            if s[bid]:
+                vals = [val(sv) for sv in s[bid]]
+                vmap[bid] = int(max(range(len(vals)), key=lambda k: vals[k]))
+            else:
+                vmap[bid] = 0
+        return pos, vmap
+
+    on_solution = on_poll = None
     if observer is not None and hasattr(observer, "record") and evaluator is not None:
         _sample_count    = [0]
         _last_breakdown  = [None]
         _last_sample_t   = [0.0]
 
-        def _mipsol_callback(model, where) -> None:
-            if where == GRB.Callback.MIPSOL:
-                # New incumbent — the only place cbGetSolution() is valid.
-                try:
-                    cb_positions: dict[str, tuple[float, float]] = {}
-                    cb_variant_map: dict[str, int] = {}
-                    for bid in bids:
-                        xv = model.cbGetSolution(x[bid])
-                        yv = model.cbGetSolution(y[bid])
-                        cb_positions[bid] = (round(xv, 6), round(yv, 6))
-                        if s[bid]:
-                            vals = model.cbGetSolution(s[bid])
-                            cb_variant_map[bid] = int(max(range(len(vals)), key=lambda k: vals[k]))
-                        else:
-                            cb_variant_map[bid] = 0
-                    breakdown = evaluator.evaluate_breakdown(cb_positions, cb_variant_map)
-                    _last_breakdown[0] = breakdown
-                    observer.record(_sample_count[0], breakdown)
-                    _sample_count[0]  += 1
-                    _last_sample_t[0]  = time.perf_counter()
-                except Exception as exc:
-                    logger.debug("ILP trace callback skipped one incumbent (%s)", exc)
-            elif where in (GRB.Callback.MIP, GRB.Callback.MIPNODE) and _last_breakdown[0] is not None:
-                # Periodic poll — re-log the last known incumbent's breakdown
-                # (no new cbGetSolution() call; MIPSOL is found between polls
-                # for genuinely improving solutions) so the curve has a dense
-                # time resolution even when incumbents are found rarely.
-                now = time.perf_counter()
-                if now - _last_sample_t[0] >= ILP_TRACE_MIN_SAMPLE_INTERVAL_SEC:
-                    observer.record(_sample_count[0], _last_breakdown[0])
-                    _sample_count[0] += 1
-                    _last_sample_t[0] = now
+        def on_solution(_obj: float, values: list[float]) -> None:
+            try:
+                cb_positions, cb_variant_map = _decode(lambda v: values[v.index], lambda c: round(c, 6))
+                breakdown = evaluator.evaluate_breakdown(cb_positions, cb_variant_map)
+                _last_breakdown[0] = breakdown
+                observer.record(_sample_count[0], breakdown)
+                _sample_count[0]  += 1
+                _last_sample_t[0]  = time.perf_counter()
+            except Exception as exc:
+                logger.debug("ILP trace callback skipped one incumbent (%s)", exc)
 
-        m.optimize(_mipsol_callback)
-    else:
-        m.optimize()
+        def on_poll() -> None:
+            # Periodic poll — re-log the last known incumbent's breakdown so the curve
+            # has a dense time resolution even when incumbents are found rarely.
+            if _last_breakdown[0] is None:
+                return
+            now = time.perf_counter()
+            if now - _last_sample_t[0] >= ILP_TRACE_MIN_SAMPLE_INTERVAL_SEC:
+                observer.record(_sample_count[0], _last_breakdown[0])
+                _sample_count[0] += 1
+                _last_sample_t[0] = now
 
-    status = m.Status
+    res = m.solve(
+        backend, params.time_limit, params.mip_gap, threads=params.threads,
+        verbose=verbose, log_file=log_file, gurobi=params.gurobi.as_params(),
+        on_solution=on_solution, on_poll=on_poll,
+    )
     logger.info(
-        "ILP solver: gurobi_status=%d  SolCount=%d  ObjVal=%.4f",
-        status, m.SolCount, m.ObjVal if m.SolCount > 0 else float("nan"),
+        "ILP solver (%s): %s  objective=%.4f",
+        backend, res.status, res.objective if res.objective is not None else float("nan"),
     )
 
-    if m.SolCount == 0:
+    if res.status == "infeasible":
         logger.warning(
-            "ILP: no feasible integer solution (gurobi_status=%d) — falling back to the warm "
+            "ILP: no feasible integer solution (%s) — falling back to the warm "
             "start (or the row-pack without one)",
-            status,
+            backend,
         )
         # Same variants as the returned positions; without a start the caller uses the
         # row-pack, which is built with variant 0.
-        start_vmap = (variant_map or {}) if warm_positions is not None else {}
+        start_vmap = variant_map if warm_positions is not None else {}
         return warm_positions, {bid: start_vmap.get(bid, 0) for bid in bids}, "infeasible"
 
-    positions: dict[str, tuple[float, float]] = {}
-    variant_map: dict[str, int] = {}
-    for bid in bids:
-        xv = x[bid].X
-        yv = y[bid].X
-        positions[bid] = (snap_to_grid(xv), snap_to_grid(yv))    # only strips solver float noise
-
-        if s[bid]:
-            vals = [sv.X for sv in s[bid]]
-            variant_map[bid] = int(max(range(len(vals)), key=lambda k: vals[k]))
-        else:
-            variant_map[bid] = 0
-
-    # Status 2 = OPTIMAL, 9 = TIME_LIMIT (but has incumbent)
-    termination = "optimal" if status == GRB.OPTIMAL else "feasible"
-    return positions, variant_map, termination
-
-
-def _solve_mip(
-    bids:             list[str],
-    blocks:           dict,
-    nets:             list,
-    sym_groups:       list,
-    area_weight:      float,
-    wl_weight:        float,
-    ar_weight:        float,
-    target_ar:        float,
-    warm_positions:   dict[str, tuple[float, float]] | None,
-    gurobi_params:    GurobiParams | None = None,
-    use_power_rails:  bool = True,
-    variant_map:      dict[str, int] | None = None,
-    evaluator:        Any = None,
-    observer:         Any = None,
-) -> tuple[dict[str, tuple[float, float]], dict[str, int], str]:
-    """Dispatch to _solve_mip_gurobi with the given (or default) parameters."""
-    return _solve_mip_gurobi(
-        bids, blocks, nets, sym_groups,
-        area_weight, wl_weight, ar_weight, target_ar, warm_positions,
-        gurobi_params or GurobiParams(),
-        use_power_rails=use_power_rails,
-        variant_map=variant_map or {},
-        evaluator=evaluator,
-        observer=observer,
-    )
+    positions, out_vmap = _decode(res.value, snap_to_grid)    # snap only strips solver float noise
+    return positions, out_vmap, res.status
 
 
 class ILPOptimizer:
@@ -617,14 +581,14 @@ class ILPOptimizer:
         evaluator:               Any,
         config:                  Any,
         observer:                Any                  = None,
-        gurobi_params:           GurobiParams | None  = None,
+        solver_params:           SolverParams | None  = None,
         initial_warm_positions:  dict | None          = None,
         initial_variant_map:     dict | None          = None,
     ) -> None:
         self._topo                   = topology
         self._evaluator              = evaluator
         self._observer               = observer
-        self._gurobi_params          = gurobi_params
+        self._solver_params          = solver_params
         self._initial_warm_positions = initial_warm_positions
         self._initial_variant_map    = initial_variant_map or {}
 
@@ -657,7 +621,7 @@ class ILPOptimizer:
         c_ar      = self._evaluator._w.aspect_ratio_weight
         target_ar = self._evaluator._w.target_aspect_ratio
 
-        params = self._gurobi_params or GurobiParams()
+        params = self._solver_params or SolverParams()
 
         # Warm positions come only from WarmupManager; without them the ILP runs
         # without a MIP start. Strip the (w, h) the viewer stores; the ILP needs (x, y).

@@ -9,6 +9,7 @@ CLI usage (used by the viewer's Simulate dialog):
     python main.py --seed 42 --num-blocks 15 --run-mode random
     python main.py --seed 7  --num-blocks 10 --run-mode user \
                    --topology BStarTopology --optimizer SimulatedAnnealingOptimizer
+    python main.py --solver highs --solver-preset fast     # ILP without a Gurobi licence
 """
 
 import argparse
@@ -58,6 +59,29 @@ def _save(data: dict, script_id: str, version: str = VERSION) -> None:
         json.dump(data, f, ensure_ascii=False, indent=2)
     print(f"Saved: {out}", file=sys.stderr)
 
+
+def _configure_optimizer(opt, args) -> None:
+    """Override 101's module constants from the CLI; explicit --warmup-* win over the preset."""
+    opt.RUN_MODE  = args.run_mode
+    opt.TOPOLOGY  = args.topology if args.run_mode == "user" else ""
+    opt.OPTIMIZER = args.optimizer if args.run_mode == "user" else ""
+
+    opt.ILP_SOLVER_PARAMS.backend = args.solver
+    if args.solver_preset:
+        opt.apply_solver_preset(args.solver_preset)
+
+    # Warmup overrides (only when explicitly provided via CLI)
+    if args.warmup_strategy:
+        opt.WARMUP_STRATEGY = args.warmup_strategy
+    if args.warmup_n_runs >= 0:
+        opt.WARMUP_N_RUNS = args.warmup_n_runs
+    if args.warmup_visualize:
+        opt.WARMUP_VISUALIZE = True
+    if args.save_cost_trace:
+        opt.SAVE_COST_TRACE = True
+    if args.placer_map:
+        opt.PLACER_MAP = json.loads(Path(args.placer_map).read_text(encoding="utf-8"))
+
 # =============================================================================
 # PIPELINE
 # =============================================================================
@@ -100,6 +124,12 @@ if __name__ == "__main__":
     parser.add_argument("--placer-map", dest="placer_map", default="",
                         help='With --netlist: JSON file {subckt: {"topology", "optimizer", "params": {CONSTANT: value}}} '
                              "overriding the placer of single subckt rounds")
+    parser.add_argument("--solver", default="auto", choices=["auto", "highs", "gurobi"],
+                        help="ILP solver: auto = Gurobi with a full licence, else HiGHS (default: %(default)s)")
+    parser.add_argument("--solver-preset", dest="solver_preset", default="",
+                        choices=["", "fast", "balanced", "precise"],
+                        help="ILP time limit / gap and warmup runs / time; explicit --warmup-* flags win "
+                             "(default: 101_placementOptimizer.py constants = balanced)")
     parser.add_argument("--native", default="auto", choices=["auto", "off"],
                         help="auto: native (Rust) kernels when alda_native is installed; off: Python only "
                              "(sets ALDA_NATIVE=0, also for the warmup workers) (default: %(default)s)")
@@ -136,21 +166,7 @@ if __name__ == "__main__":
     opt = _load_script("101_placementOptimizer.py")
 
     # Override module constants so the optimizer uses the CLI-specified mode
-    opt.RUN_MODE  = args.run_mode
-    opt.TOPOLOGY  = args.topology if args.run_mode == "user" else ""
-    opt.OPTIMIZER = args.optimizer if args.run_mode == "user" else ""
-
-    # Warmup overrides (only when explicitly provided via CLI)
-    if args.warmup_strategy:
-        opt.WARMUP_STRATEGY = args.warmup_strategy
-    if args.warmup_n_runs >= 0:
-        opt.WARMUP_N_RUNS = args.warmup_n_runs
-    if args.warmup_visualize:
-        opt.WARMUP_VISUALIZE = True
-    if args.save_cost_trace:
-        opt.SAVE_COST_TRACE = True
-    if args.placer_map:
-        opt.PLACER_MAP = json.loads(Path(args.placer_map).read_text(encoding="utf-8"))
+    _configure_optimizer(opt, args)
 
     placement_data: dict = opt.run(blocks_data)
 

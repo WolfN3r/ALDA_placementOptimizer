@@ -114,7 +114,7 @@ def objective_terms(nets: list, bids, use_power_rails: bool) -> ObjectiveTerms:
 
 class CostEvaluator:
     """
-    Scores a decoded placement with exactly the ILP objective (_solve_mip_gurobi), in µm:
+    Scores a decoded placement with exactly the ILP objective (ilp_optimizer._solve_mip), in µm:
 
     cost = W_area × (W + H)
          + W_wl / n_nets × Σ HPWL (block centres; non-power nets with ≥ 2 blocks)
