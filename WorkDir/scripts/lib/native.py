@@ -14,7 +14,6 @@ import os
 from typing import Any
 
 from log_setup import get_logger
-from spacing import compute_block_spacing, is_wpe_pair, spacing_key
 
 DEBUG = False
 logger = get_logger(__name__, DEBUG)
@@ -52,16 +51,12 @@ class SPKernel:
             for k, v in enumerate(vs):
                 vw[i * maxv + k], vh[i * maxv + k] = v["main_bbox"]["x_max"], v["main_bbox"]["y_max"]
 
-        # gaps as seqpair_topology._pack takes them: WPE pairs need max(x, y) in both directions
-        keys = [{"device_type": spacing_key(blocks[b])} for b in bids]
+        # the gaps seqpair_topology._pack takes
+        keys = [topo._key[b] for b in bids]
         gx, gy = [0.0] * (n * n), [0.0] * (n * n)
         for i in range(n):
             for j in range(n):
-                sp = compute_block_spacing(keys[i], keys[j])
-                if is_wpe_pair(keys[i], keys[j]):
-                    gx[i * n + j] = gy[i * n + j] = max(sp.x_spacing, sp.y_spacing)
-                else:
-                    gx[i * n + j], gy[i * n + j] = sp.x_spacing, sp.y_spacing
+                gx[i * n + j], gy[i * n + j] = topo._gap[keys[i], keys[j]]
 
         # partner: index, -1 = none, -2 = partner not placed (the Python moves then skip the swap)
         partner = [idx.get(topo._sym_partner[b], -2) if b in topo._sym_partner else -1 for b in bids]

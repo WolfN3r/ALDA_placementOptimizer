@@ -28,7 +28,7 @@ import native
 from topology_base import TopologyBase, SAMixin
 from log_setup import get_logger
 from placement_rules import canvas_bound
-from spacing import GRID, compute_block_spacing, is_wpe_pair, spacing_key
+from spacing import GRID, gap_table, spacing_key
 from warmup_units import orient
 
 DEBUG = False
@@ -60,6 +60,10 @@ class SequencePairTopology(TopologyBase, SAMixin):
         self._r_plus:  list[str]  = []
         self._r_minus: list[str]  = []
         self._variant: dict[str, int] = {}
+        # pack gaps per spacing-key pair; WPE pairs need max(x, y) in both directions
+        self._key: dict[str, str] = {bid: spacing_key(blk) for bid, blk in blocks.items()}
+        self._gap: dict[tuple[str, str], tuple[float, float]] = {
+            k: (max(x, y), max(x, y)) if wpe else (x, y) for k, (x, y, wpe) in gap_table(blocks.values()).items()}
 
         self._sym_groups: list              = sym_groups or []
         self._sym_partner: dict[str, str]   = {}   # bid → partner (self→self for self-sym)
@@ -181,30 +185,27 @@ class SequencePairTopology(TopologyBase, SAMixin):
         n    = len(bids)
         pos_minus = {bid: i for i, bid in enumerate(self._r_minus)}
 
-        def _dims(bid: str) -> tuple[float, float, str]:
-            block   = self._blocks[bid]
-            variant = block["variants"][self._variant[bid]]
-            bb      = variant["main_bbox"]
-            return bb["x_max"], bb["y_max"], spacing_key(block)
+        def _dims(bid: str) -> tuple[float, float]:
+            bb = self._blocks[bid]["variants"][self._variant[bid]]["main_bbox"]
+            return bb["x_max"], bb["y_max"]
 
+        dims = {bid: _dims(bid) for bid in bids}
+        key, gap = self._key, self._gap
         # Edges run from a lower to a higher r_plus index, so index order is topological.
         h_graph: dict[int, list[tuple[int, float]]] = defaultdict(list)
         v_graph: dict[int, list[tuple[int, float]]] = defaultdict(list)
         for i in range(n):
             a = bids[i]
-            wa, ha, dta = _dims(a)
+            wa, ha = dims[a]
+            ka, pa = key[a], pos_minus[a]
             for j in range(i + 1, n):
                 b = bids[j]
-                _, _, dtb = _dims(b)
-                sp  = compute_block_spacing({"device_type": dta}, {"device_type": dtb})
-                wpe = is_wpe_pair({"device_type": dta}, {"device_type": dtb})
-                req = max(sp.x_spacing, sp.y_spacing) if wpe else None
-                if pos_minus[a] < pos_minus[b]:
-                    h_graph[i].append((j, wa + (req if wpe else sp.x_spacing)))
+                gx, gy = gap[ka, key[b]]
+                if pa < pos_minus[b]:
+                    h_graph[i].append((j, wa + gx))
                 else:
-                    v_graph[i].append((j, ha + (req if wpe else sp.y_spacing)))
+                    v_graph[i].append((j, ha + gy))
 
-        dims = {bid: _dims(bid)[:2] for bid in bids}
         idx  = {bid: i for i, bid in enumerate(bids)}
         groups = [self._members(g, idx) for g in self._sym_groups]
         x, ok_x = self._fixed_point(n, h_graph, lambda x: self._raise_x(x, groups, bids, idx, dims))

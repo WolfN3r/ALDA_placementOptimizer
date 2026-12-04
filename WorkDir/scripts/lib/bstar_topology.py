@@ -53,7 +53,7 @@ from typing import Any, Callable
 
 from topology_base import TopologyBase, SAMixin
 from placement_rules import canvas_bound
-from spacing import compute_block_spacing, is_wpe_pair, snap_up_to_grid, spacing_key, SpacingResult
+from spacing import gap_table, snap_up_to_grid, spacing_key, SpacingResult
 from warmup_units import orient
 
 
@@ -96,6 +96,7 @@ def _contour_query(
     x_l: float,
     x_r: float,
     dts_new: frozenset[str],
+    gaps: dict[tuple[str, str], tuple[float, float, bool]] | None = None,
 ) -> float:
     """
     Contour query — return the y-floor for a new node (candidate device
@@ -122,21 +123,23 @@ def _contour_query(
         The +1e-6 guards against IEEE rounding where the computed sqrt is
         fractionally below req, which would cause the DRC checker to flag a
         spurious violation at exactly the limit.
+
+    gaps: the topology's gap_table; None builds one from the keys involved.
     """
+    if gaps is None:
+        gaps = gap_table({"device_type": k} for k in {s[4] for s in contour} | dts_new)
     max_h = 0.0
     for (cx_l, cx_r, _cy_bot, cy_top, cy_dt) in contour:
-        blk_seg = {"device_type": cy_dt}
         x_gap   = max(0.0, max(x_l - cx_r, cx_l - x_r))
 
         for dt_new in dts_new:
-            blk_new = {"device_type": dt_new}
-            sp      = compute_block_spacing(blk_seg, blk_new)
+            sx, sy, wpe = gaps[cy_dt, dt_new]
 
-            if x_gap < sp.x_spacing - 1e-9:
-                max_h = max(max_h, cy_top + sp.y_spacing)
+            if x_gap < sx - 1e-9:
+                max_h = max(max_h, cy_top + sy)
 
-            if x_gap > 1e-9 and is_wpe_pair(blk_seg, blk_new):
-                req_corner = max(sp.x_spacing, sp.y_spacing)
+            if x_gap > 1e-9 and wpe:
+                req_corner = max(sx, sy)
                 if x_gap < req_corner:
                     max_h = max(max_h, cy_top + math.sqrt(req_corner ** 2 - x_gap ** 2) + 1e-6)
     # up, never down: the sqrt corner clearance and the 1e-6 nudges are off grid
@@ -154,7 +157,11 @@ def _contour_update(
     contour.append((x_l, x_r, y_bot, y_top, dt))
 
 
-def _spacing_multi(dts_a: frozenset[str], dts_b: frozenset[str]) -> SpacingResult:
+def _spacing_multi(
+    dts_a: frozenset[str],
+    dts_b: frozenset[str],
+    gaps: dict[tuple[str, str], tuple[float, float, bool]],
+) -> SpacingResult:
     """Componentwise-max SpacingResult over every (dt_a, dt_b) pair — the
     safe generalisation of compute_block_spacing() used whenever one side
     is the symmetry island (multiple device types) rather than one block."""
@@ -162,9 +169,9 @@ def _spacing_multi(dts_a: frozenset[str], dts_b: frozenset[str]) -> SpacingResul
     y = 0.0
     for dt_a in dts_a:
         for dt_b in dts_b:
-            sp = compute_block_spacing({"device_type": dt_a}, {"device_type": dt_b})
-            x = max(x, sp.x_spacing)
-            y = max(y, sp.y_spacing)
+            sx, sy, _ = gaps[dt_a, dt_b]
+            x = max(x, sx)
+            y = max(y, sy)
     return SpacingResult(x_spacing=x, y_spacing=y)
 
 
@@ -209,6 +216,8 @@ class BStarTopology(TopologyBase, SAMixin):
         self._anchors = anchors
         self._decoded: tuple[dict[str, tuple[float, float]], bool] | None = None   # cached decode
         self._blocks: dict = blocks
+        self._key: dict[str, str] = {bid: spacing_key(blk) for bid, blk in blocks.items()}
+        self._gaps = gap_table(blocks.values())
         self._nets:   list = nets
         self._root:  _Node | None = None
         self._nodes: list[_Node]  = []          # outer tree: free blocks + hierarchy node
@@ -265,10 +274,8 @@ class BStarTopology(TopologyBase, SAMixin):
                     self._is_rep[bid]      = True  # self-sym IS in the tree
 
     def _block_dims(self, bid: str, variant_idx: int) -> tuple[float, float, str]:
-        block   = self._blocks[bid]
-        variant = block["variants"][variant_idx]
-        bb      = variant["main_bbox"]
-        return bb["x_max"], bb["y_max"], spacing_key(block)
+        bb = self._blocks[bid]["variants"][variant_idx]["main_bbox"]
+        return bb["x_max"], bb["y_max"], self._key[bid]
 
     def _rep_variant_idx(self, bid: str, rep_node_map: dict[str, _Node]) -> int:
         """Variant index to use for block `bid` inside the island: its own
@@ -324,13 +331,12 @@ class BStarTopology(TopologyBase, SAMixin):
             cw, ch, c_dt = self._block_dims(node.block_id, node.variant_idx)
 
             if node is parent.left:
-                sp = compute_block_spacing({"device_type": p_dt}, {"device_type": c_dt})
-                cx = px + pw + sp.x_spacing
-                cy = _contour_query(contour, cx, cx + cw, frozenset({c_dt}))
+                cx = px + pw + self._gaps[p_dt, c_dt][0]
+                cy = _contour_query(contour, cx, cx + cw, frozenset({c_dt}), self._gaps)
                 cy = max(cy, py)
             else:
                 cx = px
-                cy = _contour_query(contour, cx, cx + cw, frozenset({c_dt}))
+                cy = _contour_query(contour, cx, cx + cw, frozenset({c_dt}), self._gaps)
 
             rep_pos[node.block_id]  = (cx, cy)
             node_geom[node.block_id] = (cx, cy, cw, ch)
@@ -347,8 +353,7 @@ class BStarTopology(TopologyBase, SAMixin):
             w, _h, _dt = self._block_dims(bid, self._rep_variant_idx(bid, rep_node_map))
             axis_x = max(axis_x, x + w)
             if not self._is_self_sym.get(bid, False):
-                sp = compute_block_spacing(self._blocks[bid], self._blocks[bid])
-                gap_x = max(gap_x, sp.x_spacing)
+                gap_x = max(gap_x, self._gaps[self._key[bid], self._key[bid]][0])
         axis_mid = axis_x + gap_x / 2.0
 
         # 3. Final local positions for every island member.
@@ -561,13 +566,13 @@ class BStarTopology(TopologyBase, SAMixin):
             cw, ch, c_dts = _dims(node)
 
             if node is parent.left:
-                sp = _spacing_multi(p_dts, c_dts)
+                sp = _spacing_multi(p_dts, c_dts, self._gaps)
                 cx = px + pw + sp.x_spacing
-                cy = _contour_query(contour, cx, cx + cw, c_dts)
+                cy = _contour_query(contour, cx, cx + cw, c_dts, self._gaps)
                 cy = max(cy, py)   # x-child must not fall below parent's baseline
             else:
                 cx = px
-                cy = _contour_query(contour, cx, cx + cw, c_dts)
+                cy = _contour_query(contour, cx, cx + cw, c_dts, self._gaps)
 
             _place(node, cx, cy, cw, ch)
             node_geom[_key(node)] = (cx, cy, cw, ch)
