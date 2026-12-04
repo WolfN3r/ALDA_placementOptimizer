@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).parent))
+import native
 from log_setup import get_logger
 from placement_rules import mirror_anchors
 from spacing import snap_to_grid
@@ -214,69 +215,76 @@ class PSOOptimizer:
 
         t_start = time.perf_counter()
 
-        for it in range(cfg.max_iter):
-            for i in range(size):
-                T   = turn_around[i]
-                pos = swarm_pos[i]
-                vel = swarm_vel[i]
+        if not has_trace and native.module() is not None:
+            kernel = native.PSOKernel(blocks, self._evaluator, swarm_units, vmaps, gap, on_anchor, canvas, cfg)
+            pb_pos, pb_cost, events = kernel.run(swarm_pos, pb_pos, pb_cost, gb_pos, gb_cost, cfg.max_iter, rng)
+            if self._observer:
+                for it, cost, i, positions in events:
+                    self._observer.on_improvement(it, cost, place_members(positions, swarm_units[i]))
+        else:
+            for it in range(cfg.max_iter):
+                for i in range(size):
+                    T   = turn_around[i]
+                    pos = swarm_pos[i]
+                    vel = swarm_vel[i]
 
-                new_vel: dict[int, tuple[float, float]] = {}
-                new_pos: dict[int, tuple[float, float]] = {}
+                    new_vel: dict[int, tuple[float, float]] = {}
+                    new_pos: dict[int, tuple[float, float]] = {}
 
-                for k in range(n):
-                    r1 = rng.random()
-                    r2 = rng.random()
-                    vx, vy = vel[k]
-                    px, py = pb_pos[i][k]
-                    gx, gy = gb_pos[k]
-                    x,  y  = pos[k]
+                    for k in range(n):
+                        r1 = rng.random()
+                        r2 = rng.random()
+                        vx, vy = vel[k]
+                        px, py = pb_pos[i][k]
+                        gx, gy = gb_pos[k]
+                        x,  y  = pos[k]
 
-                    nvx = T * (cfg.inertia_w * vx
-                               + cfg.c1 * r1 * (px - x)
-                               + cfg.c2 * r2 * (gx - x))
-                    nvy = T * (cfg.inertia_w * vy
-                               + cfg.c1 * r1 * (py - y)
-                               + cfg.c2 * r2 * (gy - y))
+                        nvx = T * (cfg.inertia_w * vx
+                                   + cfg.c1 * r1 * (px - x)
+                                   + cfg.c2 * r2 * (gx - x))
+                        nvy = T * (cfg.inertia_w * vy
+                                   + cfg.c1 * r1 * (py - y)
+                                   + cfg.c2 * r2 * (gy - y))
 
-                    nvx = max(-v_max, min(v_max, nvx))
-                    nvy = max(-v_max, min(v_max, nvy))
-                    new_vel[k] = (nvx, nvy)
-                    new_pos[k] = _clamp(i, k, x + nvx, y + nvy)
+                        nvx = max(-v_max, min(v_max, nvx))
+                        nvy = max(-v_max, min(v_max, nvy))
+                        new_vel[k] = (nvx, nvy)
+                        new_pos[k] = _clamp(i, k, x + nvx, y + nvy)
 
-                for axis, anchor in enumerate(on_anchor):
-                    if anchor is None:
-                        continue
-                    one_axis = (anchor, None) if axis == 0 else (None, anchor)
-                    mirrored = orient(new_pos, dims[i], one_axis)
-                    if mirrored != new_pos:
-                        new_pos = mirrored
-                        new_vel = {k: (-v[0], v[1]) if axis == 0 else (v[0], -v[1])
-                                   for k, v in new_vel.items()}
+                    for axis, anchor in enumerate(on_anchor):
+                        if anchor is None:
+                            continue
+                        one_axis = (anchor, None) if axis == 0 else (None, anchor)
+                        mirrored = orient(new_pos, dims[i], one_axis)
+                        if mirrored != new_pos:
+                            new_pos = mirrored
+                            new_vel = {k: (-v[0], v[1]) if axis == 0 else (v[0], -v[1])
+                                       for k, v in new_vel.items()}
 
-                cost, overlap, breakdown = _total_cost(i, new_pos)
+                    cost, overlap, breakdown = _total_cost(i, new_pos)
 
-                if cost > _COST_ZERO_GUARD and (overlap / cost) > cfg.turn_around_thresh:
-                    turn_around[i] = -1
-                else:
-                    turn_around[i] = 1
+                    if cost > _COST_ZERO_GUARD and (overlap / cost) > cfg.turn_around_thresh:
+                        turn_around[i] = -1
+                    else:
+                        turn_around[i] = 1
 
-                swarm_vel[i] = new_vel
-                swarm_pos[i] = new_pos
+                    swarm_vel[i] = new_vel
+                    swarm_pos[i] = new_pos
 
-                if cost < pb_cost[i]:
-                    pb_pos[i]  = dict(new_pos)
-                    pb_cost[i] = cost
+                    if cost < pb_cost[i]:
+                        pb_pos[i]  = dict(new_pos)
+                        pb_cost[i] = cost
 
-                if cost < gb_cost:
-                    gb_pos       = dict(new_pos)
-                    gb_cost      = cost
-                    gb_breakdown = breakdown
-                    logger.debug("PSO iter %4d  new gb_cost=%.5f", it, gb_cost)
-                    if self._observer:
-                        self._observer.on_improvement(it, gb_cost, place_members(gb_pos, swarm_units[i]))
+                    if cost < gb_cost:
+                        gb_pos       = dict(new_pos)
+                        gb_cost      = cost
+                        gb_breakdown = breakdown
+                        logger.debug("PSO iter %4d  new gb_cost=%.5f", it, gb_cost)
+                        if self._observer:
+                            self._observer.on_improvement(it, gb_cost, place_members(gb_pos, swarm_units[i]))
 
-            if has_trace:
-                self._observer.on_iteration(it, gb_breakdown)
+                if has_trace:
+                    self._observer.on_iteration(it, gb_breakdown)
 
         # Settle every particle's best layout (legal, same relative order); keep the cheapest.
         best: tuple[float, dict, dict] | None = None

@@ -6,13 +6,15 @@ installed and not switched off with ALDA_NATIVE=0 (main.py --native off); otherw
 every caller runs its Python path. Read at call time, so the setting reaches the warmup workers.
 
 SPKernel marshals one SequencePair problem (blocks, variants, block-pair gaps, symmetry, nets,
-rail pins, weights) into flat lists once; states go in and out as block-id lists.
+rail pins, weights) into flat lists once; states go in and out as block-id lists. PSOKernel does the
+same for a PSO swarm; spring_run / corp_run run one spring-embedding simulation.
 """
 from __future__ import annotations
 
 import os
 from typing import Any
 
+from cost_evaluator import resolve_variant
 from log_setup import get_logger
 
 DEBUG = False
@@ -34,6 +36,104 @@ def module() -> Any:
         logger.info("Kernels: %s", f"native (alda_native {mod.__version__})" if mod else "Python")
         _reported = True
     return mod
+
+
+def _cost_args(evaluator: Any, idx: dict[str, int]) -> tuple[list[int], list[int], list[tuple], tuple]:
+    """CostEvaluator terms over the blocks in idx: (net_ptr, net_blk, rail pins (bid, pin, is_vdd), weights)."""
+    terms, w = evaluator._terms, evaluator._w
+    nets = [[idx[b] for b in net if b in idx] for net in terms.hpwl_bids.values()]
+    nets = [m for m in nets if len(m) >= 2]
+    net_ptr = [0]
+    for m in nets:
+        net_ptr.append(net_ptr[-1] + len(m))
+    rails = [(b, p, True) for b, p in terms.vdd_pins] + [(b, p, False) for b, p in terms.vss_pins]
+    weights = (w.area_weight, w.wirelength_weight / max(len(terms.hpwl_bids), 1),
+               w.wirelength_weight / max(terms.n_rail_pins, 1), w.aspect_ratio_weight, w.target_aspect_ratio)
+    return net_ptr, [b for m in nets for b in m], [r for r in rails if r[0] in idx], weights
+
+
+def _spring_args(bids: list, conn: dict, thresh_x: dict, thresh_y: dict) -> tuple[list, list, list]:
+    """Connections (i, j, weight) in dict order and n×n thresholds, by position in bids."""
+    idx = {b: i for i, b in enumerate(bids)}
+    n = len(bids)
+    tx, ty = [0.0] * (n * n), [0.0] * (n * n)
+    for (a, b), v in thresh_x.items():
+        tx[idx[a] * n + idx[b]] = v
+        ty[idx[a] * n + idx[b]] = thresh_y[a, b]
+    return [(idx[a], idx[b], w) for (a, b), w in conn.items()], tx, ty
+
+
+def spring_run(bids: list, bw: dict, bh: dict, conn: dict, thresh_x: dict, thresh_y: dict, canvas: float,
+               cx: dict, cy: dict, n_iter: int, seed: int, k: tuple) -> tuple[dict, dict]:
+    """spring_warmup._run_once from its start centroids cx, cy (k: its force constants)."""
+    c, tx, ty = _spring_args(bids, conn, thresh_x, thresh_y)
+    xs, ys = module().spring_run([bw[b] for b in bids], [bh[b] for b in bids], c, tx, ty, canvas,
+                                 [cx[b] for b in bids], [cy[b] for b in bids], n_iter, seed, k)
+    return dict(zip(bids, xs)), dict(zip(bids, ys))
+
+
+def corp_run(bids: list, bw: dict, bh: dict, conn: dict, thresh_x: dict, thresh_y: dict, canvas: float,
+             cx: dict, cy: dict, n_iter: int, k: tuple) -> tuple[dict, dict, float]:
+    """corp_placer._run_once from its start centroids cx, cy (k: its force constants)."""
+    c, tx, ty = _spring_args(bids, conn, thresh_x, thresh_y)
+    xs, ys, cost = module().corp_run([bw[b] for b in bids], [bh[b] for b in bids], c, tx, ty, canvas,
+                                     [cx[b] for b in bids], [cy[b] for b in bids], n_iter, k)
+    return dict(zip(bids, xs)), dict(zip(bids, ys)), cost
+
+
+class PSOKernel:
+    """One PSO swarm (units, variants, unit gaps, cost terms), marshalled for alda_native.PsoProblem."""
+
+    def __init__(self, blocks: dict, evaluator: Any, swarm_units: list, vmaps: list, gap: dict,
+                 on_anchor: tuple, canvas: float, cfg: Any) -> None:
+        from pso_optimizer import _COST_ZERO_GUARD      # pso_optimizer imports this module
+        size, n = len(swarm_units), len(swarm_units[0])
+        slots = [b for u in swarm_units[0] for b in u.members]     # the same blocks in every particle
+        idx = {b: i for i, b in enumerate(slots)}
+        mem_ptr = [0]
+        for u in swarm_units[0]:
+            mem_ptr.append(mem_ptr[-1] + len(u.members))
+        net_ptr, net_blk, rails, weights = _cost_args(evaluator, idx)
+        uw, uh, mx, my, bw, bh, rail_y = [], [], [], [], [], [], []
+        for units, vmap in zip(swarm_units, vmaps):
+            uw += [u.w for u in units]
+            uh += [u.h for u in units]
+            off = [units[k].members[b] for k, u in enumerate(swarm_units[0]) for b in u.members]
+            mx += [o[0] for o in off]
+            my += [o[1] for o in off]
+            var = {b: resolve_variant(blocks[b], b, vmap) for b in slots}
+            bw += [var[b].get("main_bbox", {}).get("x_max", 0.0) for b in slots]
+            bh += [var[b].get("main_bbox", {}).get("y_max", 0.0) for b in slots]
+            rail_y += [var[b].get("pin_positions", {}).get(p, {}).get("y", 0.0) for b, p, _ in rails]
+        gx, gy = [0.0] * (n * n), [0.0] * (n * n)
+        for (a, b), (x, y) in gap.items():
+            gx[a * n + b], gy[a * n + b] = x, y
+        self._n = n
+        self._p = module().PsoProblem(
+            size, uw, uh, mem_ptr, [idx[b] for b in slots], mx, my, bw, bh, rail_y, gx, gy,
+            net_ptr, net_blk, [idx[r[0]] for r in rails], [r[2] for r in rails], weights,
+            tuple(-1 if a is None else a for a in on_anchor), canvas, canvas * cfg.v_max_factor,
+            (cfg.inertia_w, cfg.c1, cfg.c2, cfg.overlap_penalty_w, cfg.turn_around_thresh, _COST_ZERO_GUARD))
+
+    def cost(self, i: int, positions: dict[int, tuple[float, float]]) -> tuple[float, float]:
+        """(total cost, overlap penalty) of particle i at unit positions {k: (x, y)}."""
+        return self._p.cost(i, [positions[k][0] for k in range(self._n)], [positions[k][1] for k in range(self._n)])
+
+    def run(self, swarm_pos: list, pb_pos: list, pb_cost: list, gb_pos: dict, gb_cost: float,
+            max_iter: int, rng: Any, exact: bool = False) -> tuple[list[dict], list[float], list[tuple]]:
+        """The swarm loop, seeded from rng; exact=True feeds it rng's own random() stream (the
+        draws the Python loop would make, for the equality test). Returns (personal best positions,
+        their costs, global-best improvements as (iteration, cost, particle, positions))."""
+        n = self._n
+        draws = [rng.random() for _ in range(2 * max_iter * len(pb_pos) * n)] if exact else None
+
+        def flat(ps: list, a: int) -> list[float]:
+            return [p[k][a] for p in ps for k in range(n)]
+        bx, by, bc, events = self._p.run(flat(swarm_pos, 0), flat(swarm_pos, 1), flat(pb_pos, 0), flat(pb_pos, 1),
+                                         list(pb_cost), flat([gb_pos], 0), flat([gb_pos], 1), gb_cost, max_iter,
+                                         0 if exact else rng.getrandbits(64), draws)
+        pbs = [{k: (bx[i * n + k], by[i * n + k]) for k in range(n)} for i in range(len(pb_pos))]
+        return pbs, bc, [(it, c, i, dict(enumerate(zip(xs, ys)))) for it, c, i, xs, ys in events]
 
 
 class SPKernel:
@@ -69,14 +169,7 @@ class SPKernel:
             gp_ptr.append(len(gp) // 2)
             gs_ptr.append(len(gs))
 
-        terms, w = evaluator._terms, evaluator._w
-        nets = [[idx[b] for b in net if b in idx] for net in terms.hpwl_bids.values()]
-        nets = [m for m in nets if len(m) >= 2]
-        net_ptr = [0]
-        for m in nets:
-            net_ptr.append(net_ptr[-1] + len(m))
-        rails = [(b, p, True) for b, p in terms.vdd_pins] + [(b, p, False) for b, p in terms.vss_pins]
-        rails = [r for r in rails if r[0] in idx]
+        net_ptr, net_blk, rails, weights = _cost_args(evaluator, idx)
         rail_y = [0.0] * (max(len(rails), 1) * maxv)
         for k, (b, p, _) in enumerate(rails):
             for vi, v in enumerate(blocks[b]["variants"]):
@@ -86,10 +179,8 @@ class SPKernel:
         self._p = module().SpProblem(
             n, maxv, [len(v) for v in variants], vw, vh, gx, gy, tuple(topo._bound),
             (idx[ax] if ax in idx else -1, idx[ay] if ay in idx else -1), partner, gidx,
-            list(topo._enforce_matching), gp_ptr, gp, gs_ptr, gs, net_ptr, [b for m in nets for b in m],
-            [idx[r[0]] for r in rails], [r[2] for r in rails], rail_y,
-            (w.area_weight, w.wirelength_weight / max(len(terms.hpwl_bids), 1),
-             w.wirelength_weight / max(terms.n_rail_pins, 1), w.aspect_ratio_weight, w.target_aspect_ratio))
+            list(topo._enforce_matching), gp_ptr, gp, gs_ptr, gs, net_ptr, net_blk,
+            [idx[r[0]] for r in rails], [r[2] for r in rails], rail_y, weights)
         self._idx = idx
 
     def _state(self, topo: Any) -> tuple[list[int], list[int], list[int]]:

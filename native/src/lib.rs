@@ -4,14 +4,21 @@
 //! cost_evaluator.py and sa_optimizer.py. Pack and cost give exactly Python's numbers
 //! (tests/test_native_seqpair.py); the SA uses its own RNG. Block, variant and group data come in
 //! as flat lists built by WorkDir/scripts/lib/native.py (marshalled once per problem).
+//! spring.rs (spring and CORP spring warmups) and pso.rs (PSO swarm loop) share cost.rs.
 use pyo3::prelude::*;
+
+mod cost;
+mod pso;
+mod spring;
+
+use cost::Cost;
 
 const TOL: f64 = 1e-9;
 const GRID: f64 = 0.005;
 
 /// Python's `round(v, 6)`: the correctly rounded 6-decimal value. The fast path is exact unless
 /// v·1e6 is within float noise of a .5 boundary; there the decimal formatter decides.
-fn rnd6(v: f64) -> f64 {
+pub(crate) fn rnd6(v: f64) -> f64 {
     let f = v * 1e6;
     if ((f - f.floor()) - 0.5).abs() > 1e-6 {
         return f.round() / 1e6;
@@ -21,29 +28,29 @@ fn rnd6(v: f64) -> f64 {
 
 /// Python's built-in `sum()` of floats (CPython ≥ 3.12: Neumaier compensated summation).
 #[derive(Default)]
-struct PySum {
+pub(crate) struct PySum {
     s: f64,
     c: f64,
 }
 
 impl PySum {
-    fn add(&mut self, x: f64) {
+    pub(crate) fn add(&mut self, x: f64) {
         let t = self.s + x;
         self.c += if self.s.abs() >= x.abs() { (self.s - t) + x } else { (x - t) + self.s };
         self.s = t;
     }
-    fn value(&self) -> f64 {
+    pub(crate) fn value(&self) -> f64 {
         if self.c != 0.0 && self.c.is_finite() { self.s + self.c } else { self.s }
     }
 }
 
 // ---------------------------------------------------------------- RNG (xoshiro256**, as spk.c)
-struct Rng {
+pub(crate) struct Rng {
     s: [u64; 4],
 }
 
 impl Rng {
-    fn new(mut seed: u64) -> Self {
+    pub(crate) fn new(mut seed: u64) -> Self {
         let mut s = [0u64; 4];
         for v in s.iter_mut() {
             seed = seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
@@ -66,7 +73,7 @@ impl Rng {
         s[3] = s[3].rotate_left(45);
         r
     }
-    fn urand(&mut self) -> f64 {
+    pub(crate) fn urand(&mut self) -> f64 {
         (self.next() >> 11) as f64 * (1.0 / (1u64 << 53) as f64)
     }
     fn irand(&mut self, n: usize) -> usize {
@@ -91,15 +98,8 @@ struct SpProblem {
     enforce: Vec<bool>,
     pairs: Vec<Vec<(usize, usize)>>,
     selfs: Vec<Vec<usize>>,
-    nets: Vec<Vec<usize>>,
-    rail_blk: Vec<usize>,
-    rail_vdd: Vec<bool>,
     rail_y: Vec<f64>,
-    w_area: f64,
-    c_hpwl: f64,
-    c_rail: f64,
-    w_ar: f64,
-    t_ar: f64,
+    cost: Cost,
 }
 
 struct Work {
@@ -287,43 +287,8 @@ impl SpProblem {
     }
 
     fn cost(&self, var: &[usize], wk: &Work) -> f64 {
-        let n = self.n;
-        let (x, y, w, h) = (&wk.x, &wk.y, &wk.w, &wk.h);
-        let (mut x0, mut y0, mut x1, mut y1) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
-        for b in 0..n {
-            x0 = x0.min(x[b]);
-            y0 = y0.min(y[b]);
-            x1 = x1.max(x[b] + w[b]);
-            y1 = y1.max(y[b] + h[b]);
-        }
-        let (wt, ht) = (x1 - x0, y1 - y0);
-        let mut hpwl = 0.0;
-        for net in &self.nets {
-            let (mut lx, mut hx, mut ly, mut hy) = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
-            for &b in net {
-                let (cx, cy) = (x[b] + w[b] / 2.0, y[b] + h[b] / 2.0);
-                lx = lx.min(cx);
-                hx = hx.max(cx);
-                ly = ly.min(cy);
-                hy = hy.max(cy);
-            }
-            hpwl += (hx - lx) + (hy - ly);
-        }
-        // two sum() calls, then added: the same float result as cost_evaluator
-        let (mut vdd, mut vss) = (PySum::default(), PySum::default());
-        for k in 0..self.rail_blk.len() {
-            let b = self.rail_blk[k];
-            let py = y[b] + self.rail_y[k * self.maxv + var[b]];
-            if self.rail_vdd[k] {
-                vdd.add(y1 - py);
-            } else {
-                vss.add(py - y0);
-            }
-        }
-        let rails = vdd.value() + vss.value();
-        let mut c = self.w_area * (wt + ht) + self.c_hpwl * hpwl + self.c_rail * rails;
-        c += self.w_ar * 0f64.max((wt - self.t_ar * ht).max(ht - self.t_ar * wt));
-        c
+        let rb = &self.cost.rail_blk;
+        self.cost.eval(&wk.x, &wk.y, &wk.w, &wk.h, |k| self.rail_y[k * self.maxv + var[rb[k]]])
     }
 
     // ------------------------------------------------------------ moves (as seqpair_topology M1/M2/M3)
@@ -510,7 +475,6 @@ impl SpProblem {
         let ng = gp_ptr.len() - 1;
         let pairs = (0..ng).map(|g| (gp_ptr[g]..gp_ptr[g + 1]).map(|k| (gp[2 * k], gp[2 * k + 1])).collect()).collect();
         let selfs = (0..ng).map(|g| gs[gs_ptr[g]..gs_ptr[g + 1]].to_vec()).collect();
-        let nets = (0..net_ptr.len() - 1).map(|e| net_blk[net_ptr[e]..net_ptr[e + 1]].to_vec()).collect();
         SpProblem {
             n,
             maxv,
@@ -526,15 +490,8 @@ impl SpProblem {
             enforce,
             pairs,
             selfs,
-            nets,
-            rail_blk,
-            rail_vdd,
             rail_y,
-            w_area: weights.0,
-            c_hpwl: weights.1,
-            c_rail: weights.2,
-            w_ar: weights.3,
-            t_ar: weights.4,
+            cost: Cost::new(&net_ptr, &net_blk, rail_blk, rail_vdd, weights),
         }
     }
 
@@ -592,6 +549,9 @@ impl SpProblem {
 #[pymodule]
 fn alda_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<SpProblem>()?;
+    m.add_class::<pso::PsoProblem>()?;
+    m.add_function(wrap_pyfunction!(spring::spring_run, m)?)?;
+    m.add_function(wrap_pyfunction!(spring::corp_run, m)?)?;
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
     Ok(())
 }
