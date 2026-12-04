@@ -27,7 +27,7 @@ from __future__ import annotations
 import json
 import math
 from pathlib import Path
-from typing import NamedTuple
+from typing import Iterable, NamedTuple
 
 import pcell
 import pdk_fallback
@@ -104,6 +104,20 @@ class SpacingResult(NamedTuple):
 def spacing_key(block: dict) -> str:
     """What the block's spacing depends on: its spacing_key (012), else its device type."""
     return block.get("spacing_key") or block.get("device_type", "")
+
+
+def gap_table(blocks: Iterable[dict]) -> dict[tuple[str, str], tuple[float, float, bool]]:
+    """
+    (x_spacing, y_spacing, is_wpe_pair) for every ordered pair of the blocks' spacing keys, from
+    compute_block_spacing and is_wpe_pair: built once per problem, one lookup in the hot loops.
+    """
+    reps = {spacing_key(b): b for b in blocks}
+    table: dict[tuple[str, str], tuple[float, float, bool]] = {}
+    for ka, a in reps.items():
+        for kb, b in reps.items():
+            sp = compute_block_spacing(a, b)
+            table[ka, kb] = (sp.x_spacing, sp.y_spacing, is_wpe_pair(a, b))
+    return table
 
 
 def _pdk_spacing(key_a: str, key_b: str, blocks: list[str]) -> SpacingResult:
