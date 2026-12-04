@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+import native
 from placement_rules import variant_dims
 from spacing import compute_block_spacing
 from log_setup import get_logger
@@ -90,6 +91,10 @@ def _run_once(
 
     cx = {b: rng.uniform(bw[b] / 2.0, max(bw[b] / 2.0, canvas - bw[b] / 2.0)) for b in bids}
     cy = {b: rng.uniform(bh[b] / 2.0, max(bh[b] / 2.0, canvas - bh[b] / 2.0)) for b in bids}
+    if native.module() is not None:
+        return native.corp_run(bids, bw, bh, conn, thresh_x, thresh_y, canvas, cx, cy, n_iter,
+                               (_K_ATTRACT, _K_REPEL, _K_BOUNDARY, _K_ORIGIN, _DAMPING, _DT_INIT, _DT_COOL,
+                                _CONV_THRESH))
     vx = {b: 0.0 for b in bids}
     vy = {b: 0.0 for b in bids}
 

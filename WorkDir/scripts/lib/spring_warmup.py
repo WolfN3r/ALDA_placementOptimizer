@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Callable
 
 sys.path.insert(0, str(Path(__file__).parent))
+import native
 from cost_evaluator import CostEvaluator
 from placement_rules import mirror_anchors
 from warmup_manager import WarmupStrategy, register_strategy
@@ -89,6 +90,9 @@ def _run_once(
     # Initialise centroids uniformly over the canvas
     cx = {b: rng.uniform(bw[b] / 2.0, max(bw[b] / 2.0, canvas - bw[b] / 2.0)) for b in bids}
     cy = {b: rng.uniform(bh[b] / 2.0, max(bh[b] / 2.0, canvas - bh[b] / 2.0)) for b in bids}
+    if on_step is None and native.module() is not None:
+        return native.spring_run(bids, bw, bh, conn, thresh_x, thresh_y, canvas, cx, cy, n_iter, rng.getrandbits(64),
+                                 (K_ATTRACT, K_REPEL, K_BOUNDARY, K_ORIGIN, DT_INIT, DT_COOL, CONV_THRESH))
 
     for step in range(n_iter):
         qx = {b: 0.0 for b in bids}
