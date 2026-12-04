@@ -687,6 +687,7 @@ def optimize(data: dict) -> dict:
             use_power_rails  = USE_POWER_RAILS,
             save_trace       = SAVE_COST_TRACE,
             trace_dir        = trace_dir,
+            solver_backend   = ILP_SOLVER_PARAMS.backend,
         )
         run_id = f"{t_cls.__name__}+{o_cls.__name__}"
         result = pipeline.run(blocks, effective_nets, seed_mode=SEED_MODE, run_id=run_id)
@@ -708,6 +709,7 @@ def optimize(data: dict) -> dict:
             use_power_rails      = USE_POWER_RAILS,
             save_trace           = SAVE_COST_TRACE,
             trace_dir            = trace_dir,
+            solver_backend       = ILP_SOLVER_PARAMS.backend,
         )
         if RUN_MODE == "exhaustive":
             doc = picker.run_exhaustive(

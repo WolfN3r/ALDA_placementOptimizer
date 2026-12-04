@@ -190,6 +190,7 @@ class OptimizationPipeline:
         use_power_rails:  bool                        = False,
         save_trace:       bool                        = False,
         trace_dir:        str | None                  = None,
+        solver_backend:   str | None                  = None,
     ) -> None:
         self._topology_cls     = topology_cls
         self._optimizer_cls    = optimizer_cls
@@ -203,6 +204,7 @@ class OptimizationPipeline:
         self._use_power_rails  = use_power_rails
         self._save_trace       = save_trace
         self._trace_dir        = trace_dir
+        self._solver_backend   = solver_backend
 
         # Check compatibility at construction — not at run time
         st = self._registry.status(topology_cls, optimizer_cls)
@@ -217,8 +219,8 @@ class OptimizationPipeline:
             )
 
     def _pin_backend(self) -> str:
-        """The ILP's solver choice for the pin ILP too; "auto" for runs without SolverParams."""
-        return getattr(self._optimizer_kwargs.get("solver_params"), "backend", "auto")
+        """The run's solver choice (--solver), else the ILP's SolverParams, else "auto"."""
+        return self._solver_backend or getattr(self._optimizer_kwargs.get("solver_params"), "backend", "auto")
 
     def run(
         self,
