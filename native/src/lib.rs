@@ -4,11 +4,14 @@
 //! cost_evaluator.py and sa_optimizer.py. Pack and cost give exactly Python's numbers
 //! (tests/test_native_seqpair.py); the SA uses its own RNG. Block, variant and group data come in
 //! as flat lists built by WorkDir/scripts/lib/native.py (marshalled once per problem).
-//! spring.rs (spring and CORP spring warmups) and pso.rs (PSO swarm loop) share cost.rs.
+//! bstar.rs (B*-tree pack + moves), spring.rs (spring and CORP spring warmups) and pso.rs (PSO swarm
+//! loop) share cost.rs; the SP and B* kernels share the SA loop in sa.rs.
 use pyo3::prelude::*;
 
+mod bstar;
 mod cost;
 mod pso;
+mod sa;
 mod spring;
 
 use cost::Cost;
@@ -76,7 +79,7 @@ impl Rng {
     pub(crate) fn urand(&mut self) -> f64 {
         (self.next() >> 11) as f64 * (1.0 / (1u64 << 53) as f64)
     }
-    fn irand(&mut self, n: usize) -> usize {
+    pub(crate) fn irand(&mut self, n: usize) -> usize {
         (self.urand() * n as f64) as usize
     }
 }
@@ -126,24 +129,6 @@ impl Work {
             pos: vec![0; n],
         }
     }
-}
-
-struct SaCfg {
-    initial_temp: f64,
-    final_temp: f64,
-    timeout_sec: f64,
-    max_iter: usize,
-    epoch: usize,
-    stagnation_limit: usize,
-    max_reheats: usize,
-    a_hot: f64,
-    a_norm: f64,
-    a_cool: f64,
-    hi: f64,
-    lo: f64,
-    reheat_th: f64,
-    reheat_f: f64,
-    reheat_cap: f64,
 }
 
 impl SpProblem {
@@ -341,20 +326,29 @@ impl SpProblem {
             var[p as usize] = nw;
         }
     }
+}
 
-    /// One move: perturb, pack, cost. A refused (infeasible) move restores the state and costs `cur`.
-    #[allow(clippy::too_many_arguments)]
-    fn move_eval(
-        &self,
-        st: &mut (Vec<usize>, Vec<usize>, Vec<usize>),
-        save: &mut (Vec<usize>, Vec<usize>, Vec<usize>),
-        wk: &mut Work,
-        rng: &mut Rng,
-        cur: f64,
-    ) -> f64 {
-        save.0.clone_from(&st.0);
-        save.1.clone_from(&st.1);
-        save.2.clone_from(&st.2);
+impl sa::Anneal for SpProblem {
+    type State = (Vec<usize>, Vec<usize>, Vec<usize>);
+    type Work = Work;
+
+    fn work(&self) -> Work {
+        Work::new(self.n)
+    }
+
+    fn copy(dst: &mut Self::State, src: &Self::State) {
+        dst.0.clone_from(&src.0);
+        dst.1.clone_from(&src.1);
+        dst.2.clone_from(&src.2);
+    }
+
+    fn eval(&self, st: &Self::State, wk: &mut Work) -> f64 {
+        self.pack(&st.0, &st.1, &st.2, wk);
+        self.cost(&st.2, wk)
+    }
+
+    /// M1/M2 (sequence moves) or M3 (variant); a move outside the canvas bound is refused.
+    fn step(&self, st: &mut Self::State, wk: &mut Work, rng: &mut Rng, _t: f64) -> Option<f64> {
         let u = rng.urand();
         if u < 0.4 {
             self.op_seq(&mut st.0, &mut st.1, rng);
@@ -364,82 +358,9 @@ impl SpProblem {
             self.op_var(&mut st.2, rng);
         }
         if !self.pack(&st.0, &st.1, &st.2, wk) {
-            st.0.clone_from(&save.0);
-            st.1.clone_from(&save.1);
-            st.2.clone_from(&save.2);
-            return cur;
+            return None;
         }
-        self.cost(&st.2, wk)
-    }
-
-    /// SA as sa_optimizer.SimulatedAnnealingOptimizer.run. Leaves the best state in `st`;
-    /// returns (best cost, iterations, acceptance rate per epoch, termination reason).
-    fn sa(&self, cfg: &SaCfg, st: &mut (Vec<usize>, Vec<usize>, Vec<usize>), seed: u64) -> (f64, usize, Vec<f64>, &'static str) {
-        let mut wk = Work::new(self.n);
-        let mut rng = Rng::new(seed);
-        let mut save = st.clone();
-        self.pack(&st.0, &st.1, &st.2, &mut wk);
-        let mut cur = self.cost(&st.2, &wk);
-        let mut best = cur;
-        let mut best_st = st.clone();
-        let mut temp = cfg.initial_temp;
-        let (mut it, mut stag, mut reheats) = (0usize, 0usize, 0usize);
-        let mut hist = Vec::new();
-        let t0 = std::time::Instant::now();
-        while it < cfg.max_iter && temp > cfg.final_temp {
-            let mut acc = 0usize;
-            for _ in 0..cfg.epoch {
-                let r = rng.urand();
-                let c = self.move_eval(st, &mut save, &mut wk, &mut rng, cur);
-                let d = c - cur;
-                if d < 0.0 || r < (-d / temp).exp() {
-                    cur = c;
-                    acc += 1;
-                    if c < best {
-                        best = c;
-                        best_st.clone_from(st);
-                    }
-                } else {
-                    st.0.clone_from(&save.0);
-                    st.1.clone_from(&save.1);
-                    st.2.clone_from(&save.2);
-                }
-                it += 1;
-            }
-            let rate = acc as f64 / cfg.epoch as f64;
-            hist.push(rate);
-            if rate > cfg.hi {
-                temp *= cfg.a_hot;
-                stag = 0;
-            } else if rate >= cfg.lo {
-                temp *= cfg.a_norm;
-                stag = 0;
-            } else if rate >= cfg.reheat_th {
-                temp *= cfg.a_cool;
-                stag += 1;
-            } else {
-                stag += 1;
-            }
-            if stag >= cfg.stagnation_limit && reheats < cfg.max_reheats {
-                temp = (temp * cfg.reheat_f).min(cfg.initial_temp * cfg.reheat_cap);
-                reheats += 1;
-                stag = 0;
-            }
-            if cfg.timeout_sec > 0.0 && t0.elapsed().as_secs_f64() >= cfg.timeout_sec {
-                break;
-            }
-        }
-        let reason = if temp <= cfg.final_temp {
-            "temp_floor"
-        } else if stag >= cfg.stagnation_limit {
-            "stagnation"
-        } else if cfg.timeout_sec > 0.0 && t0.elapsed().as_secs_f64() >= cfg.timeout_sec {
-            "timeout"
-        } else {
-            "max_iter"
-        };
-        *st = best_st;
-        (best, it, hist, reason)
+        Some(self.cost(&st.2, wk))
     }
 }
 
@@ -523,25 +444,11 @@ impl SpProblem {
         accept: (f64, f64, f64),
         reheat: (f64, f64),
     ) -> (f64, usize, Vec<usize>, Vec<usize>, Vec<usize>, Vec<f64>, &'static str) {
-        let cfg = SaCfg {
-            initial_temp,
-            final_temp,
-            timeout_sec,
-            max_iter,
-            epoch,
-            stagnation_limit,
-            max_reheats,
-            a_hot: alphas.0,
-            a_norm: alphas.1,
-            a_cool: alphas.2,
-            hi: accept.0,
-            lo: accept.1,
-            reheat_th: accept.2,
-            reheat_f: reheat.0,
-            reheat_cap: reheat.1,
-        };
+        let cfg = sa::cfg(
+            initial_temp, final_temp, timeout_sec, max_iter, epoch, stagnation_limit, max_reheats, alphas, accept, reheat,
+        );
         let mut st = (rp, rm, var);
-        let (best, it, hist, reason) = self.sa(&cfg, &mut st, seed);
+        let (best, it, hist, reason) = sa::sa(self, &cfg, &mut st, seed);
         (best, it, st.0, st.1, st.2, hist, reason)
     }
 }
@@ -550,6 +457,7 @@ impl SpProblem {
 fn alda_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<SpProblem>()?;
     m.add_class::<pso::PsoProblem>()?;
+    m.add_class::<bstar::BsProblem>()?;
     m.add_function(wrap_pyfunction!(spring::spring_run, m)?)?;
     m.add_function(wrap_pyfunction!(spring::corp_run, m)?)?;
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;

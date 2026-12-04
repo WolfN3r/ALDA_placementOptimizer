@@ -6,7 +6,8 @@ installed and not switched off with ALDA_NATIVE=0 (main.py --native off); otherw
 every caller runs its Python path. Read at call time, so the setting reaches the warmup workers.
 
 SPKernel marshals one SequencePair problem (blocks, variants, block-pair gaps, symmetry, nets,
-rail pins, weights) into flat lists once; states go in and out as block-id lists. PSOKernel does the
+rail pins, weights) into flat lists once; states go in and out as block-id lists. BSKernel does the
+same for a BStarTopology (states: its serialized trees). PSOKernel does the
 same for a PSO swarm; spring_run / corp_run run one spring-embedding simulation.
 """
 from __future__ import annotations
@@ -202,4 +203,91 @@ class SPKernel:
             (cfg.high_accept, cfg.low_accept, cfg.reheat_thresh), (cfg.reheat_factor, reheat_cap))
         bids, idx = self._bids, self._idx
         topo.restore_state(([bids[i] for i in rp], [bids[i] for i in rm], {b: var[idx[b]] for b in topo._variant}))
+        return best, n_iter, hist, reason
+
+
+class BSKernel:
+    """One BStarTopology problem with its CostEvaluator, marshalled for alda_native.BsProblem.
+    Trees go in and out as the rows of BStarTopology._serialize_tree, with block indices
+    (-1 = the island node)."""
+
+    def __init__(self, topo: Any, evaluator: Any) -> None:
+        blocks = topo._blocks
+        self._bids = bids = [b for b, blk in blocks.items() if "error" not in blk]
+        self._idx = idx = {b: i for i, b in enumerate(bids)}
+        variants = [blocks[b]["variants"] for b in bids]
+        maxv = max(len(v) for v in variants)
+        n = len(bids)
+        vw, vh = [0.0] * (n * maxv), [0.0] * (n * maxv)
+        for i, vs in enumerate(variants):
+            for k, v in enumerate(vs):
+                vw[i * maxv + k], vh[i * maxv + k] = v["main_bbox"]["x_max"], v["main_bbox"]["y_max"]
+
+        keys = list(dict.fromkeys(topo._key[b] for b in bids))
+        kidx = {k: i for i, k in enumerate(keys)}
+        gx, gy, wpe = [], [], []
+        for ka in keys:
+            for kb in keys:
+                x, y, w = topo._gaps[ka, kb]
+                gx.append(x)
+                gy.append(y)
+                wpe.append(w)
+
+        partner = [idx[topo._partner[b]] if topo._partner.get(b) is not None else -1 for b in bids]
+        self_sym = [topo._is_self_sym.get(b, False) for b in bids]
+        has_pairs = any(topo._partner.get(b) is not None and not topo._is_self_sym.get(b, False)
+                        for b in topo._partner)
+
+        net_ptr, net_blk, rails, weights = _cost_args(evaluator, idx)
+        rail_y = [0.0] * (max(len(rails), 1) * maxv)
+        for k, (b, p, _) in enumerate(rails):
+            for vi, v in enumerate(blocks[b]["variants"]):
+                rail_y[k * maxv + vi] = v.get("pin_positions", {}).get(p, {}).get("y", 0.0)
+
+        ax, ay = topo._anchors
+        self._p = module().BsProblem(
+            maxv, [len(v) for v in variants], vw, vh, [kidx[topo._key[b]] for b in bids], gx, gy, wpe,
+            partner, self_sym, [b in topo._left_of_pair for b in bids], has_pairs, tuple(topo._bound),
+            (idx[ax] if ax in idx else -1, idx[ay] if ay in idx else -1),
+            net_ptr, net_blk, [idx[r[0]] for r in rails], [r[2] for r in rails], rail_y, weights)
+
+    def _tree(self, saved: tuple[list[tuple], int]) -> tuple:
+        rows, r = saved
+        idx = self._idx
+        return ([-1 if h else idx[b] for b, _v, _l, _r, _p, h in rows], [row[1] for row in rows],
+                [row[2] for row in rows], [row[3] for row in rows], [row[4] for row in rows], r)
+
+    def _state(self, topo: Any) -> tuple[tuple, tuple]:
+        return (self._tree(topo._serialize_tree(topo._nodes, topo._root)),
+                self._tree(topo._serialize_tree(topo._inner_nodes, topo._inner_root)))
+
+    def _load(self, topo: Any, outer: tuple, inner: tuple) -> None:
+        """Restore the kernel's trees into topo; _is_rep follows from which pair members are inner nodes."""
+        bids = self._bids
+
+        def rows(t: tuple) -> tuple[list[tuple], int]:
+            blk, var, l, r, p, root = t
+            return ([(topo._ISLAND_ID if b < 0 else bids[b], v, a, c, d, b < 0)
+                     for b, v, a, c, d in zip(blk, var, l, r, p)], root)
+        in_inner = {bids[b] for b in inner[0]}
+        is_rep = {b: (b in in_inner) if topo._partner.get(b) not in (None, b) else True for b in topo._is_rep}
+        topo.restore_state((rows(outer), rows(inner), is_rep))
+
+    def pack_cost(self, topo: Any) -> tuple[dict[str, tuple[float, float]], bool, float]:
+        """(positions, feasible, cost) of the topology's current state, as _packed() + evaluate()."""
+        cost, feasible, xs, ys = self._p.pack_cost(*self._state(topo))
+        return dict(zip(self._bids, zip(xs, ys))), feasible, cost
+
+    def walk(self, topo: Any, k: int, seed: int, t_norm: float) -> None:
+        """k native moves at temperature t_norm, every feasible one kept; topo is left in the end state."""
+        self._load(topo, *self._p.walk(*self._state(topo), k, seed, t_norm))
+
+    def sa(self, topo: Any, cfg: Any, epoch_size: int, max_iter: int, seed: int,
+           reheat_cap: float) -> tuple[float, int, list[float], str]:
+        """Whole SA run; the topology is left in the best state. (best cost, iterations, accept history, reason)."""
+        best, n_iter, outer, inner, hist, reason = self._p.sa_run(
+            *self._state(topo), seed, cfg.initial_temp, cfg.final_temp, cfg.timeout_sec, max_iter, epoch_size,
+            cfg.stagnation_limit, cfg.max_reheats, (cfg.alpha_hot, cfg.alpha_normal, cfg.alpha_cool),
+            (cfg.high_accept, cfg.low_accept, cfg.reheat_thresh), (cfg.reheat_factor, reheat_cap))
+        self._load(topo, outer, inner)
         return best, n_iter, hist, reason

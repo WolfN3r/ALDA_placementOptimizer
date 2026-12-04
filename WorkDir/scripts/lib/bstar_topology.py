@@ -51,6 +51,7 @@ import math
 import random
 from typing import Any, Callable
 
+import native
 from topology_base import TopologyBase, SAMixin
 from placement_rules import canvas_bound
 from spacing import gap_table, snap_up_to_grid, spacing_key, SpacingResult
@@ -626,6 +627,18 @@ class BStarTopology(TopologyBase, SAMixin):
 
     def capabilities(self) -> set[str]:
         return {"SA"}
+
+    def sa_native(
+        self, evaluator: Any, cfg: Any, epoch_size: int, max_iter: int, seed: int, reheat_cap: float,
+    ) -> tuple[float, int, list[float], str] | None:
+        """
+        The whole SA run in alda_native (same pack and cost as this class, same operators). Leaves
+        the best state; returns (best cost, iterations, accept history, reason), None when nothing
+        to place.
+        """
+        if not self._nodes:
+            return None
+        return native.BSKernel(self, evaluator).sa(self, cfg, epoch_size, max_iter, seed, reheat_cap)
 
     # ------------------------------------------------------------------
     # SAMixin
