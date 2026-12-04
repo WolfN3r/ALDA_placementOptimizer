@@ -20,6 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
 from log_setup      import get_logger
 import native
+import run_log
 from ilp_optimizer     import SolverParams
 from pso_optimizer     import PSOConfig
 from spacing           import GRID, pdk_grid
@@ -719,6 +720,9 @@ def optimize(data: dict) -> dict:
         else:
             all_results = picker.run_random(blocks, effective_nets, seed_mode=SEED_MODE)
 
+    for r in all_results:
+        run_log.event("run_result", run_id=r.run_id, status=r.status, cost=r.final_cost, error=r.error_message)
+
     # Pick the best successful run
     success = [r for r in all_results if r.status == "success"]
     if not success:
@@ -1008,7 +1012,8 @@ def optimize_hierarchical(data: dict) -> dict:
     base = {k: v for k, v in data.items() if k != "hierarchy"}
     tracks = _tracks(data)
     library: dict = {}
-    for rnd in data["hierarchy"]["rounds"]:
+    rounds = data["hierarchy"]["rounds"]
+    for i, rnd in enumerate(rounds):
         subckt, rep = rnd["subckt"], rnd["rep_path"]
         own = [by_id[b] for b in rnd["own_block_ids"]]
         macros: dict = {}
@@ -1031,8 +1036,10 @@ def optimize_hierarchical(data: dict) -> dict:
         ars = (TARGET_AR,) if rep == "" else SUBCKT_TARGET_ARS
         logger.info("Round %s (%s): %d devices, %d macros, %d nets, AR %s",
                     subckt, rep or "TOP", len(own), len(macros), len(r_nets), ars)
-        results = [_with_constants({"TARGET_AR": ar, **_placer_overrides(subckt)}, optimize, copy.deepcopy(sub))
-                   for ar in ars]
+        with run_log.stage("round", subckt=subckt, index=i + 1, total=len(rounds)) as done:
+            results = [_with_constants({"TARGET_AR": ar, **_placer_overrides(subckt)}, optimize, copy.deepcopy(sub))
+                       for ar in ars]
+            done["costs"] = [final_cost(res["placement"]) for res in results]
         if rep == "":
             return _hier_output(data, results[0], rnd["groups"], library, macros, by_id, owner)
         layouts = []
@@ -1075,6 +1082,13 @@ def _hier_output(data: dict, top: dict, top_groups: list, library: dict, macros:
     return {**top, "blocks": data["blocks"], "netlist": data["netlist"], "groups": ctx["groups"],
             "symmetry_constraints": data.get("symmetry_constraints", {}), "hierarchy": data["hierarchy"],
             "placement": placement}
+
+
+def final_cost(placement: dict) -> float | None:
+    """Cost of the best run of a placement section (single or exhaustive shape)."""
+    if "runs" in placement:
+        return next((r["final_cost"] for r in placement["runs"] if r.get("is_best")), None)
+    return placement.get("final_cost")
 
 
 def _marked(placed: dict, macros: dict) -> dict:

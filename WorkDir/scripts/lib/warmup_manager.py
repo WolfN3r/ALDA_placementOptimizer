@@ -23,6 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from cost_evaluator import CostEvaluator
 from log_setup import get_logger
+import run_log
 
 DEBUG = False
 SPSA_PATIENCE = 5   # native SPSA: stop restarting after this many restarts in a row without a better result
@@ -329,6 +330,20 @@ class WarmupManager:
         return cls
 
     def run(
+        self,
+        blocks:    dict,
+        nets:      list,
+        evaluator: CostEvaluator,
+        t0:        float | None = None,
+        trace:     bool = False,
+    ) -> tuple[dict[str, tuple[float, float]], list[WarmupResult], dict[str, int]]:
+        """_run between warmup stage events (lib/run_log.py)."""
+        with run_log.stage("warmup", strategy=self._cfg.strategy, n_runs=self._cfg.n_runs) as done:
+            out = self._run(blocks, nets, evaluator, t0, trace)
+            done.update(cost=out[1][0].cost, runs_ok=len(out[1]), runs_failed=self._cfg.n_runs - len(out[1]))
+        return out
+
+    def _run(
         self,
         blocks:    dict,
         nets:      list,

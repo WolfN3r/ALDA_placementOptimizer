@@ -7,6 +7,7 @@ Usage in every script:
     logger = get_logger(__name__, DEBUG)
 
 Log files land in  <WorkDir>/logs/<script_name>.log
+With main.py --log (lib/run_log.py) records go to the run's event stream instead.
 """
 
 import logging
@@ -15,7 +16,8 @@ from pathlib import Path
 
 _LOG_DIR = Path(__file__).parent.parent.parent / "logs"
 _FMT = logging.Formatter("%(asctime)s [%(levelname)-8s] %(name)s: %(message)s",
-                          datefmt="%H:%M:%S")
+                          datefmt="%Y-%m-%d %H:%M:%S")
+_DEBUG: dict = {}   # logger name -> debug flag, for use_events()
 
 
 def get_logger(name: str, debug: bool = False) -> logging.Logger:
@@ -24,8 +26,6 @@ def get_logger(name: str, debug: bool = False) -> logging.Logger:
     mirrors DEBUG+ to stderr when debug=True (WARNING+ otherwise).
     stdout is never touched — it belongs to the n8n JSON protocol.
     """
-    _LOG_DIR.mkdir(parents=True, exist_ok=True)
-
     stem = name.replace(".", "_").replace("\\", "_").replace("/", "_")
     if stem == "__main__":
         stem = Path(sys.argv[0]).stem
@@ -34,7 +34,30 @@ def get_logger(name: str, debug: bool = False) -> logging.Logger:
     if logger.handlers:
         return logger
     logger.setLevel(logging.DEBUG)
+    _DEBUG[name] = debug
+    _add_handlers(logger, stem, debug)
+    return logger
 
+
+def use_events() -> None:
+    """Switch the loggers created so far to run events (lib/run_log.setup)."""
+    for name, debug in _DEBUG.items():
+        logger = logging.getLogger(name)
+        for h in list(logger.handlers):
+            logger.removeHandler(h)
+            h.close()
+        _add_handlers(logger, "", debug)
+
+
+def _add_handlers(logger: logging.Logger, stem: str, debug: bool) -> None:
+    import run_log
+    if run_log.active():
+        eh = run_log.EventHandler()
+        eh.setLevel(logging.DEBUG if debug else logging.INFO)
+        logger.addHandler(eh)
+        return
+
+    _LOG_DIR.mkdir(parents=True, exist_ok=True)
     fh = logging.FileHandler(_LOG_DIR / f"{stem}.log", encoding="utf-8")
     fh.setLevel(logging.DEBUG)
     fh.setFormatter(_FMT)
@@ -44,5 +67,3 @@ def get_logger(name: str, debug: bool = False) -> logging.Logger:
     sh.setLevel(logging.DEBUG if debug else logging.WARNING)
     sh.setFormatter(_FMT)
     logger.addHandler(sh)
-
-    return logger
