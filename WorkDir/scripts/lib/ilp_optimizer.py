@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from spacing       import GRID, compute_block_spacing, snap_to_grid
 from log_setup     import get_logger
 import milp
+import run_log
 from cost_evaluator import objective_terms
 from placement_rules import canvas_bound, mirror_anchors, variant_dims as _variant_dims
 
@@ -119,7 +120,7 @@ class SolverParams:
     # Gurobi-only tuning; HiGHS ignores it.
 
     verbose: bool = True
-    # True → print the solver's B&B log to console. Use for diagnostics.
+    # True → the solver writes its B&B log (to log_file only; never the console, lib/milp.py). Use for diagnostics.
     # Key lines to read: "Root relaxation" (LP gap), "MIP gap" at time limit,
     # "Explored N nodes" (large N = loose LP relaxation, not a thread problem).
 
@@ -543,11 +544,13 @@ def _solve_mip(
                 _sample_count[0] += 1
                 _last_sample_t[0] = now
 
-    res = m.solve(
-        backend, params.time_limit, params.mip_gap, threads=params.threads,
-        verbose=verbose, log_file=log_file, gurobi=params.gurobi.as_params(),
-        on_solution=on_solution, on_poll=on_poll,
-    )
+    with run_log.stage("ilp", backend=backend, n_blocks=n, time_limit_s=params.time_limit) as done:
+        res = m.solve(
+            backend, params.time_limit, params.mip_gap, threads=params.threads,
+            verbose=verbose, log_file=log_file, gurobi=params.gurobi.as_params(),
+            on_solution=on_solution, on_poll=on_poll,
+        )
+        done.update(solver_status=res.status, objective=res.objective)
     logger.info(
         "ILP solver (%s): %s  objective=%.4f",
         backend, res.status, res.objective if res.objective is not None else float("nan"),

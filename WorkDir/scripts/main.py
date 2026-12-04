@@ -11,17 +11,28 @@ CLI usage (used by the viewer's Simulate dialog):
                    --topology BStarTopology --optimizer SimulatedAnnealingOptimizer
     python main.py --solver highs --solver-preset fast     # ILP without a Gurobi licence
     python main.py --route                                  # + routing stage 201 (MAGICAL Docker)
+    python main.py --job job.json --log run.jsonl           # settings from a job file, events (lib/run_log.py)
+
+--job: JSON object whose keys are the option names below (e.g. "netlist", "solver_preset",
+"output_dir"); a flag given on the command line wins over the job file.
+--log FILE: JSON-line events on stderr and in FILE; --log alone: on stderr only.
 """
 
 import argparse
 import importlib.util
 import json
 import os
+import platform
+import subprocess
 import sys
+import time
+import traceback
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
+import milp
 import pdk_detect
+import run_log
 
 # =============================================================================
 # CONFIGURATION  (edit here — CLI args override these when provided)
@@ -50,15 +61,52 @@ def _load_script(filename: str):
     return mod
 
 
-def _save(data: dict, script_id: str, version: str = VERSION) -> None:
-    """Save data to json_files/ using the project naming convention."""
+def _save(data: dict, script_id: str, version: str, out_dir: Path) -> Path:
+    """Save data to out_dir using the project naming convention."""
     n  = data["generation_params"]["num_of_blocks"]
     s  = data["generation_params"]["seed"]
-    _OUTPUT_DIR.mkdir(exist_ok=True)
-    out = _OUTPUT_DIR / f"s{s}_n{n}_py{script_id}_{version}.json"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out = out_dir / f"s{s}_n{n}_py{script_id}_{version}.json"
     with open(out, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
-    print(f"Saved: {out}", file=sys.stderr)
+    if run_log.active():
+        run_log.event("saved", path=str(out.resolve()))
+    else:
+        print(f"Saved: {out}", file=sys.stderr)
+    return out
+
+
+def _apply_job(parser: argparse.ArgumentParser, path: str) -> None:
+    """Job file values become the parser defaults, so command-line flags still win."""
+    job = json.loads(Path(path).read_text(encoding="utf-8"))
+    unknown = sorted(set(job) - {a.dest for a in parser._actions} - {"help", "job"})
+    if unknown:
+        parser.error(f"--job {path}: unknown key(s) {', '.join(unknown)}")
+    parser.set_defaults(**job)
+
+
+def _engine_commit() -> str:
+    try:
+        out = subprocess.run(["git", "-C", str(Path(__file__).parent), "rev-parse", "--short", "HEAD"],
+                             capture_output=True, text=True, timeout=5).stdout.strip()
+    except OSError:
+        out = ""
+    return out or "unknown"
+
+
+def _run_start(args, opt, pdk_name: str) -> None:
+    """Header event: what this run reads and with which settings, before any stage runs."""
+    netlist = Path(args.netlist).resolve()
+    p = opt.ILP_SOLVER_PARAMS
+    run_log.event(
+        "run_start", netlist=str(netlist), netlist_bytes=netlist.stat().st_size, pdk=pdk_name,
+        output_dir=str(Path(args.output_dir).resolve()), log_file=os.environ.get(run_log.ENV_FILE),
+        engine_commit=_engine_commit(), python=platform.python_version(), settings=vars(args),
+        placer={"run_mode": opt.RUN_MODE, "topology": opt.TOPOLOGY, "optimizer": opt.OPTIMIZER,
+                "solver": milp.resolve_backend(p.backend), "ilp_time_limit_s": p.time_limit,
+                "ilp_mip_gap": p.mip_gap, "warmup_strategy": opt.WARMUP_STRATEGY,
+                "warmup_n_runs": opt.WARMUP_N_RUNS, "native": opt.native.module() is not None},
+    )
 
 
 def _configure_optimizer(opt, args) -> None:
@@ -86,6 +134,57 @@ def _configure_optimizer(opt, args) -> None:
 # =============================================================================
 # PIPELINE
 # =============================================================================
+
+def _run(args) -> None:
+    t0 = time.perf_counter()
+    out_dir = Path(args.output_dir)
+    opt = _load_script("101_placementOptimizer.py")
+    # Override module constants so the optimizer uses the CLI-specified mode
+    _configure_optimizer(opt, args)
+
+    # --- Stage 1: block generation ---
+    if not args.netlist:
+        args.netlist = str(_load_script("001_netlistGenerator.py").run(args.num_blocks, args.seed))
+        args.random_sizes = True
+    models = pdk_detect.models_in(args.netlist)
+    pdk_name, _ = pdk_detect.detect(models, _PDK_ROOT, args.pdk)
+    if run_log.active():
+        _run_start(args, opt, pdk_name)
+    with run_log.stage("generate", pdk=pdk_name) as done:
+        gen = _load_script("013_deviceGenerator.py")
+        blocks_data: dict = gen.run(args.netlist, args.seed, pdk=pdk_name, params_paths=args.params,
+                                     sym_mode=args.sym_mode, drop_unknown=args.drop_unknown,
+                                     random_sizes=args.random_sizes)
+        pdk_detect.check_blocks(blocks_data, models, args.drop_unknown)
+        done.update(blocks=len(blocks_data["blocks"]), dropped=len(blocks_data.get("dropped_devices", [])))
+    if SAVE_FILES:
+        _save(blocks_data, "013", args.version, out_dir)
+
+    # --- Stage 1b: hierarchy rounds ---
+    with run_log.stage("hierarchy") as done:
+        blocks_data = _load_script("021_hierarchyOrder.py").run(blocks_data)
+        done["rounds"] = len(blocks_data.get("hierarchy", {}).get("rounds", []))
+    if SAVE_FILES:
+        _save(blocks_data, "021", args.version, out_dir)
+
+    # --- Stage 2: Placement optimization ---
+    with run_log.stage("place") as done:
+        placement_data: dict = opt.run(blocks_data)
+        done["cost"] = opt.final_cost(placement_data["placement"])
+    out = _save(placement_data, "101", args.version, out_dir) if SAVE_FILES else None
+
+    # --- Stage 3: Routing (requires MAGICAL Docker, magical_szaboga1_dev_wmi:latest) ---
+    if args.route:
+        with run_log.stage("route"):
+            router = _load_script("201_routingOptimizer.py")
+            routing_data: dict = router.run(placement_data)
+        if SAVE_FILES:
+            _save(routing_data, "201", args.version, out_dir)
+
+    run_log.event("result", path=str(out.resolve()) if out else None,
+                  cost=opt.final_cost(placement_data["placement"]),
+                  elapsed_s=round(time.perf_counter() - t0, 3))
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="ALDA placement optimizer hub")
@@ -134,49 +233,26 @@ if __name__ == "__main__":
     parser.add_argument("--native", default="auto", choices=["auto", "off"],
                         help="auto: native (Rust) kernels when alda_native is installed; off: Python only "
                              "(sets ALDA_NATIVE=0, also for the warmup workers) (default: %(default)s)")
+    parser.add_argument("--output-dir", dest="output_dir", default=str(_OUTPUT_DIR),
+                        help="Folder of the 013 / 021 / 101 JSON files (default: WorkDir/json_files)")
+    parser.add_argument("--job", default="",
+                        help="JSON file of option values (keys = option names, e.g. solver_preset); "
+                             "command-line flags win")
+    parser.add_argument("--log", nargs="?", const="", default=None,
+                        help="Run events as JSON lines on stderr and in this file; without a file: "
+                             "stderr only (lib/run_log.py)")
     args = parser.parse_args()
+    if args.job:
+        _apply_job(parser, args.job)
+        args = parser.parse_args()
     if args.native == "off":
         os.environ["ALDA_NATIVE"] = "0"
-
-    seed       = args.seed
-    num_blocks = args.num_blocks
-    version    = args.version
-
-    # --- Stage 1: block generation ---
-    if not args.netlist:
-        args.netlist = str(_load_script("001_netlistGenerator.py").run(num_blocks, seed))
-        args.random_sizes = True
-    models = pdk_detect.models_in(args.netlist)
-    pdk_name, _ = pdk_detect.detect(models, _PDK_ROOT, args.pdk)
-    gen = _load_script("013_deviceGenerator.py")
-    blocks_data: dict = gen.run(args.netlist, seed, pdk=pdk_name, params_paths=args.params,
-                                 sym_mode=args.sym_mode, drop_unknown=args.drop_unknown,
-                                 random_sizes=args.random_sizes)
-    script_id_gen = "013"
-    pdk_detect.check_blocks(blocks_data, models, args.drop_unknown)
-
-    if SAVE_FILES:
-        _save(blocks_data, script_id_gen, version)
-
-    # --- Stage 1b: hierarchy rounds ---
-    blocks_data = _load_script("021_hierarchyOrder.py").run(blocks_data)
-    if SAVE_FILES:
-        _save(blocks_data, "021", version)
-
-    # --- Stage 2: Placement optimization ---
-    opt = _load_script("101_placementOptimizer.py")
-
-    # Override module constants so the optimizer uses the CLI-specified mode
-    _configure_optimizer(opt, args)
-
-    placement_data: dict = opt.run(blocks_data)
-
-    if SAVE_FILES:
-        _save(placement_data, "101", version)
-
-    # --- Stage 3: Routing (requires MAGICAL Docker, magical_szaboga1_dev_wmi:latest) ---
-    if args.route:
-        router = _load_script("201_routingOptimizer.py")
-        routing_data: dict = router.run(placement_data)
-        if SAVE_FILES:
-            _save(routing_data, "201", version)
+    run_log.protect_stdout()
+    run_log.setup(args.log)
+    try:
+        _run(args)
+    except Exception as exc:
+        if not run_log.active():
+            raise
+        run_log.event("error", msg=f"{type(exc).__name__}: {exc}", traceback=traceback.format_exc())
+        sys.exit(1)

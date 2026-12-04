@@ -215,7 +215,9 @@ def _solve_highs(m: Model, time_limit, mip_gap, threads, verbose, log_file, _gur
 
     h = highspy.Highs()
     h.setOptionValue("output_flag", bool(verbose or log_file))
-    h.setOptionValue("log_to_console", bool(verbose))
+    # Never to the console: HiGHS (C++) writes it to fd 1, past sys.stdout, and that corrupts
+    # the JSON result on stdout (n8n; lib/run_log.protect_stdout). The log goes to log_file.
+    h.setOptionValue("log_to_console", False)
     if log_file:
         h.setOptionValue("log_file", log_file)
     h.setOptionValue("time_limit", float(time_limit))
@@ -293,6 +295,7 @@ def _solve_gurobi(m: Model, time_limit, mip_gap, threads, verbose, log_file, gur
 
     g = gp.Model(m.name)
     g.Params.OutputFlag = 1 if (verbose or log_file) else 0
+    g.Params.LogToConsole = 0           # fd 1, like HiGHS above: the log goes to log_file only
     if log_file:
         g.Params.LogFile = log_file
     if threads:
