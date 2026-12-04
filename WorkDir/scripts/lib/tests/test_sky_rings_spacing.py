@@ -25,6 +25,7 @@ from pathlib import Path
 
 import pytest
 
+import milp
 import pcell
 import structure_placer
 from bstar_topology import _contour_query
@@ -245,21 +246,25 @@ def _o101():
     return _CACHE["o101_rings"]
 
 
-@pytest.mark.parametrize("pair", [("SequencePairTopology", "SimulatedAnnealingOptimizer"),
-                                  ("BStarTopology", "SimulatedAnnealingOptimizer"),
-                                  ("ILPTopology", "ILPOptimizer")], ids=["SP", "BStar", "ILP"])
+@pytest.mark.parametrize("pair", [("SequencePairTopology", "SimulatedAnnealingOptimizer", ""),
+                                  ("BStarTopology", "SimulatedAnnealingOptimizer", ""),
+                                  ("ILPTopology", "ILPOptimizer", "highs"),
+                                  ("ILPTopology", "ILPOptimizer", "gurobi")],
+                         ids=["SP", "BStar", "ILP-highs", "ILP-gurobi"])
 @pytest.mark.parametrize("netlist", ["sky01_ota1", "sky10_ex_cascode_mirror_bulk_src", "sky13_ex_bulk_driven_dp",
                                      "sky15_ex_ota_cascode_load"])
 def test_t11_final_placement_keeps_every_ring_gap(netlist, pair):
     # Regression OPEN-006: saved placements had n-wells 0.2-0.3 apart (nwell.2a 1.27), wells on
     # vinn / vdd included. Euclidean gap of every block pair ≥ the block gap of their keys.
     # PSO is left out (OPEN-003: overlaps and spacing are only a penalty there).
-    if pair[1] == "ILPOptimizer":
-        pytest.importorskip("gurobipy")
+    if pair[2] == "gurobi" and not milp.gurobi_licensed():
+        pytest.skip("no gurobipy or no full Gurobi licence")
     if netlist not in _CACHE:
         _CACHE[netlist] = g013.run(str(_WORKDIR / "#Netlists" / f"{netlist}.sp"), 1, pdk="sky130")
     data, o101 = _CACHE[netlist], _o101()
-    o101.TOPOLOGY, o101.OPTIMIZER = pair
+    o101.TOPOLOGY, o101.OPTIMIZER, backend = pair
+    if backend:
+        o101.ILP_SOLVER_PARAMS.backend = backend
     random.seed(0)
     out = o101.run(copy.deepcopy(data))
     rects = {b: tuple(p["main_bbox"][k] for k in ("x_min", "y_min", "x_max", "y_max"))

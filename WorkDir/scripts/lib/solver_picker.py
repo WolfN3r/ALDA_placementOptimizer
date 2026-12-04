@@ -114,6 +114,7 @@ class SolverPicker:
         use_power_rails:       bool                         = False,
         save_trace:            bool                         = False,
         trace_dir:             str | None                   = None,
+        solver_backend:        str | None                   = None,
     ) -> None:
         self._registry        = registry      or build_default_registry()
         self._sa_config       = sa_config     or SAConfig()
@@ -128,6 +129,7 @@ class SolverPicker:
         self._use_power_rails       = use_power_rails
         self._save_trace            = save_trace
         self._trace_dir             = trace_dir
+        self._solver_backend        = solver_backend
         self._last_results: list = []
 
     def run_random(
@@ -194,6 +196,7 @@ class SolverPicker:
             use_power_rails  = self._use_power_rails,
             save_trace       = self._save_trace,
             trace_dir        = self._trace_dir,
+            solver_backend   = self._solver_backend,
         )
         run_id = f"{topology_cls.__name__}+{optimizer_cls.__name__}"
         return pipeline.run(blocks, nets, seed_mode=seed_mode, run_id=run_id)

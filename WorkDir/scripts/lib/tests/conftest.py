@@ -59,6 +59,15 @@ def nodes():
     return build
 
 
+@pytest.fixture(params=["highs", "gurobi"])
+def backend(request):
+    """MILP backend; the Gurobi case is skipped without gurobipy or a full licence."""
+    import milp
+    if request.param == "gurobi" and not milp.gurobi_licensed():
+        pytest.skip("no gurobipy or no full Gurobi licence")
+    return request.param
+
+
 def pytest_configure(config):
     config.addinivalue_line("markers", "corpus: rest of the #Netlists placement corpus (slow); run with -m corpus")
 

@@ -22,6 +22,7 @@ import math
 from itertools import combinations
 from pathlib import Path
 
+import milp
 import pcell
 import pdk_fallback
 
@@ -33,6 +34,8 @@ _MIN_CC      = _PIN_W + _M1_SPC   # 0.36 µm min centre-to-centre for two signal
 _PWR_W       = 0.20   # block-level power rail stripe width (µm)
 _CHIP_RAIL_W = 1.00   # chip-level power rail width (µm, from routing_widths.power)
 _SIDES       = ("left", "right")
+_ILP_TIME_LIMIT = 60.0   # s, pin ILP
+_ILP_MIP_GAP    = 1e-4   # relative gap of the pin ILP (Gurobi's / HiGHS's default)
 
 # Power net name sets — must stay consistent with cost_evaluator._VDD/_VSS_NET_IDS
 _VDD_NAMES: frozenset[str] = frozenset({"VDD", "AVDD", "VCC", "VDDA"})
@@ -251,6 +254,7 @@ def optimize_pin_positions(
     pdk: dict | None = None,
     sym_groups: list | None = None,  # kept for call-site compatibility, ignored
     groups: list | None = None,      # kept for call-site compatibility, ignored
+    backend: str = "auto",           # MILP solver of the pin ILP, milp.resolve_backend
 ) -> dict:
     """
     Replace center-point pins with physical M1 rectangles.
@@ -260,6 +264,7 @@ def optimize_pin_positions(
     nets          : [{net_id, net_type, pins: ["B0_P1", ...]}, ...]
     blocks        : {bid_str: {"power_rail": "VDD"|"VSS"|None, ...}}
     pdk           : PDK tech dict (auto-loaded if None)
+    backend       : "auto" | "highs" | "gurobi" for the pin ILP
     """
     if pdk is None:
         pdk = _load_pdk(blocks)
@@ -298,8 +303,10 @@ def optimize_pin_positions(
     }
 
     try:
-        selected = _ilp(placed_blocks, nets, pdk, blocks, pwr, slots_by, sig, ref_idx)
+        selected = _ilp(placed_blocks, nets, pdk, blocks, pwr, slots_by, sig, ref_idx, backend)
     except Exception as exc:
+        if backend == "gurobi":
+            raise   # an explicit Gurobi run ends with Gurobi's error, no greedy placement
         import warnings
         warnings.warn(f"pin_optimizer ILP failed ({exc}); using greedy fallback", stacklevel=2)
         selected = _greedy(placed_blocks, nets, pdk, blocks, pwr, slots_by, sig, ref_idx)
@@ -315,14 +322,9 @@ def optimize_pin_positions(
 # ---------------------------------------------------------------------------
 
 def _ilp(
-    placed_blocks, nets, pdk, blocks, pwr, slots_by, sig, ref_idx,
+    placed_blocks, nets, pdk, blocks, pwr, slots_by, sig, ref_idx, backend: str = "auto",
 ) -> dict[tuple[str, str], tuple[str, float]]:
-    import gurobipy as gp
-    from gurobipy import GRB
-
-    m = gp.Model("pin_opt")
-    m.setParam("OutputFlag", 0)
-    m.setParam("TimeLimit", 60)
+    m = milp.Model("pin_opt")
 
     z: dict = {}
     combos: dict[tuple[str, str], list[tuple[int, int, float]]] = {}
@@ -333,17 +335,16 @@ def _ilp(
         for si in range(2):
             for ki, yc in enumerate(slots):
                 key = (bid_str, pname, si, ki)
-                z[key] = m.addVar(vtype=GRB.BINARY, name=f"z_{bid_str}_{pname}_{si}_{ki}")
+                z[key] = m.add_var(kind="B", name=f"z_{bid_str}_{pname}_{si}_{ki}")
                 c.append((si, ki, yc))
         combos[(bid_str, pname)] = c
-    m.update()
 
     # Assignment: exactly one position per signal pin
     for bid_str, pname in sig:
         c = combos[(bid_str, pname)]
         if c:
-            m.addConstr(
-                gp.quicksum(z[bid_str, pname, si, ki] for si, ki, _ in c) == 1,
+            m.add_constr(
+                milp.quicksum(z[bid_str, pname, si, ki] for si, ki, _ in c) == 1,
                 name=f"assign_{bid_str}_{pname}",
             )
 
@@ -371,7 +372,7 @@ def _ilp(
             continue
         # Skip spacing constraints for over-constrained blocks: if there are
         # more signal pins than the two sides can hold with DRC spacing, adding
-        # spacing constraints would make the ILP infeasible (Gurobi status 3).
+        # spacing constraints would make the ILP infeasible.
         # Without spacing, the ILP freely assigns each pin to any slot/side and
         # still optimises HPWL; the pin-rect builder uses those positions.
         if len(pnames) > 2 * _mis_count(sorted(slots)):
@@ -384,7 +385,7 @@ def _ilp(
                             k1 = (bid_str, p1, si, ki1)
                             k2 = (bid_str, p2, si, ki2)
                             if k1 in z and k2 in z:
-                                m.addConstr(z[k1] + z[k2] <= 1)
+                                m.add_constr(z[k1] + z[k2] <= 1)
 
     # HPWL bounding-box linearisation per net
     chip_x = [pb["main_bbox"]["x_min"] for pb in placed_blocks.values()] + \
@@ -399,10 +400,10 @@ def _ilp(
         pin_refs = net.get("pins", [])
         if not pin_refs:
             continue
-        xl = m.addVar(lb=X0, ub=X1)
-        xh = m.addVar(lb=X0, ub=X1)
-        yl = m.addVar(lb=Y0, ub=Y1)
-        yh = m.addVar(lb=Y0, ub=Y1)
+        xl = m.add_var(lb=X0, ub=X1)
+        xh = m.add_var(lb=X0, ub=X1)
+        yl = m.add_var(lb=Y0, ub=Y1)
+        yh = m.add_var(lb=Y0, ub=Y1)
         active = False
 
         for pref in pin_refs:
@@ -416,38 +417,38 @@ def _ilp(
                 rail = p_pwr[pname]
                 px = (bbox["x_min"] + bbox["x_max"]) / 2
                 py = (bbox["y_max"] - _PWR_W / 2) if rail == "VDD" else (bbox["y_min"] + _PWR_W / 2)
-                m.addConstr(xl <= px); m.addConstr(xh >= px)
-                m.addConstr(yl <= py); m.addConstr(yh >= py)
+                m.add_constr(xl <= px); m.add_constr(xh >= px)
+                m.add_constr(yl <= py); m.add_constr(yh >= py)
                 active = True
             else:
                 c = combos.get((bid_str, pname), [])
                 if not c:
                     continue
-                x_expr = gp.quicksum(
+                x_expr = milp.quicksum(
                     z[bid_str, pname, si, ki] * _pin_x_ctr(bbox, _SIDES[si])
                     for si, ki, _ in c
                 )
-                y_expr = gp.quicksum(
+                y_expr = milp.quicksum(
                     z[bid_str, pname, si, ki] * yc
                     for si, ki, yc in c
                 )
-                m.addConstr(xl <= x_expr); m.addConstr(xh >= x_expr)
-                m.addConstr(yl <= y_expr); m.addConstr(yh >= y_expr)
+                m.add_constr(xl <= x_expr); m.add_constr(xh >= x_expr)
+                m.add_constr(yl <= y_expr); m.add_constr(yh >= y_expr)
                 active = True
 
         if active:
             hpwl_parts += [xh - xl, yh - yl]
 
-    m.setObjective(gp.quicksum(hpwl_parts) if hpwl_parts else 0.0, GRB.MINIMIZE)
-    m.optimize()
+    m.minimize(milp.quicksum(hpwl_parts))
+    res = m.solve(milp.resolve_backend(backend), time_limit=_ILP_TIME_LIMIT, mip_gap=_ILP_MIP_GAP)
 
-    if m.status not in (GRB.OPTIMAL, GRB.TIME_LIMIT, GRB.SUBOPTIMAL):
-        raise RuntimeError(f"Gurobi status {m.status}")
+    if res.status == "infeasible":
+        raise RuntimeError("pin ILP found no solution")
 
     selected: dict[tuple[str, str], tuple[str, float]] = {}
     for bid_str, pname in sig:
         for si, ki, yc in combos[(bid_str, pname)]:
-            if z.get((bid_str, pname, si, ki)) and z[bid_str, pname, si, ki].X > 0.5:
+            if z.get((bid_str, pname, si, ki)) and res.value(z[bid_str, pname, si, ki]) > 0.5:
                 selected[(bid_str, pname)] = (_SIDES[si], yc)
                 break
         if (bid_str, pname) not in selected:

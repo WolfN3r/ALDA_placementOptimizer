@@ -190,6 +190,7 @@ class OptimizationPipeline:
         use_power_rails:  bool                        = False,
         save_trace:       bool                        = False,
         trace_dir:        str | None                  = None,
+        solver_backend:   str | None                  = None,
     ) -> None:
         self._topology_cls     = topology_cls
         self._optimizer_cls    = optimizer_cls
@@ -203,6 +204,7 @@ class OptimizationPipeline:
         self._use_power_rails  = use_power_rails
         self._save_trace       = save_trace
         self._trace_dir        = trace_dir
+        self._solver_backend   = solver_backend
 
         # Check compatibility at construction — not at run time
         st = self._registry.status(topology_cls, optimizer_cls)
@@ -215,6 +217,10 @@ class OptimizationPipeline:
                 f"{topology_cls.__name__} + {optimizer_cls.__name__} is EXPERIMENTAL",
                 stacklevel=2,
             )
+
+    def _pin_backend(self) -> str:
+        """The run's solver choice (--solver), else the ILP's SolverParams, else "auto"."""
+        return self._solver_backend or getattr(self._optimizer_kwargs.get("solver_params"), "backend", "auto")
 
     def run(
         self,
@@ -396,8 +402,10 @@ class OptimizationPipeline:
                     placed_i = _compute_placed_blocks(pos_i_norm, blocks, vm_i)
                     try:
                         from pin_optimizer import optimize_pin_positions
-                        placed_i = optimize_pin_positions(placed_i, nets, blocks)
+                        placed_i = optimize_pin_positions(placed_i, nets, blocks, backend=self._pin_backend())
                     except Exception as _pin_exc:
+                        if self._pin_backend() == "gurobi":
+                            raise   # explicit Gurobi: the run fails with its error
                         warnings.warn(f"pin_optimizer skipped for warmup entry: {_pin_exc}")
                     placed_i = pin_access.assign(placed_i, nets, blocks, vm_i)
                     ilp_entries.append({
@@ -483,8 +491,10 @@ class OptimizationPipeline:
             placed = _compute_placed_blocks(final_positions, blocks, variant_map)
             try:
                 from pin_optimizer import optimize_pin_positions
-                placed = optimize_pin_positions(placed, nets, blocks)
+                placed = optimize_pin_positions(placed, nets, blocks, backend=self._pin_backend())
             except Exception as _pin_exc:
+                if self._pin_backend() == "gurobi":
+                    raise   # explicit Gurobi: the run fails with its error
                 warnings.warn(f"pin_optimizer skipped: {_pin_exc}")
             placed = pin_access.assign(placed, nets, blocks, variant_map)
             result.placed_blocks = placed

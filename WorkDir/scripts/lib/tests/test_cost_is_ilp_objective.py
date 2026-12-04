@@ -51,29 +51,29 @@ def test_cost_evaluator_hand_calculation(case):
 
 
 @pytest.mark.parametrize("case", CASES)
-def test_gurobi_objective_with_fixed_layout_is_the_same(case, monkeypatch):
-    gp = pytest.importorskip("gurobipy")
-    from ilp_optimizer import GurobiParams, _solve_mip_gurobi
+def test_ilp_objective_with_fixed_layout_is_the_same(case, backend, monkeypatch):
+    import milp
+    from ilp_optimizer import SolverParams, _solve_mip
     weights, rails, expected = CASES[case]
     solved = []
+    solve = milp.Model.solve
 
-    class FixedModel(gp.Model):
-        def optimize(self, *a, **k):
-            self.update()
-            for b, (px, py) in POS.items():
-                for name, v in ((f"x_{b}", px), (f"y_{b}", py)):
-                    var = self.getVarByName(name)
-                    var.LB = var.UB = v
-            self.getVarByName("s_3_1").LB = 1.0
-            super().optimize(*a, **k)
-            solved.append(self.ObjVal)
+    def fixed_solve(self, *a, **k):
+        for b, (px, py) in POS.items():
+            for name, v in ((f"x_{b}", px), (f"y_{b}", py)):
+                var = self.var_by_name(name)
+                var.lb = var.ub = v
+        self.var_by_name("s_3_1").lb = 1.0
+        res = solve(self, *a, **k)
+        solved.append(res.objective)
+        return res
 
-    monkeypatch.setattr(gp, "Model", FixedModel)
+    monkeypatch.setattr(milp.Model, "solve", fixed_solve)
     # big canvas bound: 15+ um from block 3's variant 0
-    _solve_mip_gurobi(list(BLOCKS), BLOCKS, NETS, [], weights.area_weight, weights.wirelength_weight,
-                      weights.aspect_ratio_weight, weights.target_aspect_ratio, None,
-                      GurobiParams(verbose=False, debug=False, log_file="", mip_gap=0.0,
-                                   break_mirror_symmetry=False), use_power_rails=rails)
+    _solve_mip(list(BLOCKS), BLOCKS, NETS, [], weights.area_weight, weights.wirelength_weight,
+               weights.aspect_ratio_weight, weights.target_aspect_ratio, None,
+               SolverParams(backend=backend, verbose=False, debug=False, log_file="", mip_gap=0.0,
+                            break_mirror_symmetry=False), use_power_rails=rails)
     assert solved[0] == pytest.approx(expected, abs=1e-4)
 
 

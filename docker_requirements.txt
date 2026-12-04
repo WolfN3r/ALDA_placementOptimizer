@@ -3,3 +3,4 @@ matplotlib==3.9.2
 imageio==2.37.2
 imageio-ffmpeg==0.6.0
 gurobipy==13.0.2
+highspy==1.16.1

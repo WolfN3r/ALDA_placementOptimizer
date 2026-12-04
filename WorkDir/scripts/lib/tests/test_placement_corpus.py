@@ -21,6 +21,7 @@ from pathlib import Path
 
 import pytest
 
+import milp
 from hierarchy_builder import COMPOSITE_ID_BASE, SYM_MODE_LEVELS
 from spacing import MIXED_TYPE_SEP
 
@@ -40,10 +41,11 @@ SYM_MODE = "balanced"
 DEFAULT_NETLISTS = {"a01_adder", "a06_cascode_current_mirror_ota", "a30_telescopic_ota",
                     "m01_comp", "m02_ota1", "sky01_ota1"}
 
-PAIRS = [("SequencePairTopology", "SimulatedAnnealingOptimizer"),
-         ("BStarTopology", "SimulatedAnnealingOptimizer"),
-         ("PSOTopology", "PSOOptimizer"),
-         ("ILPTopology", "ILPOptimizer")]
+PAIRS = [("SequencePairTopology", "SimulatedAnnealingOptimizer", ""),
+         ("BStarTopology", "SimulatedAnnealingOptimizer", ""),
+         ("PSOTopology", "PSOOptimizer", ""),
+         ("ILPTopology", "ILPOptimizer", "highs"),          # third: MILP backend of the ILP
+         ("ILPTopology", "ILPOptimizer", "gurobi")]
 
 
 def _load(filename, name):
@@ -110,16 +112,18 @@ def _expected_nodes(data):
     return nodes, axes
 
 
-@pytest.mark.parametrize("pair", PAIRS, ids=lambda p: p[0].replace("Topology", ""))
+@pytest.mark.parametrize("pair", PAIRS, ids=lambda p: p[0].replace("Topology", "") + (f"-{p[2]}" if p[2] else ""))
 @pytest.mark.parametrize("netlist", _netlists())
 def test_corpus_placement_is_legal_symmetric_on_grid(netlist, pair):
-    if pair[1] == "ILPOptimizer":
-        pytest.importorskip("gurobipy")
+    if pair[2] == "gurobi" and not milp.gurobi_licensed():
+        pytest.skip("no gurobipy or no full Gurobi licence")
     try:
         data = _generate(netlist)
     except ValueError:              # no devices (e.g. a14_fixed_height)
         pytest.skip("netlist has no devices")
-    o101.TOPOLOGY, o101.OPTIMIZER = pair
+    o101.TOPOLOGY, o101.OPTIMIZER, backend = pair
+    if backend:
+        o101.ILP_SOLVER_PARAMS.backend = backend
     random.seed(0)
     out = o101.run(copy.deepcopy(data))
     placed = {b: p for b, p in out["placement"]["placed_blocks"].items() if not b.startswith("__")}

@@ -1,16 +1,16 @@
 """
-ILP start builder (plan ilp_warmstart_acceptance §3, phase 4): the start sets x, y, s and r only;
-Gurobi completes W, H, HPWL, x_sym, excess_ar and the grid integers.
+ILP start builder (plan ilp_warmstart_acceptance §3, phase 4): the start sets x, y, s and r only
+(HiGHS also the grid integers, plan klayout_plugin/P01); the solver completes W, H, HPWL, x_sym,
+excess_ar and the grid integers. Run on both backends.
 
 Layouts are hand-built and legal (placement_rules.check_legal); spacings from
 gpdk090_device_rules.json: nmos-nmos x 0.2 / y 0.3, nmos-pmos (WPE) x 2.0 / y 3.0.
 """
 import pytest
 
-gp = pytest.importorskip("gurobipy")
-
+import milp
 from cost_evaluator import CostEvaluator, CostWeights
-from ilp_optimizer import GurobiParams, _solve_mip_gurobi, _start_directions
+from ilp_optimizer import SolverParams, _solve_mip, _start_directions
 from placement_rules import check_legal, mirror_anchors
 
 W = CostWeights(1.0, 1.0, 1.0, 1.0)
@@ -52,7 +52,7 @@ def test_directions_skip_symmetric_pairs():
     assert set(_start_directions(list("123"), pos, dims, blocks, {("1", "2")})) == {("1", "3"), ("2", "3")}
 
 
-# ── acceptance by Gurobi ──────────────────────────────────────────────────────
+# ── acceptance by the solver ─────────────────────────────────────────────────────
 
 # 1 as variant 1 (1x2), 3 as variant 1 (1x1): variant-0 dims would overlap everything
 VARIANT = (
@@ -78,88 +78,87 @@ NETS = [
 LAYOUTS = {"variant": VARIANT, "paired": PAIRED}
 
 
-def _solve(monkeypatch, tmp_path, blocks, pos, vmap, sym, rails=True):
-    """Returns (Gurobi log text, {variable name: Start}) of one solve with the start."""
+def _solve(monkeypatch, backend, blocks, pos, vmap, sym, rails=True):
+    """Returns (objective of the first incumbent, {variable name: start}) of one solve with the start.
+    An accepted start is the first incumbent on both backends (checked 2026-12-04)."""
     starts: dict[str, float] = {}
+    incumbents: list[float] = []
+    solve = milp.Model.solve
 
-    class SpyModel(gp.Model):
-        def optimize(self, *a, **k):
-            self.update()
-            starts.update({v.VarName: v.Start for v in self.getVars()})
-            super().optimize(*a, **k)
+    def spy_solve(self, *a, **k):
+        starts.update({v.name: val for v, val in self.start.items()})
+        k["on_solution"] = lambda obj, _values: incumbents.append(obj)
+        return solve(self, *a, **k)
 
-    monkeypatch.setattr(gp, "Model", SpyModel)
-    log = tmp_path / "grb.log"
-    _solve_mip_gurobi(list(blocks), blocks, NETS, sym, W.area_weight, W.wirelength_weight,
-                      W.aspect_ratio_weight, W.target_aspect_ratio, pos,
-                      GurobiParams(verbose=False, debug=False, log_file=str(log), time_limit=10),
-                      use_power_rails=rails, variant_map=vmap)
-    return log.read_text(), starts
-
-
-def _loaded_objective(log):
-    lines = [ln for ln in log.splitlines() if "Loaded user MIP start with objective" in ln]
-    return float(lines[0].rsplit(" ", 1)[1]) if lines else None
+    monkeypatch.setattr(milp.Model, "solve", spy_solve)
+    _solve_mip(list(blocks), blocks, NETS, sym, W.area_weight, W.wirelength_weight,
+               W.aspect_ratio_weight, W.target_aspect_ratio, pos,
+               SolverParams(backend=backend, verbose=False, debug=False, log_file="", time_limit=10),
+               use_power_rails=rails, variant_map=vmap)
+    return (incumbents[0] if incumbents else None), starts
 
 
 @pytest.mark.parametrize("rails", [True, False])
 @pytest.mark.parametrize("name", LAYOUTS)
-def test_legal_start_is_accepted_with_its_cost(name, rails, monkeypatch, tmp_path):
+def test_legal_start_is_accepted_with_its_cost(name, rails, backend, monkeypatch):
     blocks, pos, vmap, sym = LAYOUTS[name]
     anchors = mirror_anchors(blocks, sym, rails)
     assert check_legal(pos, vmap, blocks, sym, anchors) == []
-    log, _ = _solve(monkeypatch, tmp_path, blocks, pos, vmap, sym, rails)
+    first, _ = _solve(monkeypatch, backend, blocks, pos, vmap, sym, rails)
     expected = CostEvaluator(blocks, NETS, W, use_power_rails=rails).evaluate(pos, vmap)
-    # Gurobi prints about 6 digits
-    assert _loaded_objective(log) == pytest.approx(expected, rel=1e-4)
+    assert first == pytest.approx(expected, rel=1e-4)
 
 
-def test_start_on_the_wrong_side_costs_a_wider_canvas(monkeypatch, tmp_path):
+def test_start_on_the_wrong_side_costs_a_wider_canvas(backend, monkeypatch):
     # Mirrored in x, block 1's centre 4.2 is right of W/2 = 3.1. The ILP no longer flips the
-    # start (the warmups hold the anchors since phase 5). Gurobi completes it with W = 2 * 4.2
+    # start (the warmups hold the anchors since phase 5). The solver completes it with W = 2 * 4.2
     # = 8.4 instead of 6.2 (mirror_x: 2x + w <= W): area term +2.2, AR term (W - H) +2.2.
     blocks, pos, vmap, sym = VARIANT
     mirrored = {"1": (2.2, 0.0), "2": (0.0, 0.0), "3": (5.2, 2.3)}
     assert check_legal(mirrored, vmap, blocks, sym, mirror_anchors(blocks, sym, True)) != []
-    log, _ = _solve(monkeypatch, tmp_path, blocks, mirrored, vmap, sym)
+    first, _ = _solve(monkeypatch, backend, blocks, mirrored, vmap, sym)
     expected = CostEvaluator(blocks, NETS, W).evaluate(mirrored, vmap) + 2.2 + 2.2
-    assert _loaded_objective(log) == pytest.approx(expected, rel=1e-4)
+    assert first == pytest.approx(expected, rel=1e-4)
 
 
-def test_illegal_start_is_not_accepted(monkeypatch, tmp_path):
+def test_illegal_start_is_not_accepted(backend, monkeypatch):
     blocks, pos, vmap, sym = VARIANT
-    log, _ = _solve(monkeypatch, tmp_path, blocks, {**pos, "2": (3.0, 0.0)}, vmap, sym)   # overlaps 1
-    assert _loaded_objective(log) is None
+    illegal = {**pos, "2": (3.0, 0.0)}   # overlaps 1
+    first, _ = _solve(monkeypatch, backend, blocks, illegal, vmap, sym)
+    assert first != pytest.approx(CostEvaluator(blocks, NETS, W).evaluate(illegal, vmap), rel=1e-4)
 
 
-def test_only_x_y_s_r_have_a_start(monkeypatch, tmp_path):
+def test_only_x_y_s_r_have_a_start(backend, monkeypatch):
+    # HiGHS also gets the grid integers gx, gy (it keeps only the given integers fixed)
     blocks, pos, vmap, sym = PAIRED
-    _, starts = _solve(monkeypatch, tmp_path, blocks, pos, vmap, sym)
-    is_set = {n for n, v in starts.items() if v < gp.GRB.UNDEFINED / 10}
-    assert {n.split("_")[0] for n in is_set} == {"x", "y", "s", "r"}
-    assert not any(n.startswith("x_sym") for n in is_set)
+    _, starts = _solve(monkeypatch, backend, blocks, pos, vmap, sym)
+    grid = {"gx", "gy"} if backend == "highs" else set()
+    assert {n.split("_")[0] for n in starts} == {"x", "y", "s", "r"} | grid
+    assert not any(n.startswith("x_sym") for n in starts)
     assert {n: starts[n] for n in ("s_5_0", "s_5_1", "s_7_0", "s_7_1")} == {
         "s_5_0": 0.0, "s_5_1": 1.0, "s_7_0": 0.0, "s_7_1": 1.0}
+    if backend == "highs":   # grid integer = position / GRID (0.005): block 5 x 2.5, block 1 y 1.3
+        assert (starts["gx_5"], starts["gy_1"]) == (500, 260)
 
 
 # ── no solution ───────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("start", [True, False])
-def test_no_solution_keeps_the_variants_of_the_start(start, monkeypatch, tmp_path):
+def test_no_solution_keeps_the_variants_of_the_start(start, backend, monkeypatch):
     """Regression OPEN-044: the fallback layout gets wrong block sizes; cause: without a
     Gurobi solution the warm positions were returned with variant 0 for every block."""
     blocks, pos, vmap, sym = VARIANT
+    solve = milp.Model.solve
 
-    class InfeasibleModel(gp.Model):
-        def optimize(self, *a, **k):
-            self.update()
-            self.addConstr(self.getVarByName("W") <= -1.0)
-            super().optimize(*a, **k)
+    def infeasible_solve(self, *a, **k):
+        self.add_constr(self.var_by_name("W") <= -1.0)
+        return solve(self, *a, **k)
 
-    monkeypatch.setattr(gp, "Model", InfeasibleModel)
-    got_pos, got_vmap, term = _solve_mip_gurobi(
+    monkeypatch.setattr(milp.Model, "solve", infeasible_solve)
+    got_pos, got_vmap, term = _solve_mip(
         list(blocks), blocks, NETS, sym, 1.0, 1.0, 1.0, 1.0, pos if start else None,
-        GurobiParams(verbose=False, debug=False, log_file=""), variant_map=vmap if start else None)
+        SolverParams(backend=backend, verbose=False, debug=False, log_file=""),
+        variant_map=vmap if start else None)
     assert term == "infeasible"
     # no start: the topology's row-pack is used, which is built with variant 0
     assert (got_pos, got_vmap) == ((pos, vmap) if start else (None, {"1": 0, "2": 0, "3": 0}))
