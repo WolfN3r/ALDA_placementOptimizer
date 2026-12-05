@@ -36,7 +36,7 @@ def test_missing_keys_keep_the_defaults():
 
 
 def test_to_dict_round_trip():
-    d = {"area": 2.0, "wl": 3.0, "ar": 0.25, "target_ar": 2.0}
+    d = {"area": 2.0, "wl": 3.0, "ar": 0.25, "target_ar": 2.0, "ar_tol": 1.0}
     assert CostWeights.from_dict(d).to_dict() == d
 
 
@@ -58,7 +58,7 @@ def test_bad_weights_are_rejected(bad):
 def test_weights_flag_merges_over_101():
     main, opt = _load("main.py", "main_w1"), _load("101_placementOptimizer.py", "o101_w1")
     main._configure_optimizer(opt, _args(weights={"wl": 2}))
-    assert opt.WEIGHTS == {"area": 1, "wl": 2, "ar": 1, "target_ar": 1}
+    assert opt.WEIGHTS == {"area": 1, "wl": 2, "ar": 1, "target_ar": 1, "ar_tol": 1.0}
 
 
 def test_no_weights_flag_keeps_101():

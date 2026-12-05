@@ -16,6 +16,7 @@ _DEFAULT_AREA_WEIGHT   = 1.0
 _DEFAULT_WL_WEIGHT     = 1.0
 _DEFAULT_AR_WEIGHT     = 1.0
 _DEFAULT_TARGET_AR     = 1.0
+_DEFAULT_AR_TOL        = 1.0    # 1 → exact target_ar; k → no penalty for W/H in [target/k, target·k]
 
 # these cost are not working - go to 101_placementOptimizer.py to change the weights
 
@@ -59,11 +60,12 @@ class CostWeights:
     wirelength_weight:   float = field(default=_DEFAULT_WL_WEIGHT,   metadata={"key": "wl",   "weight": True})
     aspect_ratio_weight: float = field(default=_DEFAULT_AR_WEIGHT,   metadata={"key": "ar",   "weight": True})
     target_aspect_ratio: float = field(default=_DEFAULT_TARGET_AR,   metadata={"key": "target_ar"})
+    ar_tolerance:        float = field(default=_DEFAULT_AR_TOL,      metadata={"key": "ar_tol"})
 
     @classmethod
     def from_dict(cls, d: dict) -> CostWeights:
         """Weights from {key: value}; missing keys keep the defaults. Raises ValueError on an
-        unknown key, a non-number, a negative weight, all weights 0, or target_ar ≤ 0."""
+        unknown key, a non-number, a negative weight, all weights 0, target_ar ≤ 0 or ar_tol < 1."""
         names = {f.metadata["key"]: f for f in fields(cls)}
         unknown = sorted(set(d) - set(names))
         if unknown:
@@ -81,6 +83,8 @@ class CostWeights:
             raise ValueError("weights: at least one of " + ", ".join(f.metadata["key"] for f in terms) + " must be > 0")
         if w.target_aspect_ratio <= 0:
             raise ValueError(f"weights: target_ar must be > 0, got {w.target_aspect_ratio}")
+        if w.ar_tolerance < 1:
+            raise ValueError(f"weights: ar_tol must be ≥ 1, got {w.ar_tolerance}")
         return w
 
     def to_dict(self) -> dict:
@@ -213,11 +217,12 @@ class CostEvaluator:
                  + sum(_pin_y(b, p) - y_min for b, p in self._terms.vss_pins if b in positions))
 
         w = self._w
-        t = w.target_aspect_ratio
+        r, k = w.target_aspect_ratio, w.ar_tolerance
         cost  = w.area_weight * (W + H)
         cost += w.wirelength_weight / max(len(self._terms.hpwl_bids), 1) * hpwl
         cost += w.wirelength_weight / max(self._terms.n_rail_pins, 1) * rails
-        cost += w.aspect_ratio_weight * max(0.0, W - t * H, H - t * W)
+        # W/H band [r/k, r·k]: too wide past r·k, too tall below r/k
+        cost += w.aspect_ratio_weight * max(0.0, W - r * k * H, (r / k) * H - W)
         return cost
 
     def evaluate_breakdown(

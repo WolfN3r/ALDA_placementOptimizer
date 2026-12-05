@@ -48,8 +48,9 @@ def _cost_args(evaluator: Any, idx: dict[str, int]) -> tuple[list[int], list[int
     for m in nets:
         net_ptr.append(net_ptr[-1] + len(m))
     rails = [(b, p, True) for b, p in terms.vdd_pins] + [(b, p, False) for b, p in terms.vss_pins]
+    r, k = w.target_aspect_ratio, w.ar_tolerance
     weights = (w.area_weight, w.wirelength_weight / max(len(terms.hpwl_bids), 1),
-               w.wirelength_weight / max(terms.n_rail_pins, 1), w.aspect_ratio_weight, w.target_aspect_ratio)
+               w.wirelength_weight / max(terms.n_rail_pins, 1), w.aspect_ratio_weight, r * k, r / k)
     return net_ptr, [b for m in nets for b in m], [r for r in rails if r[0] in idx], weights
 
 

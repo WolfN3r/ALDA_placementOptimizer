@@ -65,11 +65,13 @@ WEIGHTS: dict = {
     "area":      1,   # bounding box W + H
     "wl":        1,   # signal HPWL and power-rail pull
     "ar":        1,   # aspect-ratio penalty
-    "target_ar": 1,   # target width/height ratio for the full placement
+    "target_ar": 1,   # target width/height ratio for the full placement (2 = wide, 0.5 = tall)
+    "ar_tol":    1,   # ≥ 1: no AR penalty for W/H in [target_ar/ar_tol, target_ar·ar_tol]; 1 = exact
 }
 
 # --- Hierarchical placement (plan hierarchical_placement.md) -----------------
-SUBCKT_TARGET_ARS = (0.5, 1, 2)   # one run per value for every subckt below TOP (D4); TOP uses WEIGHTS["target_ar"]
+SUBCKT_TARGET_ARS = (0.5, 1, 2)   # tall, square, wide: one run per value for every subckt below TOP (D4);
+                                  # TOP uses WEIGHTS["target_ar"]
 MACRO_ID_BASE     = 100_000       # block ids of child-subckt macros (devices < composites < macros)
 PLACER_MAP: dict  = {}            # {subckt: {"topology", "optimizer", "params": {CONSTANT: value}, "weights": {...}}},
                                   # every key optional (D5, plan cli_cost_weights D3)
@@ -485,6 +487,26 @@ def _write_trace_manifest(
     logger.info("Cost trace manifest written: %s (%d runs)", manifest_path, len(entries))
 
 
+def _warn_unreachable_ar(blocks: dict, w: CostWeights) -> None:
+    """Warn when the W/H band [target/tol, target·tol] lies outside what one row (widest) or one
+    column (tallest) of the blocks can reach: the AR term then always pays, and the ILP may buy
+    empty canvas instead (OPEN-029)."""
+    from placement_rules import canvas_bound, variant_dims
+    if not blocks or w.aspect_ratio_weight == 0:
+        return
+    u_x, u_y = canvas_bound(list(blocks), blocks)
+    h_min = max(min(h for _, h in variant_dims(b)) for b in blocks.values())
+    w_min = max(min(wd for wd, _ in variant_dims(b)) for b in blocks.values())
+    if h_min <= 0:
+        return
+    widest, tallest = u_x / h_min, w_min / u_y
+    lo, hi = w.target_aspect_ratio / w.ar_tolerance, w.target_aspect_ratio * w.ar_tolerance
+    if hi < tallest or lo > widest:
+        logger.warning("target_ar %.3g (band %.3g–%.3g) is outside the reachable W/H range %.3g–%.3g "
+                       "(one column … one row): the AR term always pays", w.target_aspect_ratio,
+                       lo, hi, tallest, widest)
+
+
 def optimize(data: dict) -> dict:
     """
     Run the optimizer on the py001 input JSON.
@@ -641,6 +663,7 @@ def optimize(data: dict) -> dict:
     )
 
     weights = CostWeights.from_dict(WEIGHTS)
+    _warn_unreachable_ar(blocks, weights)
     sa_cfg = SAConfig(
         initial_temp     = SA_INITIAL_TEMP,
         final_temp       = SA_FINAL_TEMP,
@@ -889,6 +912,10 @@ def _round_runs(subckt: str, top: bool) -> list[dict]:
     w = over.get("WEIGHTS", WEIGHTS)
     own_ar = "target_ar" in PLACER_MAP.get(subckt, {}).get("weights", {})
     ars = (w["target_ar"],) if top or own_ar else SUBCKT_TARGET_ARS
+    k, s = w.get("ar_tol", 1), sorted(ars)
+    if any(a * k >= b / k for a, b in zip(s, s[1:])):
+        logger.warning("Round %s: ar_tol %.3g makes the W/H bands of %s overlap — runs may return "
+                       "the same layout", subckt, k, list(s))
     return [{**over, "WEIGHTS": {**w, "target_ar": ar}} for ar in ars]
 
 

@@ -85,7 +85,7 @@ Tries multiple (topology, optimizer) combinations and reports which produced the
 | `SA_MAX_ITER` | `0` | `0` → computed as `epoch_size × 200` |
 | `SA_EPOCH_SIZE` | `0` | `0` → computed as `max(n_blocks × 8, 50)` |
 | `SA_STAGNATION` | `15` | Epochs without improvement before reheating |
-| `WEIGHTS` | `{"area": 1, "wl": 1, "ar": 1, "target_ar": 1}` | Cost weights (bounding-box W + H, half-perimeter wirelength, aspect-ratio penalty) and the target aspect ratio (width/height) of the full placement; only their ratios matter. `main.py --weights '{...}'` or a job file's `"weights"` overrides single keys |
+| `WEIGHTS` | `{"area": 1, "wl": 1, "ar": 1, "target_ar": 1, "ar_tol": 1}` | Cost weights (bounding-box W + H, half-perimeter wirelength, aspect-ratio penalty) and the target aspect ratio width/height of the full placement (2 = wide, 0.5 = tall); W/H in `[target_ar/ar_tol, target_ar·ar_tol]` costs nothing (`ar_tol` 1 = exact). Only the weights' ratios matter. `main.py --weights '{...}'` or a job file's `"weights"` overrides single keys |
 | `DEBUG` | `False` | `True` → prints debug messages to stderr |
 
 **Output JSON structure:**

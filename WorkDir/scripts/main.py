@@ -244,7 +244,8 @@ if __name__ == "__main__":
     parser.add_argument("--weights", type=_json_object, default=None,
                         help='Cost weights as a JSON object, e.g. \'{"area": 1, "wl": 1, "ar": 0.5, "target_ar": 2}\'; '
                              "missing keys keep the 101_placementOptimizer.py WEIGHTS. target_ar = width/height "
-                             "of the TOP placement")
+                             "of the TOP placement (2 = wide, 0.5 = tall); ar_tol ≥ 1 = no AR penalty within "
+                             "[target_ar/ar_tol, target_ar·ar_tol]")
     parser.add_argument("--solver", default="auto", choices=["auto", "highs", "gurobi"],
                         help="ILP solver: auto = Gurobi with a full licence, else HiGHS (default: %(default)s)")
     parser.add_argument("--solver-preset", dest="solver_preset", default="",

@@ -391,7 +391,7 @@ impl SpProblem {
         rail_blk: Vec<usize>,
         rail_vdd: Vec<bool>,
         rail_y: Vec<f64>,
-        weights: (f64, f64, f64, f64, f64),
+        weights: (f64, f64, f64, f64, f64, f64),
     ) -> Self {
         let ng = gp_ptr.len() - 1;
         let pairs = (0..ng).map(|g| (gp_ptr[g]..gp_ptr[g + 1]).map(|k| (gp[2 * k], gp[2 * k + 1])).collect()).collect();

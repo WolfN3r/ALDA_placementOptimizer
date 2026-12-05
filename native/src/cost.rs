@@ -9,7 +9,8 @@ pub(crate) struct Cost {
     c_hpwl: f64,
     c_rail: f64,
     w_ar: f64,
-    t_ar: f64,
+    ar_hi: f64,
+    ar_lo: f64,
 }
 
 impl Cost {
@@ -19,7 +20,7 @@ impl Cost {
         net_blk: &[usize],
         rail_blk: Vec<usize>,
         rail_vdd: Vec<bool>,
-        weights: (f64, f64, f64, f64, f64),
+        weights: (f64, f64, f64, f64, f64, f64),
     ) -> Self {
         let nets = (0..net_ptr.len() - 1).map(|e| net_blk[net_ptr[e]..net_ptr[e + 1]].to_vec()).collect();
         Cost {
@@ -30,7 +31,8 @@ impl Cost {
             c_hpwl: weights.1,
             c_rail: weights.2,
             w_ar: weights.3,
-            t_ar: weights.4,
+            ar_hi: weights.4,
+            ar_lo: weights.5,
         }
     }
 
@@ -68,7 +70,8 @@ impl Cost {
         }
         let rails = vdd.value() + vss.value();
         let mut c = self.w_area * (wt + ht) + self.c_hpwl * hpwl + self.c_rail * rails;
-        c += self.w_ar * 0f64.max((wt - self.t_ar * ht).max(ht - self.t_ar * wt));
+        // W/H band [ar_lo, ar_hi] = [target/tol, target·tol]: too wide past ar_hi, too tall below ar_lo
+        c += self.w_ar * 0f64.max((wt - self.ar_hi * ht).max(self.ar_lo * ht - wt));
         c
     }
 }

@@ -673,7 +673,7 @@ impl BsProblem {
         rail_blk: Vec<usize>,
         rail_vdd: Vec<bool>,
         rail_y: Vec<f64>,
-        weights: (f64, f64, f64, f64, f64),
+        weights: (f64, f64, f64, f64, f64, f64),
     ) -> Self {
         let nk = (gx.len() as f64).sqrt().round() as usize;
         BsProblem {
