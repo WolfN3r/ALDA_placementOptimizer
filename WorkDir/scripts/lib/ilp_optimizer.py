@@ -38,6 +38,9 @@ from placement_rules import canvas_bound, mirror_anchors, variant_dims as _varia
 # =============================================================================
 DEBUG            = False
 ILP_LARGE_N_WARN = 20   # log warning when n_blocks exceeds this
+# W or H of the solution above this share of canvas_bound(): the canvas was inflated for the
+# AR term (OPEN-029) or the bound cut a layout off (OPEN-010).
+ILP_CANVAS_FILL_WARN = 0.95
 
 # Cost tracing: the solution callback only fires on a genuinely new incumbent,
 # which can be sparse (few distinct incumbents on an easy/small problem). To
@@ -567,6 +570,12 @@ def _solve_mip(
         start_vmap = variant_map if warm_positions is not None else {}
         return warm_positions, {bid: start_vmap.get(bid, 0) for bid in bids}, "infeasible"
 
+    w_val, h_val = res.value(W), res.value(H)
+    if w_val > ILP_CANVAS_FILL_WARN * U_x or h_val > ILP_CANVAS_FILL_WARN * U_y:
+        logger.warning(
+            "ILP: canvas W=%.2f H=%.2f reaches the bound %.2f x %.2f — empty canvas bought for the "
+            "AR term (OPEN-029) or a layout cut off by the bound (OPEN-010)", w_val, h_val, U_x, U_y,
+        )
     positions, out_vmap = _decode(res.value, snap_to_grid)    # snap only strips solver float noise
     return positions, out_vmap, res.status
 
@@ -623,6 +632,12 @@ class ILPOptimizer:
         c_wl      = self._evaluator._w.wirelength_weight
         c_ar      = self._evaluator._w.aspect_ratio_weight
         target_ar = self._evaluator._w.target_aspect_ratio
+        if c_ar * target_ar > c_area:
+            # Widening the canvas by d costs area·d and lowers the AR excess by target_ar·d.
+            logger.warning(
+                "ILP: ar·target_ar = %.3g > area = %.3g — the solver can meet the AR term with "
+                "empty canvas instead of moving blocks (OPEN-029)", c_ar * target_ar, c_area,
+            )
 
         params = self._solver_params or SolverParams()
 

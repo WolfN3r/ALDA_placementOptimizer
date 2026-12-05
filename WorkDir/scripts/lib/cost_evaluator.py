@@ -6,7 +6,7 @@ Works on any {block_id: (x, y)} dict produced by any topology.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field, fields
 
 
 # =============================================================================
@@ -53,10 +53,38 @@ def resolve_variant(block: dict, bid: str, variant_map: dict[str, int]) -> dict:
 
 @dataclass
 class CostWeights:
-    area_weight:               float = _DEFAULT_AREA_WEIGHT
-    wirelength_weight:         float = _DEFAULT_WL_WEIGHT
-    aspect_ratio_weight:       float = _DEFAULT_AR_WEIGHT
-    target_aspect_ratio:       float = _DEFAULT_TARGET_AR
+    """Field metadata: "key" = the name in --weights / WEIGHTS / the output JSON;
+    "weight" = a cost-term weight (≥ 0, not all 0) rather than a target value."""
+    area_weight:         float = field(default=_DEFAULT_AREA_WEIGHT, metadata={"key": "area", "weight": True})
+    wirelength_weight:   float = field(default=_DEFAULT_WL_WEIGHT,   metadata={"key": "wl",   "weight": True})
+    aspect_ratio_weight: float = field(default=_DEFAULT_AR_WEIGHT,   metadata={"key": "ar",   "weight": True})
+    target_aspect_ratio: float = field(default=_DEFAULT_TARGET_AR,   metadata={"key": "target_ar"})
+
+    @classmethod
+    def from_dict(cls, d: dict) -> CostWeights:
+        """Weights from {key: value}; missing keys keep the defaults. Raises ValueError on an
+        unknown key, a non-number, a negative weight, all weights 0, or target_ar ≤ 0."""
+        names = {f.metadata["key"]: f for f in fields(cls)}
+        unknown = sorted(set(d) - set(names))
+        if unknown:
+            raise ValueError(f"weights: unknown key(s) {unknown}; known: {sorted(names)}")
+        vals = {}
+        for k, v in d.items():
+            if isinstance(v, bool) or not isinstance(v, (int, float)):
+                raise ValueError(f"weights: {k} must be a number, got {v!r}")
+            vals[names[k].name] = float(v)
+        w = cls(**vals)
+        terms = [f for f in fields(cls) if f.metadata.get("weight")]
+        if any(getattr(w, f.name) < 0 for f in terms):
+            raise ValueError(f"weights: {[f.metadata['key'] for f in terms]} must be ≥ 0, got {w.to_dict()}")
+        if all(getattr(w, f.name) == 0 for f in terms):
+            raise ValueError("weights: at least one of " + ", ".join(f.metadata["key"] for f in terms) + " must be > 0")
+        if w.target_aspect_ratio <= 0:
+            raise ValueError(f"weights: target_ar must be > 0, got {w.target_aspect_ratio}")
+        return w
+
+    def to_dict(self) -> dict:
+        return {f.metadata["key"]: getattr(self, f.name) for f in fields(self)}
 
 
 @dataclass
