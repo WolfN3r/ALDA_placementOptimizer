@@ -12,6 +12,7 @@ CLI usage (used by the viewer's Simulate dialog):
     python main.py --solver highs --solver-preset fast     # ILP without a Gurobi licence
     python main.py --route                                  # + routing stage 201 (MAGICAL Docker)
     python main.py --job job.json --log run.jsonl           # settings from a job file, events (lib/run_log.py)
+    python main.py --weights '{"area": 1, "wl": 2, "ar": 0.5}'  # cost weights (job file: "weights": {...})
 
 --job: JSON object whose keys are the option names below (e.g. "netlist", "solver_preset",
 "output_dir"); a flag given on the command line wins over the job file.
@@ -33,6 +34,7 @@ sys.path.insert(0, str(Path(__file__).parent / "lib"))
 import milp
 import pdk_detect
 import run_log
+from cost_evaluator import CostWeights
 
 # =============================================================================
 # CONFIGURATION  (edit here — CLI args override these when provided)
@@ -105,7 +107,8 @@ def _run_start(args, opt, pdk_name: str) -> None:
         placer={"run_mode": opt.RUN_MODE, "topology": opt.TOPOLOGY, "optimizer": opt.OPTIMIZER,
                 "solver": milp.resolve_backend(p.backend), "ilp_time_limit_s": p.time_limit,
                 "ilp_mip_gap": p.mip_gap, "warmup_strategy": opt.WARMUP_STRATEGY,
-                "warmup_n_runs": opt.WARMUP_N_RUNS, "native": opt.native.module() is not None},
+                "warmup_n_runs": opt.WARMUP_N_RUNS, "native": opt.native.module() is not None,
+                "weights": opt.WEIGHTS},
     )
 
 
@@ -128,8 +131,21 @@ def _configure_optimizer(opt, args) -> None:
         opt.WARMUP_VISUALIZE = True
     if args.save_cost_trace:
         opt.SAVE_COST_TRACE = True
+    if args.weights:
+        opt.WEIGHTS = CostWeights.from_dict({**opt.WEIGHTS, **args.weights}).to_dict()
     if args.placer_map:
         opt.PLACER_MAP = json.loads(Path(args.placer_map).read_text(encoding="utf-8"))
+        opt.check_placer_map()
+
+
+def _json_object(text: str) -> dict:
+    try:
+        obj = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise argparse.ArgumentTypeError(f"not JSON: {exc}")
+    if not isinstance(obj, dict):
+        raise argparse.ArgumentTypeError("must be a JSON object, e.g. '{\"ar\": 0.5}'")
+    return obj
 
 # =============================================================================
 # PIPELINE
@@ -222,8 +238,14 @@ if __name__ == "__main__":
     parser.add_argument("--save-cost-trace", dest="save_cost_trace", action="store_true", default=False,
                         help="Log cost-over-time for every run to WorkDir/traces/ (see the viewer's Analysis tool)")
     parser.add_argument("--placer-map", dest="placer_map", default="",
-                        help='With --netlist: JSON file {subckt: {"topology", "optimizer", "params": {CONSTANT: value}}} '
-                             "overriding the placer of single subckt rounds")
+                        help='With --netlist: JSON file {subckt: {"topology", "optimizer", "params": {CONSTANT: value}, '
+                             '"weights": {...}}} overriding single subckt rounds; every key optional, the rest '
+                             "comes from the global settings; a target_ar there replaces the 0.5/1/2 sweep")
+    parser.add_argument("--weights", type=_json_object, default=None,
+                        help='Cost weights as a JSON object, e.g. \'{"area": 1, "wl": 1, "ar": 0.5, "target_ar": 2}\'; '
+                             "missing keys keep the 101_placementOptimizer.py WEIGHTS. target_ar = width/height "
+                             "of the TOP placement (2 = wide, 0.5 = tall); ar_tol ≥ 1 = no AR penalty within "
+                             "[target_ar/ar_tol, target_ar·ar_tol]")
     parser.add_argument("--solver", default="auto", choices=["auto", "highs", "gurobi"],
                         help="ILP solver: auto = Gurobi with a full licence, else HiGHS (default: %(default)s)")
     parser.add_argument("--solver-preset", dest="solver_preset", default="",

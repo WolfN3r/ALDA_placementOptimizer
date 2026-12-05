@@ -21,7 +21,7 @@ def _load(filename, name):
 def _args(**kw):
     base = dict(run_mode="exhaustive", topology="", optimizer="", solver="auto", solver_preset="",
                 warmup_strategy="", warmup_n_runs=-1, warmup_visualize=False, save_cost_trace=False,
-                placer_map="")
+                placer_map="", weights=None)
     return argparse.Namespace(**{**base, **kw})
 
 

@@ -38,6 +38,9 @@ from placement_rules import canvas_bound, mirror_anchors, variant_dims as _varia
 # =============================================================================
 DEBUG            = False
 ILP_LARGE_N_WARN = 20   # log warning when n_blocks exceeds this
+# W or H of the solution above this share of canvas_bound(): the canvas was inflated for the
+# AR term (OPEN-029) or the bound cut a layout off (OPEN-010).
+ILP_CANVAS_FILL_WARN = 0.95
 
 # Cost tracing: the solution callback only fires on a genuinely new incumbent,
 # which can be sparse (few distinct incumbents on an easy/small problem). To
@@ -200,11 +203,12 @@ def _solve_mip(
     variant_map:      dict[str, int] | None = None,
     evaluator:        Any = None,
     observer:         Any = None,
+    ar_tol:           float = 1.0,
 ) -> tuple[dict[str, tuple[float, float]], dict[str, int], str]:
     """
     Build the analog placement MILP (lib/milp.py) and solve it with params.backend.
 
-    area_weight/wl_weight/ar_weight/target_ar all come from the same
+    area_weight/wl_weight/ar_weight/target_ar/ar_tol all come from the same
     CostWeights instance the CostEvaluator scores with (single source of
     truth: 101_placementOptimizer.py) — no cost-function values are
     hardcoded here or in SolverParams.
@@ -240,13 +244,12 @@ def _solve_mip(
     W = m.add_var(lb=0.0, ub=U_x, name="W")
     H = m.add_var(lb=0.0, ub=U_y, name="H")
 
-    # Symmetric AR dead-band penalty: cost = ar_weight * max(0, W - target_ar*H, H - target_ar*W).
-    # AR = max(W,H)/min(W,H) <= target_ar  <=>  W <= target_ar*H  AND  H <= target_ar*W,
-    # so violating either side (too wide OR too tall) is captured by the same
-    # auxiliary variable excess_ar >= 0 via two linear inequalities.
+    # Directional AR band penalty: cost = ar_weight * max(0, W - r*k*H, (r/k)*H - W) with
+    # r = target_ar (W/H), k = ar_tol: W/H in [r/k, r*k] costs nothing; too wide and too tall
+    # are both captured by the auxiliary variable excess_ar >= 0 via two linear inequalities.
     excess_ar = m.add_var(lb=0.0, name="excess_ar")
-    m.add_constr(excess_ar >= W - target_ar * H, name="ar_deadband_wide")
-    m.add_constr(excess_ar >= H - target_ar * W, name="ar_deadband_tall")
+    m.add_constr(excess_ar >= W - target_ar * ar_tol * H, name="ar_deadband_wide")
+    m.add_constr(excess_ar >= (target_ar / ar_tol) * H - W, name="ar_deadband_tall")
 
     # Variant dimensions — computed early so position variable bounds can use them
     all_dims: dict[str, list[tuple[float, float]]] = {bid: _variant_dims(blocks[bid]) for bid in bids}
@@ -567,6 +570,12 @@ def _solve_mip(
         start_vmap = variant_map if warm_positions is not None else {}
         return warm_positions, {bid: start_vmap.get(bid, 0) for bid in bids}, "infeasible"
 
+    w_val, h_val = res.value(W), res.value(H)
+    if w_val > ILP_CANVAS_FILL_WARN * U_x or h_val > ILP_CANVAS_FILL_WARN * U_y:
+        logger.warning(
+            "ILP: canvas W=%.2f H=%.2f reaches the bound %.2f x %.2f — empty canvas bought for the "
+            "AR term (OPEN-029) or a layout cut off by the bound (OPEN-010)", w_val, h_val, U_x, U_y,
+        )
     positions, out_vmap = _decode(res.value, snap_to_grid)    # snap only strips solver float noise
     return positions, out_vmap, res.status
 
@@ -623,6 +632,15 @@ class ILPOptimizer:
         c_wl      = self._evaluator._w.wirelength_weight
         c_ar      = self._evaluator._w.aspect_ratio_weight
         target_ar = self._evaluator._w.target_aspect_ratio
+        ar_tol    = self._evaluator._w.ar_tolerance
+        if c_ar * max(1.0, target_ar * ar_tol) > c_area:
+            # Growing the canvas by d costs area·d; it lowers the AR excess by d (wider, for a
+            # too-tall layout) or by target_ar·ar_tol·d (taller, for a too-wide one).
+            logger.warning(
+                "ILP: ar·max(1, target_ar·ar_tol) = %.3g > area = %.3g — the solver can meet the AR "
+                "term with empty canvas instead of moving blocks (OPEN-029)",
+                c_ar * max(1.0, target_ar * ar_tol), c_area,
+            )
 
         params = self._solver_params or SolverParams()
 
@@ -645,6 +663,7 @@ class ILPOptimizer:
             variant_map=self._initial_variant_map or None,
             evaluator=self._evaluator,
             observer=self._observer,
+            ar_tol=ar_tol,
         )
         if positions is None:   # no solution and no start: keep the topology's row-pack
             positions = row_pack_positions

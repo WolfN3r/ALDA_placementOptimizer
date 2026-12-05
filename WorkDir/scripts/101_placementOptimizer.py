@@ -20,6 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
 from log_setup      import get_logger
 import native
+from cost_evaluator    import CostWeights
 import run_log
 from ilp_optimizer     import SolverParams
 from pso_optimizer     import PSOConfig
@@ -58,16 +59,23 @@ SA_MAX_ITER     = 0      # 0 → epoch_size × 200
 SA_EPOCH_SIZE   = 0      # 0 → max(n_blocks × 8, 50)
 SA_STAGNATION   = 15     # epochs without improvement before reheating
 
-# --- Cost weights (must sum to 1.0) -----------------------------------------
-W_AREA    = 1
-W_WL      = 1
-W_AR      = 1
-TARGET_AR = 1        # target width/height ratio for the full placement
+# --- Cost weights (keys: cost_evaluator.CostWeights; main.py --weights) -------
+# Only their ratios matter; they need not sum to 1.
+WEIGHTS: dict = {
+    "area":      1,   # bounding box W + H
+    "wl":        1,   # signal HPWL and power-rail pull
+    "ar":        1,   # aspect-ratio penalty
+    "target_ar": 1,   # target width/height ratio for the full placement (2 = wide, 0.5 = tall)
+    "ar_tol":    1,   # ≥ 1: no AR penalty for W/H in [target_ar/ar_tol, target_ar·ar_tol]; 1 = exact
+}
 
 # --- Hierarchical placement (plan hierarchical_placement.md) -----------------
-SUBCKT_TARGET_ARS = (0.5, 1, 2)   # one run per value for every subckt below TOP (D4); TOP uses TARGET_AR
+SUBCKT_TARGET_ARS = (0.5, 1, 2)   # tall, square, wide: one run per value for every subckt below TOP (D4);
+                                  # TOP uses WEIGHTS["target_ar"]
 MACRO_ID_BASE     = 100_000       # block ids of child-subckt macros (devices < composites < macros)
-PLACER_MAP: dict  = {}            # {subckt: {"topology", "optimizer", "params": {CONSTANT: value}}} (D5)
+PLACER_MAP: dict  = {}            # {subckt: {"topology", "optimizer", "params": {CONSTANT: value}, "weights": {...}}},
+                                  # every key optional (D5, plan cli_cost_weights D3)
+_PLACER_MAP_KEYS  = {"topology", "optimizer", "params", "weights"}
 ROUTE_RESERVE     = "margin"      # routing room in a child subckt (D7, lib/route_reserve.py): "margin" | "rects"
 MACRO_ORIENTS     = ("R0", "MY", "R180", "MX")  # child subckt orientations: MY flips left-right, PMOS stay on top
                                   # (MX/R180 would put them at the bottom; useful only with D11)
@@ -479,6 +487,26 @@ def _write_trace_manifest(
     logger.info("Cost trace manifest written: %s (%d runs)", manifest_path, len(entries))
 
 
+def _warn_unreachable_ar(blocks: dict, w: CostWeights) -> None:
+    """Warn when the W/H band [target/tol, target·tol] lies outside what one row (widest) or one
+    column (tallest) of the blocks can reach: the AR term then always pays, and the ILP may buy
+    empty canvas instead (OPEN-029)."""
+    from placement_rules import canvas_bound, variant_dims
+    if not blocks or w.aspect_ratio_weight == 0:
+        return
+    u_x, u_y = canvas_bound(list(blocks), blocks)
+    h_min = max(min(h for _, h in variant_dims(b)) for b in blocks.values())
+    w_min = max(min(wd for wd, _ in variant_dims(b)) for b in blocks.values())
+    if h_min <= 0:
+        return
+    widest, tallest = u_x / h_min, w_min / u_y
+    lo, hi = w.target_aspect_ratio / w.ar_tolerance, w.target_aspect_ratio * w.ar_tolerance
+    if hi < tallest or lo > widest:
+        logger.warning("target_ar %.3g (band %.3g–%.3g) is outside the reachable W/H range %.3g–%.3g "
+                       "(one column … one row): the AR term always pays", w.target_aspect_ratio,
+                       lo, hi, tallest, widest)
+
+
 def optimize(data: dict) -> dict:
     """
     Run the optimizer on the py001 input JSON.
@@ -491,7 +519,6 @@ def optimize(data: dict) -> dict:
       symmetry_constraints — unchanged
       placement{}         — optimizer metadata + per-run comparison
     """
-    from cost_evaluator import CostWeights
     from sa_optimizer   import SAConfig
     from solver_picker  import SolverPicker, _build_exhaustive_doc
     from pipeline       import OptimizationPipeline, build_default_registry
@@ -635,12 +662,8 @@ def optimize(data: dict) -> dict:
         TOPOLOGY or f"({RUN_MODE})", OPTIMIZER or "auto", RUN_MODE,
     )
 
-    weights = CostWeights(
-        area_weight         = W_AREA,
-        wirelength_weight   = W_WL,
-        aspect_ratio_weight = W_AR,
-        target_aspect_ratio = TARGET_AR,
-    )
+    weights = CostWeights.from_dict(WEIGHTS)
+    _warn_unreachable_ar(blocks, weights)
     sa_cfg = SAConfig(
         initial_temp     = SA_INITIAL_TEMP,
         final_temp       = SA_FINAL_TEMP,
@@ -829,6 +852,7 @@ def optimize(data: dict) -> dict:
     summary = next((r.warmup_summary for r in all_results if r.warmup_summary), None)
     if summary:
         placement_meta["warmup_summary"] = summary
+    placement_meta["weights"] = weights.to_dict()
 
     if SAVE_COST_TRACE and trace_dir:
         _write_trace_manifest(trace_dir, session_id, netlist_id, sym_mode, all_results, weights)
@@ -858,14 +882,47 @@ def _with_constants(overrides: dict, fn, *args):
 
 
 def _placer_overrides(subckt: str) -> dict:
+    """Module constants of one subckt round: every PLACER_MAP key is optional and replaces only
+    its own global value; "weights" is merged key by key over WEIGHTS."""
     entry = PLACER_MAP.get(subckt)
     if not entry:
         return {}
+    bad = sorted(set(entry) - _PLACER_MAP_KEYS)
+    if bad:
+        raise KeyError(f"optimize: --placer-map {subckt}: unknown key(s) {bad}; known: {sorted(_PLACER_MAP_KEYS)}")
     unknown = [k for k in entry.get("params", {}) if k not in globals() or not k.isupper()]
     if unknown:
         raise KeyError(f"optimize: --placer-map {subckt}: unknown constants {unknown}")
-    return {"RUN_MODE": "user", "TOPOLOGY": entry["topology"], "OPTIMIZER": entry["optimizer"],
-            **entry.get("params", {})}
+    out = dict(entry.get("params", {}))
+    if "topology" in entry or "optimizer" in entry:
+        topo, opt = entry.get("topology", TOPOLOGY), entry.get("optimizer", OPTIMIZER)
+        if not topo or not opt:
+            raise ValueError(f"optimize: --placer-map {subckt}: topology and optimizer are both needed, "
+                             "from the entry or from --run-mode user")
+        out.update(RUN_MODE="user", TOPOLOGY=topo, OPTIMIZER=opt)
+    if "weights" in entry:
+        out["WEIGHTS"] = {**WEIGHTS, **entry["weights"]}
+    return out
+
+
+def _round_runs(subckt: str, top: bool) -> list[dict]:
+    """Constant overrides of each run of a round: TOP runs once at its target_ar; a subckt once
+    per SUBCKT_TARGET_ARS value, or once when its PLACER_MAP weights set target_ar."""
+    over = _placer_overrides(subckt)
+    w = over.get("WEIGHTS", WEIGHTS)
+    own_ar = "target_ar" in PLACER_MAP.get(subckt, {}).get("weights", {})
+    ars = (w["target_ar"],) if top or own_ar else SUBCKT_TARGET_ARS
+    k, s = w.get("ar_tol", 1), sorted(ars)
+    if any(a * k >= b / k for a, b in zip(s, s[1:])):
+        logger.warning("Round %s: ar_tol %.3g makes the W/H bands of %s overlap — runs may return "
+                       "the same layout", subckt, k, list(s))
+    return [{**over, "WEIGHTS": {**w, "target_ar": ar}} for ar in ars]
+
+
+def check_placer_map() -> None:
+    """Raise on a bad PLACER_MAP entry before any round runs (main.py, after the CLI overrides)."""
+    for subckt in PLACER_MAP:
+        CostWeights.from_dict(_placer_overrides(subckt).get("WEIGHTS", WEIGHTS))
 
 
 def _best_placed(placement: dict) -> dict:
@@ -1033,12 +1090,12 @@ def optimize_hierarchical(data: dict) -> dict:
         ports = boundary_nets(nets, _subtree(owner, rep)) if rep else set()
         if rep and ROUTE_RESERVE == "margin":
             sub["route_margin"] = {"pitch": tracks[0], "ports": sorted(ports)}
-        ars = (TARGET_AR,) if rep == "" else SUBCKT_TARGET_ARS
+        runs = _round_runs(subckt, rep == "")
         logger.info("Round %s (%s): %d devices, %d macros, %d nets, AR %s",
-                    subckt, rep or "TOP", len(own), len(macros), len(r_nets), ars)
+                    subckt, rep or "TOP", len(own), len(macros), len(r_nets),
+                    [r["WEIGHTS"]["target_ar"] for r in runs])
         with run_log.stage("round", subckt=subckt, index=i + 1, total=len(rounds)) as done:
-            results = [_with_constants({"TARGET_AR": ar, **_placer_overrides(subckt)}, optimize, copy.deepcopy(sub))
-                       for ar in ars]
+            results = [_with_constants(r, optimize, copy.deepcopy(sub)) for r in runs]
             done["costs"] = [final_cost(res["placement"]) for res in results]
         if rep == "":
             return _hier_output(data, results[0], rnd["groups"], library, macros, by_id, owner)
@@ -1048,6 +1105,7 @@ def optimize_hierarchical(data: dict) -> dict:
             if not placed:
                 raise ValueError(f"optimize: round {subckt} found no placement")
             lay = _layout(placed, macros, r_nets, ports, tracks)
+            lay["weights"] = res["placement"]["weights"]
             if all(abs(lay["w"] - L["w"]) > GRID / 2 or abs(lay["h"] - L["h"]) > GRID / 2 for L in layouts):
                 layouts.append(lay)
         library[subckt] = {"rep": rep, "layouts": layouts, "groups": rnd["groups"],

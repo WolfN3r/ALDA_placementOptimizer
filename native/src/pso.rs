@@ -87,7 +87,7 @@ impl PsoProblem {
         net_blk: Vec<usize>,
         rail_blk: Vec<usize>,
         rail_vdd: Vec<bool>,
-        weights: (f64, f64, f64, f64, f64),
+        weights: (f64, f64, f64, f64, f64, f64),
         anchors: (i64, i64),
         canvas: f64,
         v_max: f64,
