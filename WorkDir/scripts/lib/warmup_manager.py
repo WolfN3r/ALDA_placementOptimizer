@@ -2,7 +2,8 @@
 WarmupManager — pluggable multi-run warm-start system for ILP placement.
 
 A WarmupStrategy runs N times in parallel (ProcessPoolExecutor, one core each)
-with child seeds derived from a master seed.  A selection layer picks the
+with child seeds derived from a master seed; strategies faster than the pool's start
+(_IN_PROCESS) run one after another in the main process.  A selection layer picks the
 best (lowest-cost) result as the warm start for the ILP solver.
 
 Usage (from pipeline.py):
@@ -15,6 +16,7 @@ Usage (from pipeline.py):
 from __future__ import annotations
 
 import dataclasses
+import random
 import sys
 from abc import ABC, abstractmethod
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -23,10 +25,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from cost_evaluator import CostEvaluator
 from log_setup import get_logger
+import native
 import run_log
 
 DEBUG = False
 SPSA_PATIENCE = 5   # native SPSA: stop restarting after this many restarts in a row without a better result
+# Strategies whose runs together take less than the process pool's start (~0.15 s): run in the main
+# process. Measured 2026-12-05 (notes/2026-12-05_warmup-in-process.md).
+_IN_PROCESS        = frozenset({"corp", "contour"})
+_IN_PROCESS_NATIVE = frozenset({"spring"})    # only with alda_native (Python spring: ~0.3 s per run)
 logger = get_logger(__name__, DEBUG)
 
 
@@ -382,38 +389,36 @@ class WarmupManager:
         raw: list[tuple[int, dict, float, int, dict, list, float]] = []  # (..., trace_samples, time_s)
         failed: list[dict] = []
 
-        with ProcessPoolExecutor(max_workers=cfg.n_runs) as pool:
-            futures = {
-                pool.submit(
-                    _worker,
-                    self._strategy_cls,
-                    strategy_kwargs,
-                    blocks,
-                    nets,
-                    seed,
-                    evaluator,
-                    t0,
-                    trace,
-                ): (i, seed)
-                for i, seed in enumerate(seeds)
-            }
-            for future in as_completed(futures):
-                run_idx, seed = futures[future]
-                try:
-                    positions_with_dims, cost, variant_map, trace_samples, time_s = future.result(timeout=120.0)
-                    raw.append((run_idx, positions_with_dims, cost, seed, variant_map, trace_samples, time_s))
-                    logger.debug(
-                        "Warmup run %d (seed=%d) done: cost=%.4f", run_idx, seed, cost
-                    )
-                except Exception as exc:
-                    logger.warning(
-                        "Warmup run %d (seed=%d) failed: %s", run_idx, seed, exc
-                    )
-                    # legal None: the run failed before its layout could be checked
-                    failed.append({"strategy": cfg.strategy, "run": run_idx, "seed": seed,
-                                   "time_s": None, "cost": None,
-                                   "legal": False if "illegal layout" in str(exc) else None,
-                                   "selected": False, "note": str(exc)})
+        def collect(run_idx: int, seed: int, result) -> None:
+            try:
+                positions_with_dims, cost, variant_map, trace_samples, time_s = result()
+                raw.append((run_idx, positions_with_dims, cost, seed, variant_map, trace_samples, time_s))
+                logger.debug(
+                    "Warmup run %d (seed=%d) done: cost=%.4f", run_idx, seed, cost
+                )
+            except Exception as exc:
+                logger.warning(
+                    "Warmup run %d (seed=%d) failed: %s", run_idx, seed, exc
+                )
+                # legal None: the run failed before its layout could be checked
+                failed.append({"strategy": cfg.strategy, "run": run_idx, "seed": seed,
+                               "time_s": None, "cost": None,
+                               "legal": False if "illegal layout" in str(exc) else None,
+                               "selected": False, "note": str(exc)})
+
+        args = (self._strategy_cls, strategy_kwargs, blocks, nets)
+        if cfg.strategy in _IN_PROCESS or (cfg.strategy in _IN_PROCESS_NATIVE and native.module()):
+            state = random.getstate()     # the strategies seed the global random
+            for i, seed in enumerate(seeds):
+                collect(i, seed, lambda seed=seed: _worker(*args, seed, evaluator, t0, trace))
+            random.setstate(state)
+        else:
+            with ProcessPoolExecutor(max_workers=cfg.n_runs) as pool:
+                futures = {pool.submit(_worker, *args, seed, evaluator, t0, trace): (i, seed)
+                           for i, seed in enumerate(seeds)}
+                for future in as_completed(futures):
+                    run_idx, seed = futures[future]
+                    collect(run_idx, seed, lambda future=future: future.result(timeout=120.0))
 
         self.summary = failed
         if not raw:
