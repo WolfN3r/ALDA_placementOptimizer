@@ -31,6 +31,8 @@ NFET, PFET = "sky130_fd_pr__nfet_01v8", "sky130_fd_pr__pfet_01v8"
 RES = "sky130_fd_pr__res_xhigh_po_0p35"
 AR = (0.25, 4.0)
 TOL = 1e-6
+# Approved 2026-12-07: pdk.json from the KLayout decks only; nfet top ring clearance 0.09, not 0.135 (magic)
+OPEN_057 = pytest.mark.xfail(strict=True, reason="OPEN-057: rule missing from the KLayout DRC decks")
 
 
 def _mos(bid, copies, d, g, s, b="vss", model=NFET, W=2.17, L=0.585, nf=1):
@@ -89,6 +91,7 @@ def test_s1_dp_2x2_cross_quad():
 
 # ── S2: DP 2+2, one row ───────────────────────────────────────────────────────
 
+@OPEN_057
 def test_s2_dp_2x2_one_row():
     v = _shape(sp.structure_variants(PDK, _dp(2), "cc", "vss", AR), 1, 4)
     assert v["pattern"] in (["dABBAd"], ["dBAABd"])           # [HAND] only ABBA/BAAB have lin = 0
@@ -99,6 +102,7 @@ def test_s2_dp_2x2_one_row():
 
 # ── S3: DP 1+1 ────────────────────────────────────────────────────────────────
 
+@OPEN_057
 def test_s3_dp_1x1():
     vs = sp.structure_variants(PDK, _dp(1), "cc", "vss", AR)
     assert vs[0]["pattern"] in (["dABd"], ["dBAd"])

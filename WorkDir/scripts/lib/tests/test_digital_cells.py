@@ -35,6 +35,8 @@ _NETLISTS = _SCRIPTS.parent / "#Netlists"
 PDK = pcell.load_pdk("sky130")
 NFET, PFET = "sky130_fd_pr__nfet_01v8", "sky130_fd_pr__pfet_01v8"
 TOL = 1e-6
+# Approved 2026-12-07: pdk.json from the KLayout decks only; nfet top ring clearance 0.09, not 0.135 (magic)
+OPEN_057 = pytest.mark.xfail(strict=True, reason="OPEN-057: rule missing from the KLayout DRC decks")
 
 
 def _load(filename, name):
@@ -60,6 +62,7 @@ def _box(o):
 
 # ── D1-D3: inverter ───────────────────────────────────────────────────────────
 
+@OPEN_057
 def test_inverter_outline_slots_rings():
     v = sp.digital_variant(PDK, [[_n(17)], [_p(15)]])
     # D1 [HAND] W = max(2.00, 2.76); H = 2.255 + 0.02 [USER] + 2.70
