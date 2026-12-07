@@ -52,7 +52,7 @@ def merge(base, over, refs: dict | None = None):
     """Deep merge (copies): dicts recursively, other values replaced, 'key+' appends to a list.
     A "@ref" in base that over changes in part is resolved first (needs refs); a "@ref"
     in over on a dict base too (hoist may turn a partial override into a ref)."""
-    if _is_ref(base, refs) and isinstance(over, dict):
+    if _is_ref(base, refs) and (isinstance(over, dict) or _is_ref(over, refs)):    # ref over ref: merge too
         base = _walk(base, refs)
     if _is_ref(over, refs) and isinstance(base, dict):
         over = _walk(over, refs)
