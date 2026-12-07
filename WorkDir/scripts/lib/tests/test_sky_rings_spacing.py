@@ -49,6 +49,8 @@ export_gds = _load("export_gds_rings", _WORKDIR / "pdk" / "export_gds.py")
 PDK = pcell.load_pdk("sky130")
 PR = "sky130_fd_pr__"
 TOL = 1e-6
+# Approved 2026-12-07: pdk.json from the KLayout decks only; they lack nwell.8, nwell.7, dnwell.3
+OPEN_057 = pytest.mark.xfail(strict=True, reason="OPEN-057: rule missing from the KLayout DRC decks")
 P = f"{PR}pfet_01v8 W=4 L=0.5 nf=2 m=2"
 
 C1 = f"""* cascode current mirror, cascode bulks on their own sources (n1, n2)
@@ -149,9 +151,10 @@ def test_t4_ring_fills(ring, layers, enclosure):
 
 @pytest.mark.parametrize("a, b, gap", [
     ("n_ring", "n_ring", 1.27), ("p_ring", "p_ring", 0.38), ("p_ring", "n_ring", 0.13 - 0.125),
-    ("n_ring_hv", "n_ring_hv", 2.0), ("n_ring_hv", "n_ring", 2.0), ("n_ring_hv", "p_ring", 0.43 - 0.125),
+    pytest.param("n_ring_hv", "n_ring_hv", 2.0, marks=OPEN_057), pytest.param("n_ring_hv", "n_ring", 2.0, marks=OPEN_057),
+    ("n_ring_hv", "p_ring", 0.43 - 0.125),
     ("p_ring_hv", "p_ring_hv", 0.70), ("p_ring_hv", "n_ring", 0.70), ("p_ring_hv", "n_ring_hv", 0.70),
-    ("riso", "riso", 6.3 - 2 * 0.4), ("riso", "n_ring", 4.5 - 0.4),
+    ("riso", "riso", 6.3 - 2 * 0.4), pytest.param("riso", "n_ring", 4.5 - 0.4, marks=OPEN_057),
 ])
 def test_t5_ring_to_ring_gap(a, b, gap):
     # [RULE][GEO]; p_ring_hv|p_ring_hv is hvi.2a, p_ring_hv|n_ring hvi.5, n_ring|n_ring nwell.2a, ...
@@ -197,11 +200,11 @@ def _sp(a, b):
 
 @pytest.mark.parametrize("a, b, gap", [
     ("n_ring", "n_ring", 1.27), ("p_ring", "p_ring", 0.38), ("p_ring", "n_ring", 0.30),       # nwell.2a, n/psd.2, m3.2
-    ("n_ring_hv", "n_ring", 2.0), ("n_ring_hv", "p_ring", 0.43 - 0.125),
+    pytest.param("n_ring_hv", "n_ring", 2.0, marks=OPEN_057), ("n_ring_hv", "p_ring", 0.43 - 0.125),
     ("p_ring_hv", "p_ring_hv", 0.70), ("p_ring_hv", "n_ring", 0.70),
     ("n_ring", "cap", 1.34 - 0.20), ("p_ring", "cap", 1.34 - 0.20),                           # capm.11
-    ("riso", "riso", 6.3 - 2 * 0.4), ("riso", "n_ring", 4.5 - 0.4),
-    ("n_ring+p_ring", "riso", 4.5 - 0.4), ("n_ring+p_ring", "n_ring", 1.27),                  # T9: worst member
+    ("riso", "riso", 6.3 - 2 * 0.4), pytest.param("riso", "n_ring", 4.5 - 0.4, marks=OPEN_057),
+    pytest.param("n_ring+p_ring", "riso", 4.5 - 0.4, marks=OPEN_057), ("n_ring+p_ring", "n_ring", 1.27),  # T9: worst member
 ])
 def test_t8_t9_block_spacing(a, b, gap):
     # Regression OPEN-006: sky130 blocks were spaced by gpdk090 rules (same type 0.2 / 0.3) [RULE][GEO][USER]
@@ -353,6 +356,7 @@ def test_t12_two_supplies_is_an_error(tmp_path):
         g013.run(str(f), 1, pdk="sky130")
 
 
+@OPEN_057
 def test_t12_block_next_to_a_deep_n_well():
     # [RULE][GEO] dnwell.3 6.3 and nwell.7 4.5, n-well 0.4 outside the deep n-well
     assert _sp("dnw_frame", "dnw_frame").x_spacing == pytest.approx(6.3 - 0.8, abs=TOL)
