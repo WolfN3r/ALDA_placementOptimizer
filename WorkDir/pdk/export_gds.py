@@ -17,32 +17,31 @@ pdk.json "routing" layers, block pins also on their pin and label layers (net
 name), its outer-router blockage boxes on the spec's blockage_layer (viewing
 only, no mask layer). Nothing between blocks is routed.
 
-Host:    .venv/bin/python WorkDir/pdk/export_gds.py <s*_py101_*.json> <out.gds> [--drc]
-         (copies itself, drc_tools.py, the JSON and pdk.json into the
-         container named in <pdk>/characterize.json, runs KLayout there,
-         copies the GDS back; --drc also runs every checker of the spec and
-         writes <out>_drc.json: violations per rule, the block they are in,
+Usage:   .venv/bin/python WorkDir/pdk/export_gds.py <s*_py101_*.json> <out.gds> [--drc]
+         (in this Python: the pip `klayout` module plus the PDK's PCell macro
+         from $PDK_ROOT, which for sky130 needs gdsfactory; no KLayout program.
+         --drc also runs every checker of the spec ($KLAYOUT or klayout on PATH)
+         and writes <out>.drc.json: violations per rule, the block they are in,
          intrinsic PCell rules from pdk.json listed apart)
-Inside:  klayout -b -rm <pcell_macro> -r export_gds.py -rd placement=.. -rd pdk=.. -rd spec=.. -rd out=.. -rd drc=0|1
 """
 
 # =============================================================================
 # 1. IMPORTS
 # =============================================================================
+from __future__ import annotations
+
 import json
 import logging
 import os
-import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
-try:
-    import pya                      # only inside KLayout
-    sys.path.insert(0, "/tmp/alda_gds")   # = _CONTAINER_DIR: drc_tools.py, pdk_tree.py are copied next to this script
-    import drc_tools
-except ImportError:
-    pya = None
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pya                          # the pip `klayout` module
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # drc_tools, klayout_job, pdk_tree
+import drc_tools
+import klayout_job
 import pdk_tree
 
 # =============================================================================
@@ -50,7 +49,6 @@ import pdk_tree
 # =============================================================================
 DEBUG = False
 
-_CONTAINER_DIR = "/tmp/alda_gds"
 _PDK_DIR = Path(__file__).resolve().parent
 _COMPOSITE_ID_BASE = 10_000
 _ORIENT_CODE = {"R0": 0, "R180": 2}
@@ -64,7 +62,7 @@ logging.basicConfig(level=logging.DEBUG if DEBUG else logging.INFO,
 logger = logging.getLogger("export_gds")
 
 # =============================================================================
-# 4. ALGORITHM (inside the container)
+# 4. ALGORITHM
 # =============================================================================
 
 def _ev(expr, env: dict) -> float:
@@ -198,6 +196,8 @@ def build(data: dict, pdk: dict, text_layer: list, blockage_layer: list):
     ly.dbu = pdk["dbu"]
     lib = (pya.Library.library_by_name(pdk["library"], pdk["technology"])
            if pdk.get("technology") else pya.Library.library_by_name(pdk["library"]))
+    if lib is None:
+        raise RuntimeError(f"PCell library {pdk['library']!r} not loaded (pcell_macro?)")
     cells = _Cells(ly, lib)
     top = ly.create_cell("TOP")
     boxes = {}
@@ -226,17 +226,17 @@ def build(data: dict, pdk: dict, text_layer: list, blockage_layer: list):
     return ly, top, boxes
 
 
-def drc_report(spec: dict, pdk: dict, ly, top, boxes: dict) -> dict:
+def drc_report(spec: dict, pdk: dict, ly, top, boxes: dict, work: str) -> dict:
     """DRC on a flat copy: the KLayout deck reports markers in the coordinates
     of the cell it finds them in, so only a flat layout gives top coordinates."""
     flat = pya.Layout()
     flat.assign(ly)
     flat_top = flat.cell(top.name)
     flat_top.flatten(True)
-    gds = f"{_CONTAINER_DIR}/flat_for_drc.gds"
+    gds = os.path.join(work, "flat_for_drc.gds")
     flat.write(gds)
     markers = drc_tools.all_markers(spec["container"]["drc"], gds, flat_top.name, flat_top.dbbox().width(),
-                                    "export", _CONTAINER_DIR)
+                                    "export", work)
     intrinsic = {r for rules in pdk.get("intrinsic_violations", {}).values() for r in rules}
     out = {"clean": True, "violations": {}, "intrinsic": {}}
     for rule, x1, y1, x2, y2 in markers:
@@ -250,61 +250,39 @@ def drc_report(spec: dict, pdk: dict, ly, top, boxes: dict) -> dict:
     return out
 
 
-def main_container(placement: str, pdk_path: str, spec_path: str, out: str, drc: bool) -> None:
-    data = json.loads(Path(placement).read_text(encoding="utf-8"))
-    pdk = pdk_tree.load(pdk_path)
-    spec = pdk_tree.load(spec_path)
-    ly, top, boxes = build(data, pdk, spec["annotation_layer"], spec["blockage_layer"])
-    ly.write(out)
-    logger.info("wrote %s: %d blocks", out, len(boxes))
-    if drc:
-        rep = drc_report(spec, pdk, ly, top, boxes)
-        Path(out).with_suffix(".drc.json").write_text(json.dumps(rep, indent=1), encoding="utf-8")
-        logger.info("DRC %s: %s", "clean" if rep["clean"] else "violations", rep["summary"])
-
 # =============================================================================
-# 5. ENTRY POINT (host)
+# 5. ENTRY POINT
 # =============================================================================
 
 def export(placement_json: str, out_gds: str, drc: bool = False) -> dict | None:
-    """Host side: run the export in the PDK container. Returns the DRC report (drc=True)."""
-    placement_json, out_gds = Path(placement_json).resolve(), Path(out_gds).resolve()
-    data = json.loads(placement_json.read_text(encoding="utf-8"))
+    """Build the GDS in this process. Returns the DRC report (drc=True)."""
+    out_gds = Path(out_gds).resolve()
+    data = json.loads(Path(placement_json).read_text(encoding="utf-8"))
     pdk_name = data.get("generation_params", {}).get("pdk")
     if not pdk_name:
         raise KeyError("export: placement JSON has no generation_params.pdk (not a --pdk run)")
     pdk_dir = _PDK_DIR / pdk_name
     spec = pdk_tree.load(pdk_dir / "characterize.json")
-    c = spec["container"]["name"]
-    subprocess.run(["docker", "exec", c, "mkdir", "-p", _CONTAINER_DIR], check=True)
-    files = {"export_gds.py": Path(__file__).resolve(), "drc_tools.py": _PDK_DIR / "drc_tools.py",
-             "pdk_tree.py": _PDK_DIR / "pdk_tree.py",
-             "placement.json": placement_json, "pdk.json": pdk_dir / "pdk.json",
-             "characterize.json": pdk_dir / "characterize.json"}
-    for name, f in files.items():
-        subprocess.run(["docker", "cp", str(f), f"{c}:{_CONTAINER_DIR}/{name}"], check=True)
-    d = _CONTAINER_DIR
-    inner = (f"cd {d} && rm -f out.gds out.drc.json && klayout -b -rm {spec['container']['pcell_macro']} -r {d}/export_gds.py "
-             f"-rd placement={d}/placement.json -rd pdk={d}/pdk.json -rd spec={d}/characterize.json "
-             f"-rd out={d}/out.gds -rd drc={int(drc)}")
-    subprocess.run(["docker", "exec", c, "bash", "-lc", inner], check=True)
-    subprocess.run(["docker", "cp", f"{c}:{d}/out.gds", str(out_gds)], check=True)
-    logger.info("wrote %s", out_gds)
+    pdk = pdk_tree.load(pdk_dir / "pdk.json")
+    klayout_job.pdk_env(spec["pdk"])
+    klayout_job.load_pcells(spec["container"]["pcell_macro"])
+    rep_path = out_gds.with_suffix(".drc.json")
+    rep_path.unlink(missing_ok=True)
+    ly, top, boxes = build(data, pdk, spec["annotation_layer"], spec["blockage_layer"])
+    ly.write(str(out_gds))
+    logger.info("wrote %s: %d blocks", out_gds, len(boxes))
     if not drc:
         return None
-    rep_path = out_gds.with_suffix(".drc.json")
-    subprocess.run(["docker", "cp", f"{c}:{d}/out.drc.json", str(rep_path)], check=True)
-    return json.loads(rep_path.read_text(encoding="utf-8"))
+    with tempfile.TemporaryDirectory(prefix="alda_gds_") as work:
+        rep = drc_report(spec, pdk, ly, top, boxes, work)
+    rep_path.write_text(json.dumps(rep, indent=1), encoding="utf-8")
+    return rep
 
 
-if pya is None:
-    if __name__ == "__main__":
-        args = [a for a in sys.argv[1:] if a != "--drc"]
-        if len(args) != 2:
-            sys.exit("usage: export_gds.py <s*_py101_*.json> <out.gds> [--drc]")
-        rep = export(args[0], args[1], drc="--drc" in sys.argv)
-        if rep is not None:
-            logger.info("DRC: %s %s", "clean" if rep["clean"] else "VIOLATIONS", rep["summary"])
-else:
-    g = globals()
-    main_container(g["placement"], g["pdk"], g["spec"], g["out"], g.get("drc", "0") == "1")
+if __name__ == "__main__":
+    args = [a for a in sys.argv[1:] if a != "--drc"]
+    if len(args) != 2:
+        sys.exit("usage: export_gds.py <s*_py101_*.json> <out.gds> [--drc]")
+    rep = export(args[0], args[1], drc="--drc" in sys.argv)
+    if rep is not None:
+        logger.info("DRC: %s %s", "clean" if rep["clean"] else "VIOLATIONS", rep["summary"])

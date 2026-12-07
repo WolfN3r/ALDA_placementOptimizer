@@ -5,7 +5,7 @@ optionally -> pdk.json (characterize_pdk.py). How a PDK was converted is the rec
 a new PDK = a copy of an existing recipe with the PDK-specific parts adjusted.
 Format and procedure: .claude/knowledge/pdk_files.md.
 
-1. Discover (in the PDK container, KLayout): for every PCell a recipe family names,
+1. Discover (pip `klayout` module + the PDK's PCell macro from $PDK_ROOT): for every PCell a recipe family names,
    its type parameter and choices; per choice the coerced minimum of every number
    parameter (all set to 0) and the layers it draws at its defaults. Layer names
    from the PDK's .lyp; model pins and .param values from its SPICE library.
@@ -27,7 +27,6 @@ Output:  <pdk_dir>/characterize.json (written only when composition succeeds),
          <pdk_dir>/layers.json (every .lyp layer: gds number, fill colour; the viewer's palette),
          <pdk_dir>/discovery.json (the facts, for review), report on the log
 Usage:   .venv/bin/python WorkDir/pdk/pdk_convert.py WorkDir/pdk/sky130/convert.json [--characterize]
-Inside:  klayout -b -rm <pcell_macro> -r pdk_convert.py -rd recipe=<convert.json> -rd out=<discovery.json>
 """
 
 # =============================================================================
@@ -44,12 +43,10 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-try:
-    import pya                      # only inside KLayout
-    sys.path.insert(0, "/tmp/alda_conv")   # = _CONTAINER_DIR: pdk_tree.py is copied next to this script
-except ImportError:
-    pya = None
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pya                          # the pip `klayout` module
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # klayout_job, pdk_tree
+import klayout_job
 import pdk_tree
 
 # =============================================================================
@@ -57,7 +54,6 @@ import pdk_tree
 # =============================================================================
 DEBUG = False
 
-_CONTAINER_DIR = "/tmp/alda_conv"
 _SKIP_NUMBERS = ("area", "perim", "cap_value", "res_value")    # PCell read-outs, not inputs
 _LYP_RE = re.compile(r"^(.*?)\s+-\s+(\d+)/(\d+)$")              # "met1.drawing - 68/20"
 _SUBCKT_RE = re.compile(r"^\.subckt\s+(\S+)\s*(.*)$", re.IGNORECASE)
@@ -75,7 +71,7 @@ logger = logging.getLogger("pdk_convert")
 # 4. ALGORITHM
 # =============================================================================
 
-# --- 4a. Discovery (container) ---------------------------------------------------
+# --- 4a. Discovery ---------------------------------------------------
 
 def discover_pcells(library: str, technology, names: list) -> dict:
     """{pcell: {"type_param", "types": {choice: {"mins", "drawn", "bbox"}}}} (KLayout)."""
@@ -298,28 +294,18 @@ def run(recipe: dict, disc: dict) -> tuple:
     return compose(recipe, disc)
 
 
-def main_container(recipe_path: str, out_path: str) -> None:
-    recipe = json.loads(Path(recipe_path).read_text(encoding="utf-8"))
-    Path(out_path).write_text(json.dumps(discover(recipe), indent=1, default=str), encoding="utf-8")
-
-
-def main_host() -> None:
+def main() -> None:
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if len(args) != 1:
         sys.exit("usage: pdk_convert.py <pdk_dir>/convert.json [--characterize]")
     recipe_path = Path(args[0]).resolve()
     pdk_dir = recipe_path.parent
     recipe = json.loads(recipe_path.read_text(encoding="utf-8"))
-    c = recipe["spec"]["container"]["name"]
-    subprocess.run(["docker", "exec", c, "mkdir", "-p", _CONTAINER_DIR], check=True)
-    for f in (Path(__file__).resolve(), Path(__file__).resolve().parent / "pdk_tree.py", recipe_path):
-        subprocess.run(["docker", "cp", str(f), f"{c}:{_CONTAINER_DIR}/{f.name}"], check=True)
-    inner = (f"cd {_CONTAINER_DIR} && klayout -b -rm {recipe['spec']['container']['pcell_macro']} "
-             f"-r {_CONTAINER_DIR}/{Path(__file__).name} "
-             f"-rd recipe={_CONTAINER_DIR}/{recipe_path.name} -rd out={_CONTAINER_DIR}/discovery.json")
-    subprocess.run(["docker", "exec", c, "bash", "-lc", inner], check=True)
-    subprocess.run(["docker", "cp", f"{c}:{_CONTAINER_DIR}/discovery.json", str(pdk_dir / "discovery.json")], check=True)
-    disc = json.loads((pdk_dir / "discovery.json").read_text(encoding="utf-8"))
+    klayout_job.pdk_env(recipe["spec"]["pdk"])
+    klayout_job.load_pcells(recipe["spec"]["container"]["pcell_macro"])
+    text = json.dumps(discover(recipe), indent=1, default=str)
+    (pdk_dir / "discovery.json").write_text(text, encoding="utf-8")
+    disc = json.loads(text)
     tree, report = run(recipe, disc)
     for line in report:
         logger.info("%s", line)
@@ -331,8 +317,5 @@ def main_host() -> None:
                         str(pdk_dir / "characterize.json")], check=True)
 
 
-if pya is None:
-    if __name__ == "__main__":
-        main_host()
-else:
-    main_container(globals()["recipe"], globals()["out"])
+if __name__ == "__main__":
+    main()

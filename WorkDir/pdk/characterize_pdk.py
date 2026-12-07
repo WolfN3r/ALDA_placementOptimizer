@@ -32,34 +32,37 @@ Input:   <pdk_dir>/characterize.json (hand-written, PDK-specific)
 Output:  <pdk_dir>/pdk.json
 Both are compact trees (pdk_tree.py: families, @refs), read with pdk_tree.load;
 pdk.json is written through pdk_tree.compress, which checks it expands back.
-Host:    .venv/bin/python WorkDir/pdk/characterize_pdk.py WorkDir/pdk/sky130A/characterize.json
-         (copies itself + the spec into the container, runs KLayout there,
-         copies pdk.json back)
-Inside:  klayout -b -rm <pcell_macro> -r characterize_pdk.py -rd spec=<spec> -rd out=<pdk.json>
+Usage:   .venv/bin/python WorkDir/pdk/characterize_pdk.py WorkDir/pdk/sky130A/characterize.json
+         (PCells in this Python: the pip `klayout` module plus the PDK's PCell
+         macro from $PDK_ROOT; footprint fits in child processes of the same
+         Python (--fit); the DRC checkers run as programs ($KLAYOUT or klayout
+         on PATH). Work files in a temp dir, kept when the run fails)
 """
 
 # =============================================================================
 # 1. IMPORTS
 # =============================================================================
+from __future__ import annotations
+
 import itertools
 import json
 import logging
 import math
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-try:
-    import pya                      # only inside KLayout
-    import numpy as np
-    sys.path.insert(0, "/tmp/alda_char")   # = _CONTAINER_DIR: drc_tools.py, pdk_tree.py are copied next to this script
-    import drc_tools
-except ImportError:
-    pya = None
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
+import numpy as np
+import pya                          # the pip `klayout` module
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # drc_tools, klayout_job, pdk_tree
+import drc_tools
+import klayout_job
 import pdk_tree
 
 # =============================================================================
@@ -67,7 +70,7 @@ import pdk_tree
 # =============================================================================
 DEBUG = False
 
-_CONTAINER_DIR  = "/tmp/alda_char"
+_WORK_DIR       = ""             # the run's temp work dir, set by main()
 _COARSE_STEP    = 0.05      # µm, first DRC pass; the second pass refines to the PDK grid
 _SLOT_PITCH     = 40.0      # µm between fixtures, at least; larger fixtures get their size + _SLOT_CLEAR
 _SLOT_CLEAR     = 15.0      # µm between neighbouring fixtures > every rule interaction range (dnwell 6.3)
@@ -112,9 +115,13 @@ def ev(expr, env: dict) -> float:
 
 
 def workers() -> int:
-    """Parallel processes now: cores, capped by free memory (/proc/meminfo MemAvailable)."""
-    with open("/proc/meminfo") as f:
-        avail_gb = next(int(l.split()[1]) for l in f if l.startswith("MemAvailable")) / 2**20
+    """Parallel processes now: cores, capped by free memory (/proc/meminfo MemAvailable;
+    macOS has no /proc: physical memory instead)."""
+    if os.path.exists("/proc/meminfo"):
+        with open("/proc/meminfo") as f:
+            avail_gb = next(int(l.split()[1]) for l in f if l.startswith("MemAvailable")) / 2**20
+    else:
+        avail_gb = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") / 2**30
     return max(1, min(os.cpu_count() or 1, int(avail_gb / _GB_PER_WORKER)))
 
 
@@ -503,21 +510,19 @@ def fit_one(lab: Lab, model: str) -> dict:
 
 
 def fit_devices(spec: dict) -> dict:
-    """{model: fit_one(...)}: one KLayout process per model (fit_model worker of this
-    script), workers() at a time, MOS first (their pin bound sweeps take longest)."""
-    spec_path = f"{_CONTAINER_DIR}/fit_spec.json"
+    """{model: fit_one(...)}: one process per model (--fit worker of this script),
+    workers() at a time, MOS first (their pin bound sweeps take longest)."""
+    spec_path = f"{_WORK_DIR}/fit_spec.json"
     with open(spec_path, "w", encoding="utf-8") as f:
         json.dump(spec, f)
-    macro = os.path.expandvars(spec["container"]["pcell_macro"])
     models = sorted(spec["devices"], key=lambda m: spec["devices"][m]["class"] not in spec["sd_via"]["for_class"])
 
     def job(i_model):
         i, model = i_model
-        out = f"{_CONTAINER_DIR}/fit_{i}.json"
+        out = f"{_WORK_DIR}/fit_{i}.json"
         if os.path.exists(out):
             os.remove(out)
-        r = subprocess.run(["klayout", "-b", "-rm", macro, "-r", f"{_CONTAINER_DIR}/characterize_pdk.py",
-                            "-rd", f"spec={spec_path}", "-rd", f"fit_model={model}", "-rd", f"out={out}"],
+        r = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--fit", spec_path, model, out],
                            capture_output=True, text=True)
         if not os.path.exists(out):
             raise RuntimeError(f"fit {model} failed:\n{(r.stdout + r.stderr)[-3000:]}")
@@ -525,7 +530,7 @@ def fit_devices(spec: dict) -> dict:
             return model, json.load(f)
 
     t0, par = time.time(), workers()
-    with ThreadPoolExecutor(max_workers=par) as ex:      # threads only wait on klayout processes
+    with ThreadPoolExecutor(max_workers=par) as ex:      # threads only wait on the worker processes
         fits = dict(ex.map(job, enumerate(models)))
     logger.info("fits: %d devices in %.0f s (%d workers)", len(fits), time.time() - t0, par)
     return fits
@@ -722,7 +727,7 @@ def _chunk_gds(lab: Lab, cells: list, tag: str, pitch: float) -> dict:
         top.insert(pya.DCellInstArray(tgt.cell_index(), pya.DTrans(x, y)))
         regions.append(src.dbbox().moved(x, y).enlarged(_SLOT_MARGIN, _SLOT_MARGIN))
     top.flatten(True)
-    gds = f"{_CONTAINER_DIR}/{tag}.gds"
+    gds = f"{_WORK_DIR}/{tag}.gds"
     out_ly.write(gds)
     return {"gds": gds, "top": top.name, "width": top.dbbox().width(), "ncol": ncol, "regions": regions}
 
@@ -747,7 +752,7 @@ def run_drc(lab: Lab, cells: list, tag: str) -> list:
     checkers = lab.spec["container"]["drc"]
     with ThreadPoolExecutor(max_workers=min(par, k)) as ex:      # threads only wait on klayout / magic processes
         markers = list(ex.map(lambda ct: drc_tools.all_markers(checkers, ct[0]["gds"], ct[0]["top"], ct[0]["width"],
-                                                               ct[1], _CONTAINER_DIR), zip(chunks, tags)))
+                                                               ct[1], _WORK_DIR), zip(chunks, tags)))
     logger.info("DRC %s: %d fixtures in %d chunk(s), %d parallel, %d markers in %.0f s", tag, len(cells), k,
                 min(par, k), sum(map(len, markers)), time.time() - t0)
 
@@ -809,10 +814,10 @@ def unextracted(lab: Lab, cells: list) -> list:
         tgt.copy_tree(lab.ly.cell(cid))
         tgt.flatten(True)
         tops[tgt.name] = model
-    gds = f"{_CONTAINER_DIR}/extract.gds"
+    gds = f"{_WORK_DIR}/extract.gds"
     out.write(gds)
     chk = next(c for c in lab.spec["container"]["drc"] if c["tool"] == "magic")
-    found = drc_tools.magic_devices(chk, gds, list(tops), _CONTAINER_DIR)
+    found = drc_tools.magic_devices(chk, gds, list(tops), _WORK_DIR)
     return [m for t, m in tops.items() if m not in found[t]]
 
 
@@ -1052,12 +1057,11 @@ def run(spec: dict) -> dict:
     return characterize(spec)
 
 
-def main_container(spec_path: str, out_path: str) -> None:
-    os.makedirs(_CONTAINER_DIR, exist_ok=True)
+def characterize_file(spec_path, out_path: str) -> None:
     with open(spec_path, encoding="utf-8") as f:
         tree = json.load(f)
     pdk = run(pdk_tree.expand(tree))
-    with open(f"{_CONTAINER_DIR}/pdk_plain.json", "w", encoding="utf-8") as f:
+    with open(f"{_WORK_DIR}/pdk_plain.json", "w", encoding="utf-8") as f:
         json.dump(pdk, f)       # the run's result even if write_pdk fails (re-compress it, no 25-min rerun)
     layers = {k: v for k, v in tree.get("@refs", {}).items() if isinstance(v, list)}
     write_pdk(pdk, layers, out_path)
@@ -1065,35 +1069,32 @@ def main_container(spec_path: str, out_path: str) -> None:
 
 
 def main_fit_worker(spec_path: str, model: str, out_path: str) -> None:
-    """One fit_devices job; the file is written only on success."""
-    fit = fit_one(Lab(pdk_tree.load(spec_path)), model)
+    """One fit_devices job (child process, $PDK set by the parent); the file is written only on success."""
+    spec = pdk_tree.load(spec_path)
+    klayout_job.load_pcells(spec["container"]["pcell_macro"])
+    fit = fit_one(Lab(spec), model)
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(fit, f)
 
 
-def main_host() -> None:
+def main() -> None:
+    global _WORK_DIR
+    if len(sys.argv) == 5 and sys.argv[1] == "--fit":
+        main_fit_worker(*sys.argv[2:])
+        return
     if len(sys.argv) != 2:
         sys.exit("usage: characterize_pdk.py <pdk_dir>/characterize.json")
     spec_path = Path(sys.argv[1]).resolve()
     spec = pdk_tree.load(spec_path)
-    c = spec["container"]["name"]
-    subprocess.run(["docker", "exec", c, "mkdir", "-p", _CONTAINER_DIR], check=True)
-    here = Path(__file__).resolve().parent
-    for f in (Path(__file__).resolve(), here / "drc_tools.py", here / "pdk_tree.py", spec_path):
-        subprocess.run(["docker", "cp", str(f), f"{c}:{_CONTAINER_DIR}/{f.name}"], check=True)
-    inner = (f"cd {_CONTAINER_DIR} && klayout -b -rm {spec['container']['pcell_macro']} "
-             f"-r {_CONTAINER_DIR}/{Path(__file__).name} "
-             f"-rd spec={_CONTAINER_DIR}/{spec_path.name} -rd out={_CONTAINER_DIR}/pdk.json")
-    subprocess.run(["docker", "exec", c, "bash", "-lc", inner], check=True)
-    subprocess.run(["docker", "cp", f"{c}:{_CONTAINER_DIR}/pdk.json",
-                    str(spec_path.parent / "pdk.json")], check=True)
+    klayout_job.pdk_env(spec["pdk"])
+    klayout_job.load_pcells(spec["container"]["pcell_macro"])
+    _WORK_DIR = tempfile.mkdtemp(prefix="alda_char_")
+    logger.info("work dir %s", _WORK_DIR)
+    characterize_file(spec_path, f"{_WORK_DIR}/pdk.json")
+    shutil.copy(f"{_WORK_DIR}/pdk.json", spec_path.parent / "pdk.json")
+    shutil.rmtree(_WORK_DIR)
     logger.info("wrote %s", spec_path.parent / "pdk.json")
 
 
-if pya is None:
-    if __name__ == "__main__":
-        main_host()
-elif "fit_model" in globals():
-    main_fit_worker(globals()["spec"], globals()["fit_model"], globals()["out"])
-else:
-    main_container(globals()["spec"], globals()["out"])
+if __name__ == "__main__":
+    main()

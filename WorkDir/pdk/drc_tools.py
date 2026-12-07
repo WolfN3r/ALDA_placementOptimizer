@@ -1,6 +1,6 @@
 """
-DRC runners shared by characterize_pdk.py and export_gds.py (run inside the
-PDK container, where the checkers live). Each returns markers
+DRC runners shared by characterize_pdk.py and export_gds.py (the checkers run
+as programs on the same machine). Each returns markers
 [(rule, x1, y1, x2, y2)] in µm for one GDS and its top cell; every checker is
 one entry of the PDK spec's container.drc list (characterize.json).
 """
@@ -8,6 +8,8 @@ import os
 import re
 import subprocess
 import xml.etree.ElementTree as ET
+
+import klayout_job
 
 # =============================================================================
 # CONSTANTS
@@ -23,7 +25,7 @@ DRC_TIMEOUT_S = 3600
 def klayout_markers(chk: dict, gds: str, top: str, tag: str, workdir: str) -> list:
     """Markers from a KLayout deck (chk: deck, vars)."""
     rpt = f"{workdir}/{tag}_klayout.xml"
-    cmd = ["klayout", "-b", "-r", os.path.expandvars(chk["deck"]),
+    cmd = [klayout_job.klayout_bin(), "-b", "-r", os.path.expandvars(chk["deck"]),
            "-rd", f"input={gds}", "-rd", f"report={rpt}", "-rd", f"top_cell={top}"]
     for k, v in chk["vars"].items():
         cmd += ["-rd", f"{k}={v}"]

@@ -22,6 +22,8 @@ expand(tree)                -> plain dict
 compress(plain, refs, ...)  -> tree with expand(tree) == plain
 dumps(obj)                  -> JSON text, small values on one line
 """
+from __future__ import annotations
+
 import copy
 import json
 import os
