@@ -235,8 +235,7 @@ def drc_report(spec: dict, pdk: dict, ly, top, boxes: dict, work: str) -> dict:
     flat_top.flatten(True)
     gds = os.path.join(work, "flat_for_drc.gds")
     flat.write(gds)
-    markers = drc_tools.all_markers(spec["container"]["drc"], gds, flat_top.name, flat_top.dbbox().width(),
-                                    "export", work)
+    markers = drc_tools.all_markers(spec["container"]["drc"], gds, flat_top.name, "export", work)
     intrinsic = {r for rules in pdk.get("intrinsic_violations", {}).values() for r in rules}
     out = {"clean": True, "violations": {}, "intrinsic": {}}
     for rule, x1, y1, x2, y2 in markers:

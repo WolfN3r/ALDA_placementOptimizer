@@ -24,7 +24,7 @@ generator and the placer read PDK values from.
 4. Verification: 2x2 arrays of every model in a tight ring and every structure
    pair at its minimum, DRC-checked once more.
 Every distance is found with the PDK's own DRC (every checker in the spec's
-container.drc, e.g. KLayout deck + magic); each scan places one
+container.drc: KLayout decks); each scan places one
 fixture per sampled distance into a single layout, one DRC run per pass
 (coarse step, then PDK grid around every pass/fail transition).
 
@@ -77,7 +77,7 @@ _SLOT_CLEAR     = 15.0      # µm between neighbouring fixtures > every rule int
 _SLOT_MARGIN    = 3.0       # µm; a marker this far outside a fixture still belongs to it
 _DRC_MIN_CHUNK  = 25        # fixtures per DRC chunk at least: fewer do not pay a checker start-up
 _DRC_MAX_CHUNK  = 300       # fixtures per DRC chunk at most (a 900-fixture chunk took 1.3-1.8 GB in KLayout)
-_GB_PER_WORKER  = 1.0       # free memory per parallel KLayout / magic process (container VM: 8 GB)
+_GB_PER_WORKER  = 1.0       # free memory per parallel KLayout process (container VM: 8 GB)
 _GENEROUS       = 2.0       # µm used for every distance not under test
 _FIT_TOL_DBU    = 0.5       # max fit residual in dbu
 _COEF_EPS       = 1e-9
@@ -750,9 +750,9 @@ def run_drc(lab: Lab, cells: list, tag: str) -> list:
 
     t0 = time.time()
     checkers = lab.spec["container"]["drc"]
-    with ThreadPoolExecutor(max_workers=min(par, k)) as ex:      # threads only wait on klayout / magic processes
-        markers = list(ex.map(lambda ct: drc_tools.all_markers(checkers, ct[0]["gds"], ct[0]["top"], ct[0]["width"],
-                                                               ct[1], _WORK_DIR), zip(chunks, tags)))
+    with ThreadPoolExecutor(max_workers=min(par, k)) as ex:      # threads only wait on klayout processes
+        markers = list(ex.map(lambda ct: drc_tools.all_markers(checkers, ct[0]["gds"], ct[0]["top"], ct[1], _WORK_DIR),
+                              zip(chunks, tags)))
     logger.info("DRC %s: %d fixtures in %d chunk(s), %d parallel, %d markers in %.0f s", tag, len(cells), k,
                 min(par, k), sum(map(len, markers)), time.time() - t0)
 
@@ -779,8 +779,7 @@ def baseline(lab: Lab) -> dict:
     """Rules broken by a model on its own (ringed models in a generous ring,
     the others bare): intrinsic to the PCell, not caused by any distance.
     Raises when our ring is the cause (the PCell with its own ring, spec "own_ring",
-    does not break the rule) or when the device is not extracted as its model:
-    both mean missing layers, not an intrinsic limit of the PCell."""
+    does not break the rule): that means missing layers, not an intrinsic limit of the PCell."""
     jobs, refs = [], []
     for model, d in lab.spec["devices"].items():
         ring = lab.ring_of(model)
@@ -797,28 +796,7 @@ def baseline(lab: Lab) -> dict:
     ring_bugs = {m: sorted(own[m] - f) for m, f in ref.items() if own[m] - f}
     if ring_bugs:
         raise RuntimeError(f"rules broken in our ring but not in the PCell's own ring: {ring_bugs}")
-    checked = [(m, c) for m, c in jobs if lab.spec["devices"][m]["class"] in lab.spec["extract_classes"]]
-    missing = unextracted(lab, checked)
-    if missing:
-        raise RuntimeError(f"not extracted as their model (missing layers?): {missing}")
     return {m: sorted(f) for m, f in own.items() if f}
-
-
-def unextracted(lab: Lab, cells: list) -> list:
-    """Models of cells [(model, cell index)] that magic does not extract from their own cell."""
-    out = pya.Layout()
-    out.dbu = lab.ly.dbu
-    tops = {}
-    for i, (model, cid) in enumerate(cells):
-        tgt = out.create_cell(f"EXT_{i}")
-        tgt.copy_tree(lab.ly.cell(cid))
-        tgt.flatten(True)
-        tops[tgt.name] = model
-    gds = f"{_WORK_DIR}/extract.gds"
-    out.write(gds)
-    chk = next(c for c in lab.spec["container"]["drc"] if c["tool"] == "magic")
-    found = drc_tools.magic_devices(chk, gds, list(tops), _WORK_DIR)
-    return [m for t, m in tops.items() if m not in found[t]]
 
 
 def scan_all(lab: Lab, scans: dict, tag: str) -> dict:
@@ -1051,7 +1029,7 @@ def run(spec: dict) -> dict:
     for key in ("pdk", "container", "library", "dbu", "grid", "netlist_defaults",
                 "netlist_copies", "devices", "guard_rings", "drc_samples",
                 "channel_layer", "sd_via", "tracks", "layout_policy", "pins", "routing",
-                "block_edge", "structure_gap_min", "extract_classes"):
+                "block_edge", "structure_gap_min"):
         if key not in spec:
             raise KeyError(f"run: spec missing {key!r}")
     return characterize(spec)

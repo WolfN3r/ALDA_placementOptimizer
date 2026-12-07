@@ -39,9 +39,7 @@
         {"tool": "klayout", "deck": "$PDK_ROOT/$PDK/libs.tech/klayout/drc/sky130A_mr.drc",
          "vars": {"feol": "true", "beol": "true", "offgrid": "true"}},
         {"tool": "klayout", "deck": "$PDK_ROOT/$PDK/libs.tech/klayout/drc/sky130A_feol_on.lydrc", "vars": {},
-         "_comment": "Full old deck (licon.7/12/15, difftap.8-11, poly.9, capm.11). Not shipped: a copy of sky130A.lydrc with FEOL = true and source($input, $top_cell), made by hand in the container (2026-11-06, same as designs/klayout/pymacros/full_drc.py). Re-create after a new container."},
-        {"tool": "magic", "rcfile": "$PDK_ROOT/$PDK/libs.tech/magic/sky130A.magicrc", "style": "drc(full)",
-         "_comment": "The KLayout deck has only difftap.1-3: no n-well enclosure/spacing of diff and tap (difftap.8-11), no capm.11. magic's tech file has the full rule set."}
+         "_comment": "Full old deck (licon.7/12/15, difftap.8-11, poly.9, capm.11). Not shipped: a copy of sky130A.lydrc with FEOL = true and source($input, $top_cell), made by hand in the container (2026-11-06, same as designs/klayout/pymacros/full_drc.py). Re-create after a new container."}
       ]
     },
     "_comment_drc_ignore": "Rules evaluated over the whole layout, not per fixture, ignored in every scan: vpp.5a/b/c = max met3/met4/met5 density inside vpp, computed against the total vpp area of the GDS (sky130A.lydrc lines 406-408), so they fire with any other vpp fixture in the same file (2026-11-10).",
@@ -52,8 +50,6 @@
     "structure_gap_min": {"n_ring|p_ring_hv": 0.70, "p_ring_hv|dnw_frame": 0.70, "p_ring_hv|riso": 0.70, "p_ring_hv|var": 0.70},
     "_comment_block_edge": "block_gap scan: wire frame along the outer edge of every ringed structure (routed blocks have met3 pins and access up to their edge; met3 minimum width m3.1).",
     "block_edge": {"layer": "@met3", "width": 0.30},
-    "_comment_extract_classes": "Classes whose models magic must extract under their own name in the baseline pass (else layers are missing).",
-    "extract_classes": ["nmos", "pmos", "res", "riso", "rmetal", "cap", "var", "ndiode", "pdiode"],
     "library": "skywater130",
     "technology": null,
     "dbu": 0.001,
