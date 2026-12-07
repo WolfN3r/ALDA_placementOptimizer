@@ -6,6 +6,8 @@ PDK: the device's pdk.json entry says how netlist values become PCell
 parameters and gives its footprint as linear terms of those parameters.
 Nothing here knows a PDK.
 
+set_pdk_roots(roots)                  -> search path = roots, then the shipped WorkDir/pdk
+pdk_dirs(roots=PDK_ROOTS)             -> {name: folder} of every <root>/<name>/pdk.json, first root wins
 load_pdk(name)                        -> dict
 pcell_params(pdk, model, values)      -> {pcell parameter: value}
 footprint(pdk, model, pcell_params)   -> (width, height) of one copy, µm
@@ -30,15 +32,30 @@ import pdk_tree     # noqa: E402  (lives next to the PDK files, shared with the 
 _ROUND = 6
 _GRID_TOL = 1e-6        # in grid steps: float noise, not a real step
 
+PDK_ROOTS: list = [_PDK_ROOT]   # search path of the <name>/pdk.json folders (main.py --pdk-root)
+
 # =============================================================================
 # ALGORITHM
 # =============================================================================
 
+def set_pdk_roots(roots) -> None:
+    PDK_ROOTS[:] = [Path(r).expanduser().resolve() for r in roots] + [_PDK_ROOT]
+
+
+def pdk_dirs(roots=None) -> dict:
+    found: dict = {}
+    for root in PDK_ROOTS if roots is None else roots:
+        for f in sorted(Path(root).glob("*/pdk.json")):
+            found.setdefault(f.parent.name, f.parent)
+    return found
+
+
 def load_pdk(name: str) -> dict:
-    path = _PDK_ROOT / name / "pdk.json"
-    if not path.exists():
-        raise FileNotFoundError(f"load_pdk: {path} missing — run WorkDir/pdk/characterize_pdk.py")
-    return pdk_tree.load(path)
+    folder = pdk_dirs().get(name)
+    if folder is None:
+        raise FileNotFoundError(f"load_pdk: no {name}/pdk.json in {', '.join(map(str, PDK_ROOTS))}"
+                                " — run WorkDir/pdk/characterize_pdk.py")
+    return pdk_tree.load(folder / "pdk.json")
 
 
 def snap(value: float, grid: float) -> float:

@@ -12,6 +12,7 @@ CLI usage (used by the viewer's Simulate dialog):
     python main.py --solver highs --solver-preset fast     # ILP without a Gurobi licence
     python main.py --route                                  # + routing stage 201 (MAGICAL Docker)
     python main.py --job job.json --log run.jsonl           # settings from a job file, events (lib/run_log.py)
+    python main.py --netlist x.sp --pdk-root ~/.klayout/alda_placer/pdk   # PDK folders before WorkDir/pdk
     python main.py --weights '{"area": 1, "wl": 2, "ar": 0.5}'  # cost weights (job file: "weights": {...})
 
 --job: JSON object whose keys are the option names below (e.g. "netlist", "solver_preset",
@@ -32,6 +33,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
 import milp
+import pcell
 import pdk_detect
 import run_log
 from cost_evaluator import CostWeights
@@ -48,7 +50,6 @@ VERSION    = "v01" # json structure version tag (see testFiles_naming.md)
 RUN_ROUTING = False  # True → run stage 201 without --route (requires MAGICAL Docker)
 
 _OUTPUT_DIR = Path(__file__).parent.parent / "json_files"
-_PDK_ROOT   = Path(__file__).parent.parent / "pdk"
 
 # =============================================================================
 # HELPERS
@@ -84,6 +85,8 @@ def _apply_job(parser: argparse.ArgumentParser, path: str) -> None:
     unknown = sorted(set(job) - {a.dest for a in parser._actions} - {"help", "job"})
     if unknown:
         parser.error(f"--job {path}: unknown key(s) {', '.join(unknown)}")
+    if isinstance(job.get("pdk_root"), str):
+        job["pdk_root"] = [job["pdk_root"]]
     parser.set_defaults(**job)
 
 
@@ -163,7 +166,8 @@ def _run(args) -> None:
         args.netlist = str(_load_script("001_netlistGenerator.py").run(args.num_blocks, args.seed))
         args.random_sizes = True
     models = pdk_detect.models_in(args.netlist)
-    pdk_name, _ = pdk_detect.detect(models, _PDK_ROOT, args.pdk)
+    pcell.set_pdk_roots(args.pdk_root)
+    pdk_name, _ = pdk_detect.detect(models, pcell.PDK_ROOTS, args.pdk)
     if run_log.active():
         _run_start(args, opt, pdk_name)
     with run_log.stage("generate", pdk=pdk_name) as done:
@@ -221,8 +225,11 @@ if __name__ == "__main__":
                         help="With --netlist: random device sizes, equal within a group, instead of the netlist's (gpdk090 only; "
                              "always on without --netlist)")
     parser.add_argument("--pdk", default="",
-                        help="With --netlist: PDK folder under WorkDir/pdk/ (e.g. sky130) or gpdk090; "
+                        help="With --netlist: PDK folder <name>/pdk.json on the PDK search path (e.g. sky130) or gpdk090; "
                              "default: picked from the netlist's device models")
+    parser.add_argument("--pdk-root", dest="pdk_root", action="append", default=[],
+                        help="Folder of <name>/pdk.json PDK folders, searched before WorkDir/pdk (repeatable, "
+                             "first folder wins per name; job file: a path or a list)")
     parser.add_argument("--drop-unknown", dest="drop_unknown", action="store_true", default=False,
                         help="With --netlist: drop devices without a valid block (sizing / limits) "
                              "with a warning instead of stopping; listed in dropped_devices")

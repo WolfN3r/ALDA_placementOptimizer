@@ -13,10 +13,10 @@ Holds no PDK code: a back end per PDK kind reads the devices and builds the geom
              devices are dropped (their blocks get "error", listed in "dropped_devices").
 
 Back ends (BACKENDS, the only place that names them): gpdk090 -> lib/backend_gpdk090.py,
-every WorkDir/pdk/<name>/pdk.json -> lib/backend_pdkjson.py. A new kind of PDK (e.g. another
+every <root>/<name>/pdk.json of the search path (lib/pcell) -> lib/backend_pdkjson.py. A new kind of PDK (e.g. another
 PCell source) is a new back-end module with the same interface and one line in BACKENDS.
 
-Standalone:  python 013_deviceGenerator.py <netlist> <seed> [--pdk sky130] [--params f.json ...]
+Standalone:  python 013_deviceGenerator.py <netlist> <seed> [--pdk sky130] [--pdk-root dir ...] [--params f.json ...]
              [--sym-mode balanced] [--drop-unknown] [--random-sizes]   JSON on stdout (debugging only)
 Pipeline:    run(netlist_path, seed, pdk, params_paths, sym_mode, drop_unknown, random_sizes)
              (pdk default gpdk090; random_sizes: gpdk090 only, pdk.json has no size ranges)
@@ -38,6 +38,7 @@ from netlist_blocks    import build_netlist_json, classify_nets, placement_confi
 from pdk_detect        import GPDK090
 import backend_gpdk090
 import backend_pdkjson
+import pcell
 
 # =============================================================================
 # 2. CONSTANTS
@@ -163,7 +164,9 @@ def main_standalone() -> None:
     parser = argparse.ArgumentParser(description="Generate placement JSON from a SPICE netlist (one pass)")
     parser.add_argument("netlist", help="Path to SPICE netlist")
     parser.add_argument("seed", type=int, help="Seed")
-    parser.add_argument("--pdk", default=GPDK090, help=f"{GPDK090} (default) or a folder under WorkDir/pdk/ (e.g. sky130)")
+    parser.add_argument("--pdk", default=GPDK090, help=f"{GPDK090} (default) or a <name>/pdk.json folder on the PDK search path (e.g. sky130)")
+    parser.add_argument("--pdk-root", action="append", default=[], dest="pdk_root",
+                        help="folder of <name>/pdk.json PDK folders, searched before WorkDir/pdk (repeatable)")
     parser.add_argument("--params", action="append", default=[],
                         help="JSON file of design parameter values (repeatable, later files win; pdk.json PDKs)")
     parser.add_argument("--sym-mode", default="balanced", choices=["matched", "balanced", "mirrored"],
@@ -173,6 +176,7 @@ def main_standalone() -> None:
     parser.add_argument("--random-sizes", action="store_true", dest="random_sizes",
                         help="random device sizes, equal within a group (gpdk090 only)")
     args = parser.parse_args()
+    pcell.set_pdk_roots(args.pdk_root)
     try:
         result = run(args.netlist, args.seed, args.pdk, params_paths=args.params, sym_mode=args.sym_mode,
                      drop_unknown=args.drop_unknown, random_sizes=args.random_sizes)

@@ -17,7 +17,9 @@ pdk.json "routing" layers, block pins also on their pin and label layers (net
 name), its outer-router blockage boxes on the spec's blockage_layer (viewing
 only, no mask layer). Nothing between blocks is routed.
 
-Usage:   .venv/bin/python WorkDir/pdk/export_gds.py <s*_py101_*.json> <out.gds> [--drc]
+Usage:   .venv/bin/python WorkDir/pdk/export_gds.py <s*_py101_*.json> <out.gds> [--drc] [--pdk-root dir ...]
+         (the PDK folder <name>/{characterize,pdk}.json: first on the search path of
+         lib/pcell, --pdk-root folders before WorkDir/pdk)
          (in this Python: the pip `klayout` module plus the PDK's PCell macro
          from $PDK_ROOT, which for sky130 needs gdsfactory; no KLayout program.
          --drc also runs every checker of the spec ($KLAYOUT or klayout on PATH)
@@ -30,6 +32,7 @@ Usage:   .venv/bin/python WorkDir/pdk/export_gds.py <s*_py101_*.json> <out.gds> 
 # =============================================================================
 from __future__ import annotations
 
+import argparse
 import json
 import logging
 import os
@@ -40,8 +43,10 @@ from pathlib import Path
 import pya                          # the pip `klayout` module
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # drc_tools, klayout_job, pdk_tree
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "lib"))   # pcell
 import drc_tools
 import klayout_job
+import pcell
 import pdk_tree
 
 # =============================================================================
@@ -49,9 +54,12 @@ import pdk_tree
 # =============================================================================
 DEBUG = False
 
-_PDK_DIR = Path(__file__).resolve().parent
 _COMPOSITE_ID_BASE = 10_000
 _ORIENT_CODE = {"R0": 0, "R180": 2}
+# Block orientation (lib/hier_placer, LEF/DEF) in its W x H footprint -> pya.DTrans
+# (rotation code, mirror about x first, shift in W, shift in H): MY x -> W - x,
+# MX y -> H - y, R180 both
+_ORIENT_TRANS = {"R0": (0, False, 0, 0), "MY": (2, True, 1, 0), "MX": (0, True, 0, 1), "R180": (2, False, 1, 1)}
 _MARGIN_UM = 0.5                    # a DRC marker this close to a block belongs to it
 
 # =============================================================================
@@ -190,6 +198,23 @@ def _placed_blocks(data: dict) -> dict:
     return best["placed_blocks"]
 
 
+def block_trans(variant: dict, mb: dict, orient: str) -> pya.DTrans:
+    """Block cell (unrotated frame) -> its place: the variant's 90° rotation, then the
+    orientation of a block inside an oriented child subckt (101 hierarchy), then main_bbox."""
+    if variant.get("rotation_deg", 0) == 90:
+        # 90° CW maps the unrotated frame (0..W0, 0..H0) to (0..H0, -W0..0); W0 = rotated height
+        h = variant["main_bbox"]["y_max"] if "main_bbox" in variant else variant["height_um"]
+        local = pya.DTrans(3, False, 0.0, h)
+    else:
+        local = pya.DTrans()
+    if orient not in _ORIENT_TRANS:
+        raise ValueError(f"orientation {orient} not supported (only {', '.join(_ORIENT_TRANS)})")
+    rot, mirror, fx, fy = _ORIENT_TRANS[orient]
+    w, h = mb["x_max"] - mb["x_min"], mb["y_max"] - mb["y_min"]
+    local = pya.DTrans(rot, mirror, fx * w, fy * h) * local
+    return pya.DTrans(mb["x_min"], mb["y_min"]) * local
+
+
 def build(data: dict, pdk: dict, text_layer: list, blockage_layer: list):
     """(layout, top cell, {block title: absolute DBox})."""
     ly = pya.Layout()
@@ -207,18 +232,10 @@ def build(data: dict, pdk: dict, text_layer: list, blockage_layer: list):
         variant, by_id, title = _variant_of(data, int(key), pb)
         cell = build_block(ly, cells, pdk, variant, by_id, f"B{key}_{title}", text_layer, blockage_layer)
         mb = pb["main_bbox"]
-        if variant.get("rotation_deg", 0) == 90:
-            # 90° CW maps the unrotated frame (0..W0, 0..H0) to (0..H0, -W0..0); W0 = rotated height
-            h = variant["main_bbox"]["y_max"] if "main_bbox" in variant else variant["height_um"]
-            local = pya.DTrans(3, False, 0.0, h)
-        else:
-            local = pya.DTrans()
-        orient = pb.get("orient", "R0")     # a block inside a mirrored child subckt (101 hierarchy)
-        if orient == "MY":                  # x -> W - x inside the block's footprint
-            local = pya.DTrans(2, True, mb["x_max"] - mb["x_min"], 0.0) * local
-        elif orient != "R0":
-            raise ValueError(f"block {key}: orientation {orient} not supported (only R0, MY)")
-        t = pya.DTrans(mb["x_min"], mb["y_min"]) * local
+        try:
+            t = block_trans(variant, mb, pb.get("orient", "R0"))
+        except ValueError as exc:
+            raise ValueError(f"block {key}: {exc}") from None
         top.insert(pya.DCellInstArray(cell.cell_index(), t))
         boxes[cell.name] = pya.DBox(mb["x_min"], mb["y_min"], mb["x_max"], mb["y_max"])
     for c in [c for c in ly.top_cells() if c.cell_index() != top.cell_index()]:
@@ -260,7 +277,9 @@ def export(placement_json: str, out_gds: str, drc: bool = False) -> dict | None:
     pdk_name = data.get("generation_params", {}).get("pdk")
     if not pdk_name:
         raise KeyError("export: placement JSON has no generation_params.pdk (not a --pdk run)")
-    pdk_dir = _PDK_DIR / pdk_name
+    pdk_dir = pcell.pdk_dirs().get(pdk_name)
+    if pdk_dir is None:
+        raise FileNotFoundError(f"export: no {pdk_name}/pdk.json in {', '.join(map(str, pcell.PDK_ROOTS))}")
     spec = pdk_tree.load(pdk_dir / "characterize.json")
     pdk = pdk_tree.load(pdk_dir / "pdk.json")
     klayout_job.pdk_env(spec["pdk"])
@@ -279,9 +298,14 @@ def export(placement_json: str, out_gds: str, drc: bool = False) -> dict | None:
 
 
 if __name__ == "__main__":
-    args = [a for a in sys.argv[1:] if a != "--drc"]
-    if len(args) != 2:
-        sys.exit("usage: export_gds.py <s*_py101_*.json> <out.gds> [--drc]")
-    rep = export(args[0], args[1], drc="--drc" in sys.argv)
+    parser = argparse.ArgumentParser(description="Export a py101 placement JSON to GDS")
+    parser.add_argument("placement_json")
+    parser.add_argument("out_gds")
+    parser.add_argument("--drc", action="store_true")
+    parser.add_argument("--pdk-root", action="append", default=[], dest="pdk_root",
+                        help="folder of <name>/pdk.json PDK folders, searched before WorkDir/pdk (repeatable)")
+    args = parser.parse_args()
+    pcell.set_pdk_roots(args.pdk_root)
+    rep = export(args.placement_json, args.out_gds, drc=args.drc)
     if rep is not None:
         logger.info("DRC: %s %s", "clean" if rep["clean"] else "VIOLATIONS", rep["summary"])

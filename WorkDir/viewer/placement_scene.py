@@ -677,15 +677,18 @@ class PlacementScene(QGraphicsScene):
             return {"slots": var.slots, "routing": var.routing, "detail": var.detail, "guard_ring": var.guard_ring,
                     "rotation_deg": var.rotation_deg, "width_um": var.bbox[2], "height_um": var.bbox[3]}
 
-        def draw(v: dict, x0: float, y0: float, mirror_axis: float | None = None) -> None:
-            if v.get("rotation_deg") == 90:     # 90° CW: (x, y) -> (y, W0 - x), W0 = height_um
-                w0 = v["height_um"]
-                place = lambda x, y, x0=x0, y0=y0, w0=w0: QPointF(x0 + y, self._sy(y0 + w0 - x))
-            else:
-                place = lambda x, y, x0=x0, y0=y0: QPointF(x0 + x, self._sy(y0 + y))
-            if mirror_axis is not None:         # MY block (mirrored child subckt): x -> x_min + x_max - x
-                unmirrored = place
-                place = lambda x, y, f=unmirrored, a=mirror_axis: (lambda p: QPointF(a - p.x(), p.y()))(f(x, y))
+        def draw(v: dict, x0: float, y0: float, orient: str = "R0", bbox: tuple = ()) -> None:
+            w0 = v["height_um"] if v.get("rotation_deg") == 90 else None   # 90° CW: (x, y) -> (y, W0 - x)
+            flip_x, flip_y = orient in ("MY", "R180"), orient in ("MX", "R180")
+
+            def place(x: float, y: float) -> QPointF:
+                jx, jy = (x0 + y, y0 + w0 - x) if w0 is not None else (x0 + x, y0 + y)
+                if flip_x:                      # block in an oriented child subckt: x -> x_min + x_max - x
+                    jx = bbox[0] + bbox[2] - jx
+                if flip_y:                      # y -> y_min + y_max - y
+                    jy = bbox[1] + bbox[3] - jy
+                return QPointF(jx, self._sy(jy))
+
             items = block_detail.draw_variant(self, v, names, place, mode, device_labels=False)
             for item in items:
                 item.setZValue(5)
@@ -693,7 +696,6 @@ class PlacementScene(QGraphicsScene):
 
         for bid, pb in pr.placed_blocks.items():
             x0, y0 = pb.main_bbox[0], pb.main_bbox[1]
-            axis = pb.main_bbox[0] + pb.main_bbox[2] if pb.orient == "MY" else None
             if pb.is_composite:
                 g = groups.get(pb.group_id) or {}
                 mv = g.get("matching_variants") or []
@@ -708,18 +710,18 @@ class PlacementScene(QGraphicsScene):
                     if None in members:
                         continue
                     for mv_ in members:
-                        draw(mv_, x0, y0, axis)
+                        draw(mv_, x0, y0, pb.orient, pb.main_bbox)
                         x0 += mv_["width_um"]
                 else:
                     if pb.routing:                  # pins chosen after placement, unused trunk ends cut
                         v = {**v, "routing": pb.routing}
                     # unrouted structure (block_router failed): slots only
-                    draw(v, x0, y0, axis)
+                    draw(v, x0, y0, pb.orient, pb.main_bbox)
             else:
                 v = plain(bid)
                 if v is None or not block_detail.has_detail(v):
                     continue
-                draw(v, x0, y0, axis)
+                draw(v, x0, y0, pb.orient, pb.main_bbox)
             self._detailed.add(bid)
             for item, _ in self._sub_items.get(bid, []):
                 item.setVisible(False)

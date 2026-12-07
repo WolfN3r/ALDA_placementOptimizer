@@ -7,7 +7,7 @@ detect(models, pdk_root, pdk="")     -> (pdk name, report), ValueError if no sin
 check_blocks(data, models, drop)     -> ValueError on `error` blocks, or (drop) a warning
                                         and data["dropped_devices"]
 
-A PDK is every WorkDir/pdk/<name>/pdk.json (its `devices`) plus gpdk090, the default,
+A PDK is every <root>/<name>/pdk.json of the search path (its `devices`) plus gpdk090, the default,
 matched by lib/backend_gpdk090's model tables. Models are read as it reads them: an M line's model is
 its 6th token, other lines take the last positional token, a token naming a .subckt
 of the file is a call; an R/C line that is no call is a gpdk090 passive.
@@ -20,7 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from log_setup import get_logger
-from pcell import pdk_tree
+from pcell import pdk_dirs, pdk_tree
 from backend_gpdk090 import _CAPACITOR_MODELS, _MODEL_MAP, _RESISTOR_MODELS
 from spice_parser import _logical_lines, _read_subckts
 
@@ -63,12 +63,15 @@ def models_in(path) -> dict:
     return models
 
 
-def detect(models: dict, pdk_root: Path, pdk: str = "") -> tuple:
+def detect(models: dict, pdk_root, pdk: str = "") -> tuple:
+    """pdk_root: one folder or a search path (list, first folder wins per name)."""
+    roots = [pdk_root] if isinstance(pdk_root, (str, Path)) else pdk_root
     known = {GPDK090: _gpdk090_models()}
-    for f in sorted(Path(pdk_root).glob("*/pdk.json")):
-        known[f.parent.name] = {m.lower() for m in pdk_tree.load(f)["devices"]}
+    for name, folder in pdk_dirs(roots).items():
+        known[name] = {m.lower() for m in pdk_tree.load(folder / "pdk.json")["devices"]}
     if pdk and pdk not in known:
-        raise ValueError(f"--pdk {pdk}: no folder {Path(pdk_root) / pdk}; PDKs: {', '.join(known)}")
+        raise ValueError(f"--pdk {pdk}: no folder {pdk}/pdk.json in {', '.join(map(str, roots))}; "
+                         f"PDKs: {', '.join(known)}")
 
     if pdk:
         fits = [pdk]
