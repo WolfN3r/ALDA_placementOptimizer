@@ -33,14 +33,16 @@ Output:  <pdk_dir>/pdk.json
 Both are compact trees (pdk_tree.py: families, @refs), read with pdk_tree.load;
 pdk.json is written through pdk_tree.compress, which checks it expands back.
 Usage:   .venv/bin/python WorkDir/pdk/characterize_pdk.py WorkDir/pdk/sky130A/characterize.json
-             [--checker decks|rules] [--models all|netlist --netlist <file.sp>]
+             [--checker auto|decks|rules] [--models all|netlist --netlist <file.sp>] [--log [file]]
          (--models netlist: only the netlist's models (+ their classes' DRC samples, rings,
          structure pairs) that <pdk_dir>/pdk.json does not hold yet are measured and appended
          to it; refused when its _generated.key (sha256 of characterize.json, the decks and the
          PCell macro) differs from the current one)
-         (--checker rules: the decks are recorded once as rule tables (drc_rules) and checked
-         in this Python instead of one klayout run per chunk; rules it cannot evaluate are
-         logged and not checked)
+         (--checker auto (default): every deck that records as a rule table (drc_rules: a
+         readable KLayout deck) is checked in this Python instead of one klayout run per chunk,
+         the others run as programs; rules a table cannot evaluate are logged and not checked
+         in the scans. decks: all run as programs; rules: all recorded or an error. The verify
+         pass always runs the real decks, so the final minima see every rule)
          (PCells in this Python: the pip `klayout` module plus the PDK's PCell
          macro from $PDK_ROOT; footprint fits in child processes of the same
          Python (--fit); the DRC checkers run as programs ($KLAYOUT or klayout
@@ -65,6 +67,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import xml.etree.ElementTree as ET
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
@@ -88,7 +91,8 @@ import run_log
 DEBUG = False
 
 _WORK_DIR       = ""             # the run's temp work dir, set by main()
-_RULES          = None           # --checker rules: drc_rules.split rules of every deck, set by main()
+_RULES: list    = []             # rules checked in this Python (drc_rules), set by main() (--checker)
+_DECKS          = None           # decks run as klayout programs; None = all of container.drc
 _COARSE_STEP    = 0.05      # µm, first DRC pass; the second pass refines to the PDK grid
 _SLOT_PITCH     = 40.0      # µm between fixtures, at least; larger fixtures get their size + _SLOT_CLEAR
 _SLOT_CLEAR     = 15.0      # µm between neighbouring fixtures > every rule interaction range (dnwell 6.3)
@@ -759,8 +763,9 @@ def phase2_scans(lab: Lab) -> dict:
 
 # --- 4c. DRC passes ------------------------------------------------------------
 
-def _chunk_gds(lab: Lab, cells: list, tag: str, pitch: float) -> dict:
-    """cells on a slot grid in one flat GDS: {gds, top, width, ncol, regions}."""
+def _chunk_gds(lab: Lab, cells: list, tag: str, pitch: float, write: bool) -> dict:
+    """cells on a slot grid in one flat layout (written as GDS if write): {gds, top, width, ncol,
+    regions, ly, cell}."""
     ncol = max(1, math.ceil(math.sqrt(len(cells))))
     out_ly = pya.Layout()
     out_ly.dbu = lab.ly.dbu
@@ -775,14 +780,15 @@ def _chunk_gds(lab: Lab, cells: list, tag: str, pitch: float) -> dict:
         regions.append(src.dbbox().moved(x, y).enlarged(_SLOT_MARGIN, _SLOT_MARGIN))
     top.flatten(True)
     gds = f"{_WORK_DIR}/{tag}.gds"
-    if _RULES is None:
+    if write:
         out_ly.write(gds)
     return {"gds": gds, "top": top.name, "width": top.dbbox().width(), "ncol": ncol, "regions": regions,
             "ly": out_ly, "cell": top}
 
 
-def run_drc(lab: Lab, cells: list, tag: str) -> list:
-    """Place cells on a slot grid, run every checker in spec['container']['drc'],
+def run_drc(lab: Lab, cells: list, tag: str, real: bool = False) -> list:
+    """Place cells on a slot grid, check them with _RULES (in this Python) and _DECKS (klayout
+    runs; real: every deck of spec['container']['drc'] as a program, no rules),
     return the set of violated rule names per cell (same order as `cells`),
     without the intrinsic rules of the models in that cell (a rule one PDK cell
     breaks on its own must still count for every other model). Large passes are split into chunk
@@ -795,26 +801,26 @@ def run_drc(lab: Lab, cells: list, tag: str) -> list:
     k = max(1, math.ceil(len(cells) / _DRC_MAX_CHUNK), min(par, len(cells) // _DRC_MIN_CHUNK))
     parts = [list(range(len(cells)))[j * len(cells) // k:(j + 1) * len(cells) // k] for j in range(k)]
     tags = [tag] if k == 1 else [f"{tag}_c{j}" for j in range(k)]
+    rules = [] if real else _RULES
+    checkers = lab.spec["container"]["drc"] if real or _DECKS is None else _DECKS
     pack = _Progress(f"{tag}_pack", k)
     chunks = []
     for idx, t in zip(parts, tags):
-        chunks.append(_chunk_gds(lab, [cells[i] for i in idx], t, pitch))
+        chunks.append(_chunk_gds(lab, [cells[i] for i in idx], t, pitch, write=bool(checkers)))
         pack.step()
 
     t0 = time.time()
-    checkers = lab.spec["container"]["drc"]
     prog = _Progress(tag, k)
 
     def check(ch_tag):
         ch, t, c0 = *ch_tag, time.time()
-        if _RULES is not None:
-            mk = [(f"klayout:{m[0]}", *m[1:]) for m in drc_rules.markers(_RULES, ch["ly"], ch["cell"])]
-        else:
-            mk = drc_tools.all_markers(checkers, ch["gds"], ch["top"], t, _WORK_DIR)
+        mk = [(f"klayout:{m[0]}", *m[1:]) for m in drc_rules.markers(rules, ch["ly"], ch["cell"])]
+        if checkers:
+            mk += drc_tools.all_markers(checkers, ch["gds"], ch["top"], t, _WORK_DIR)
         prog.step(chunk_s=round(time.time() - c0, 1), fixtures=len(ch["regions"]))
         return mk
 
-    if _RULES is not None:
+    if not checkers:
         markers = [check(ct) for ct in zip(chunks, tags)]
     else:
         with ThreadPoolExecutor(max_workers=min(par, k)) as ex:      # threads only wait on klayout processes
@@ -980,7 +986,7 @@ def verify(lab: Lab, pdk: dict) -> dict:
         jobs.append((f"block_gap/{key}", fx_struct_gap(lab, *key.split("|"), g["min"], edge=True)))
     if not jobs:
         return {}
-    fails = run_drc(lab, [c for _, c in jobs], "verify")
+    fails = run_drc(lab, [c for _, c in jobs], "verify", real=True)     # the real decks check the minima
     return {k: (sorted(f) if f else "clean") for (k, _), f in zip(jobs, fails)}
 
 
@@ -1209,15 +1215,33 @@ def main_fit_worker(spec_path: str, model: str, out_path: str) -> None:
         json.dump(fit, f)
 
 
-def record_rules(checkers: list) -> list:
-    """drc_rules of every deck in the spec's container.drc; skipped rules are logged."""
-    rules = []
+def record_rules(checkers: list, required: bool) -> tuple:
+    """(rules checked in this Python, decks left to run as programs) of the spec's container.drc.
+    A KLayout deck that records into a non-empty table is checked in-process (its skipped rules
+    are logged; verify still runs the real deck); any other deck (not KLayout, unreadable or
+    encrypted, recording fails or gives nothing) runs as a program, or raises when required
+    (--checker rules)."""
+    rules, decks = [], []
     for chk in checkers:
-        ok, skipped = drc_rules.split(drc_rules.record(chk["deck"], chk["vars"]))
-        logger.info("rules of %s: %d checked, %d skipped: %s", Path(os.path.expandvars(chk["deck"])).name,
-                    len(ok), len(skipped), sorted({r["rule"] for r in skipped}))
+        name = Path(os.path.expandvars(chk["deck"])).name
+        try:
+            if chk["tool"] != "klayout":
+                raise ValueError(f"tool {chk['tool']!r} is not klayout")
+            rows = drc_rules.record(chk["deck"], chk["vars"])
+            if not rows:
+                raise ValueError("the recorded table is empty")
+        except (ValueError, OSError, UnicodeDecodeError, ET.ParseError, json.JSONDecodeError,
+                subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+            if required:
+                raise
+            logger.warning("deck %s runs as a program (not recordable: %s)", name, exc)
+            decks.append(chk)
+            continue
+        ok, skipped = drc_rules.split(rows)
+        logger.info("rules of %s: %d checked, %d skipped: %s", name, len(ok), len(skipped),
+                    sorted({r["rule"] for r in skipped}))
         rules += ok
-    return rules
+    return rules, decks
 
 
 def main() -> None:
@@ -1226,7 +1250,10 @@ def main() -> None:
         return
     ap = argparse.ArgumentParser(description="Characterise a PDK's PCells into pdk.json.")
     ap.add_argument("spec", help="<pdk_dir>/characterize.json")
-    ap.add_argument("--checker", choices=("decks", "rules"), default="decks")
+    ap.add_argument("--checker", choices=("auto", "decks", "rules"), default="auto",
+                    help="auto: every recordable KLayout deck checked in this Python (drc_rules), the "
+                         "others run as programs; decks: all run as programs; rules: all recorded "
+                         "(error if one cannot be). verify always runs the real decks")
     ap.add_argument("--models", choices=("all", "netlist"), default="all",
                     help="all: measure everything, write a new pdk.json; netlist: only what --netlist "
                          "needs and <pdk_dir>/pdk.json lacks, appended to it")
@@ -1254,7 +1281,7 @@ def main() -> None:
 
 
 def _main(args) -> None:
-    global _WORK_DIR, _RULES
+    global _WORK_DIR, _RULES, _DECKS
     t0 = time.time()
     spec_path = Path(args.spec).resolve()
     spec = pdk_tree.load(spec_path)
@@ -1272,8 +1299,8 @@ def _main(args) -> None:
     run_log.event("run_start", spec=str(spec_path), pdk=spec["pdk"], models=args.models, netlist=args.netlist,
                   checker=args.checker, appends_to=str(spec_path.parent / "pdk.json") if old else None)
     klayout_job.load_pcells(spec["container"]["pcell_macro"])
-    if args.checker == "rules":
-        _RULES = record_rules(spec["container"]["drc"])
+    if args.checker != "decks":
+        _RULES, _DECKS = record_rules(spec["container"]["drc"], required=args.checker == "rules")
     _WORK_DIR = tempfile.mkdtemp(prefix="alda_char_")
     logger.info("work dir %s", _WORK_DIR)
     characterize_file(spec_path, f"{_WORK_DIR}/pdk.json", models, old, key)
