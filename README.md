@@ -16,10 +16,12 @@ python -m venv .venv
 # Linux / macOS
 source .venv/bin/activate
 
-pip install -r requirements.txt
+pip install -r requirements.txt             # engine
+pip install -r requirements-viewer.txt      # optional: the PyQt6 viewer (includes the engine)
+pip install -r requirements-gurobi.txt      # optional: Gurobi as ILP solver
 ```
 
-Python 3.13 (the version this project is developed and tested on; the code uses 3.10+ syntax such as `str | None`). The ILP-based optimizers run on HiGHS (open source, `highspy`) or Gurobi (free academic licence); both are installed via `requirements.txt`. `main.py --solver auto` (default) uses Gurobi when its licence is valid and HiGHS otherwise, so the ILP also runs without a Gurobi licence; `--solver highs|gurobi` forces one, `--solver-preset fast|balanced|precise` sets time limit, gap and warmups.
+Python 3.11–3.13 (3.13 is the version this project is developed and tested on; `gdsfactory`, needed by the sky130 PCells, supports 3.11–3.13). The ILP-based optimizers run on HiGHS (open source, `highspy`, in `requirements.txt`) or Gurobi (free academic licence, `requirements-gurobi.txt`). `main.py --solver auto` (default) uses Gurobi when its licence is valid and HiGHS otherwise, so the ILP also runs without a Gurobi licence; `--solver highs|gurobi` forces one, `--solver-preset fast|balanced|precise` sets time limit, gap and warmups.
 
 ### Native kernels (optional, Rust)
 

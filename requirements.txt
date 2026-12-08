@@ -1,7 +1,4 @@
-gdspy==1.6.13
-gdstk==1.0.0
-gurobipy==13.0.2
 highspy==1.16.1
-PyQt6==6.11.0
-pyqt6_sip==13.11.1
-matplotlib==3.11.0
+numpy==2.5.1
+klayout==0.30.14     # pya: PCells, GDS export, DRC rule tables (WorkDir/pdk)
+gdsfactory==9.51.0   # needed by the sky130 PCell library
