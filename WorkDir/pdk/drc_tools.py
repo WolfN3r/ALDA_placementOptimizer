@@ -22,10 +22,28 @@ DRC_TIMEOUT_S = 3600
 # ALGORITHM
 # =============================================================================
 
+def deck_text(chk: dict) -> str:
+    """The deck file's text with chk's patch ([[old, new], ...]) applied; each old must occur
+    exactly once, so a changed PDK deck fails here instead of silently losing a patch."""
+    path = os.path.expandvars(chk["deck"])
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    for old, new in chk.get("patch", []):
+        if text.count(old) != 1:
+            raise ValueError(f"{path}: patch text {old!r} found {text.count(old)} times, expected once")
+        text = text.replace(old, new)
+    return text
+
+
 def klayout_markers(chk: dict, gds: str, top: str, tag: str, workdir: str) -> list:
-    """Markers from a KLayout deck (chk: deck, vars)."""
+    """Markers from a KLayout deck (chk: deck, vars, optional patch)."""
     rpt = f"{workdir}/{tag}_klayout.xml"
-    cmd = [klayout_job.klayout_bin(), "-b", "-r", os.path.expandvars(chk["deck"]),
+    deck = os.path.expandvars(chk["deck"])
+    if chk.get("patch"):
+        deck = f"{workdir}/{tag}_{os.path.basename(deck)}"
+        with open(deck, "w", encoding="utf-8") as f:
+            f.write(deck_text(chk))
+    cmd = [klayout_job.klayout_bin(), "-b", "-r", deck,
            "-rd", f"input={gds}", "-rd", f"report={rpt}", "-rd", f"top_cell={top}"]
     for k, v in chk["vars"].items():
         cmd += ["-rd", f"{k}={v}"]

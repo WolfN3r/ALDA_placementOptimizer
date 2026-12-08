@@ -2,7 +2,7 @@
 KLayout DRC decks as rule tables, checked in this Python (pya) instead of a klayout process
 (characterize_pdk.py --checker rules).
 
-record(deck, vars): runs drc_record.drc in `klayout -b` on an empty layout; every output of
+record(deck, vars, patch): runs drc_record.drc in `klayout -b` on an empty layout; every output of
 the deck becomes one row
   {"rule", "check", "layer": tree, "other": tree | None, "value": float | None, "metric": str | None}
 A row whose output is a check straight away (width, space, separation, enclosing, isolated,
@@ -16,7 +16,6 @@ drc_tools.klayout_markers; violations(...) = their rule names.
 Numbers: a float is µm, an int database units (KLayout DRC convention).
 """
 import json
-import os
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
@@ -24,6 +23,7 @@ from pathlib import Path
 
 import pya
 
+import drc_tools
 import klayout_job
 
 # =============================================================================
@@ -48,21 +48,23 @@ _PAIR_CHECKS = ("separation", "enclosing", "enclosed", "overlap")
 # ALGORITHM
 # =============================================================================
 
-def _ruby_text(deck: str) -> str:
-    """The deck's Ruby: a .lydrc is a KLayout macro (XML) with the script in <text>."""
+def _ruby_text(deck: str, patch) -> str:
+    """The deck's Ruby (patched, drc_tools.deck_text): a .lydrc is a KLayout macro (XML) with the
+    script in <text>."""
+    text = drc_tools.deck_text({"deck": deck, "patch": patch})
     if deck.endswith(".lydrc"):
-        return ET.parse(deck).getroot().findtext("text")
-    return Path(deck).read_text(encoding="utf-8")
+        return ET.fromstring(text).findtext("text")
+    return text
 
 
-def record(deck: str, vars: dict) -> list:
+def record(deck: str, vars: dict, patch=()) -> list:
     """Rule table of one deck (see module docstring)."""
     with tempfile.TemporaryDirectory(prefix="alda_drc_rec_") as tmp:
         ly = pya.Layout()
         ly.create_cell("TOP")
         ly.write(f"{tmp}/empty.gds")
         script = f"{tmp}/deck.drc"
-        Path(script).write_text(_ruby_text(os.path.expandvars(deck)), encoding="utf-8")
+        Path(script).write_text(_ruby_text(deck, patch), encoding="utf-8")
         cmd = [klayout_job.klayout_bin(), "-b", "-rd", f"input={tmp}/empty.gds", "-rd", "top_cell=TOP",
                "-rd", f"report={tmp}/report.xml", "-rd", f"deck={script}", "-rd", f"table={tmp}/table.json"]
         for k, v in vars.items():

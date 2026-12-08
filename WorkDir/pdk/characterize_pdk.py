@@ -1230,7 +1230,7 @@ def record_rules(checkers: list, required: bool) -> tuple:
         try:
             if chk["tool"] != "klayout":
                 raise ValueError(f"tool {chk['tool']!r} is not klayout")
-            rows = drc_rules.record(chk["deck"], chk["vars"])
+            rows = drc_rules.record(chk["deck"], chk["vars"], chk.get("patch", []))
             if not rows:
                 raise ValueError("the recorded table is empty")
         except (ValueError, OSError, UnicodeDecodeError, ET.ParseError, json.JSONDecodeError,

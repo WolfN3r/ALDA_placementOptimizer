@@ -38,8 +38,9 @@
       "drc": [
         {"tool": "klayout", "deck": "$PDK_ROOT/$PDK/libs.tech/klayout/drc/sky130A_mr.drc",
          "vars": {"feol": "true", "beol": "true", "offgrid": "true"}},
-        {"tool": "klayout", "deck": "$PDK_ROOT/$PDK/libs.tech/klayout/drc/sky130A_feol_on.lydrc", "vars": {},
-         "_comment": "Full old deck (licon.7/12/15, difftap.8-11, poly.9, capm.11). Not shipped: a copy of sky130A.lydrc with FEOL = true and source($input, $top_cell), made by hand in the container (2026-11-06, same as designs/klayout/pymacros/full_drc.py). Re-create after a new container."}
+        {"tool": "klayout", "deck": "$PDK_ROOT/$PDK/libs.tech/klayout/drc/sky130A.lydrc", "vars": {},
+         "patch": [["FEOL    = false", "FEOL    = true"], ["source($input)", "source($input, $top_cell)"]],
+         "_comment": "Full old deck (licon.7/12/15, difftap.8-11, poly.9, capm.11), as shipped with the PDK; patch (applied to a temporary copy at run time, each old text must occur once): front-end rules on, and the top cell from $top_cell (was a hand-made sky130A_feol_on.lydrc until 2026-12-08)."}
       ]
     },
     "_comment_drc_ignore": "Rules evaluated over the whole layout, not per fixture, ignored in every scan: vpp.5a/b/c = max met3/met4/met5 density inside vpp, computed against the total vpp area of the GDS (sky130A.lydrc lines 406-408), so they fire with any other vpp fixture in the same file (2026-11-10).",

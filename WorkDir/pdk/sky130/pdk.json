@@ -37,11 +37,6 @@
       "footprint": {"w": {"1": 22.53}, "h": {"1": 23.09}, "x0": {"1": -0.02}, "y0": {"1": -0.02}},
       "pins": "@pins"
     },
-    "cap_vpp_11p5x11p7_l1m1m2m3m4_shieldm5_top": {
-      "terminals": ["c0", "c1", "m5", "sub"],
-      "footprint": {"w": {"1": 22.49}, "h": {"1": 23.05}},
-      "pins": "@pins"
-    },
     "scans": {
       "clearance": {
         "left": {
@@ -61,7 +56,24 @@
           "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
         }
       },
-      "gap": {"x": {"pass_intervals": [[-0.19, 2.0]], "limited_by": ["klayout:poly.2"]}, "y": "@y"}
+      "gap": {
+        "x": {"pass_intervals": [[-0.73, -0.56], [-0.19, 2.0]], "limited_by": ["klayout:poly.2"]},
+        "y": "@y"
+      }
+    },
+    "cap_vpp_11p5x11p7_l1m1m2m3m4_shieldm5_top": {
+      "terminals": ["c0", "c1", "m5", "sub"],
+      "footprint": {"w": {"1": 22.49}, "h": {"1": 23.05}},
+      "pins": "@pins"
+    },
+    "res_high_po_1p41.scans": {
+      "clearance": {
+        "left": {"pass_intervals": [[0.415, 2.0]], "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]},
+        "right": {"pass_intervals": [[0.415, 2.0]], "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]},
+        "bottom": {"pass_intervals": [[0.415, 2.0]], "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]},
+        "top": {"pass_intervals": [[0.415, 2.0]], "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]}
+      },
+      "gap": "@gap"
     },
     "pins": {
       "c0": {
@@ -86,15 +98,6 @@
       "m5": "@m5",
       "sub": "@sub"
     },
-    "res_high_po_1p41.scans": {
-      "clearance": {
-        "left": {"pass_intervals": [[0.415, 2.0]], "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]},
-        "right": {"pass_intervals": [[0.415, 2.0]], "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]},
-        "bottom": {"pass_intervals": [[0.415, 2.0]], "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]},
-        "top": {"pass_intervals": [[0.415, 2.0]], "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]}
-      },
-      "gap": "@gap"
-    },
     "nfet_03v3_nvt.scans": {
       "clearance": {
         "left": {"pass_intervals": [[-0.1, 2.0]]},
@@ -103,13 +106,13 @@
         "top": {"pass_intervals": [[-0.095, 2.0]]}
       },
       "gap": {
-        "x": {"pass_intervals": [[-0.44, 2.0]], "limited_by": ["klayout:hvdifftap.15a"]},
+        "x": {"pass_intervals": [[-1.0, -0.87], [-0.44, 2.0]], "limited_by": ["klayout:hvdifftap.15a"]},
         "y": {
           "r0_r0": {"pass_intervals": [[-0.05, 2.0]], "limited_by": ["klayout:hvntm.2"]},
           "r0_r180": {"pass_intervals": [[-0.1, 2.0]]},
           "m0_r0": {"pass_intervals": [[-0.83, -0.77], [0.3, 2.0]], "limited_by": ["klayout:hvntm.2"]}
         },
-        "x_routed": {"pass_intervals": [[-0.44, 2.0]], "limited_by": ["klayout:hvdifftap.15a"]}
+        "x_routed": {"pass_intervals": [[-1.0, -0.89], [-0.44, 2.0]], "limited_by": ["klayout:hvdifftap.15a"]}
       }
     },
     "ndiode.pins": {
@@ -148,6 +151,10 @@
       "footprint": {"w": {"1": 11.45}, "h": {"1": 24.31}, "x0": {"1": -0.02}, "y0": {"1": -0.02}},
       "pins": "@cap_vpp_11p5x11p7_l1m1m2m3m4_shieldpom5_x9.pins"
     },
+    "gap": {
+      "x": {"pass_intervals": [[-0.73, -0.56], [-0.19, 2.0]], "limited_by": ["klayout:poly.2"]},
+      "y": "@gap.y"
+    },
     "cap_vpp_11p5x11p7_m1m2m3m4_shieldl1m5": {
       "terminals": ["c0", "c1", "b", "m5"],
       "footprint": {"w": {"1": 11.41}, "h": {"1": 11.69}},
@@ -165,7 +172,16 @@
       "bottom": {"pass_intervals": [[0.085, 2.0]], "limited_by": ["klayout:difftap.3"]},
       "top": {"pass_intervals": [[0.085, 2.0]], "limited_by": ["klayout:difftap.3"]}
     },
-    "gap": {"x": {"pass_intervals": [[-0.19, 2.0]], "limited_by": ["klayout:poly.2"]}, "y": "@gap.y"},
+    "y": {
+      "r0_r0": {"pass_intervals": [[-0.765, -0.595], [0.84, 2.0]], "limited_by": ["klayout:urpm.2"]},
+      "r0_r180": {"pass_intervals": [[-0.76, -0.59], [0.84, 2.0]], "limited_by": ["klayout:urpm.2"]},
+      "m0_r0": {"pass_intervals": [[-0.77, -0.6], [0.84, 2.0]], "limited_by": ["klayout:urpm.2"]}
+    },
+    "gap.y": {
+      "r0_r0": {"pass_intervals": [[-0.765, -0.595], [0.84, 2.0]], "limited_by": ["klayout:rpm.2"]},
+      "r0_r180": {"pass_intervals": [[-0.76, -0.59], [0.84, 2.0]], "limited_by": ["klayout:rpm.2"]},
+      "m0_r0": {"pass_intervals": [[-0.77, -0.6], [0.84, 2.0]], "limited_by": ["klayout:rpm.2"]}
+    },
     "cap_vpp_11p5x11p7_l1m1m2m3m4_shieldpom5_x9.pins": {
       "c0": {"rects": [[4.83, 11.475, 4.985, 11.62], [5.095, 11.37, 5.245, 11.51]]},
       "c1": {"layer": "@met2.pin", "rects": [[5.605, 11.235, 5.815, 11.49]]},
@@ -203,16 +219,6 @@
       "klayout:psdm_OFFGRID",
       "klayout:tap_OFFGRID"
     ],
-    "y": {
-      "r0_r0": {"pass_intervals": [[0.84, 2.0]], "limited_by": ["klayout:urpm.2"]},
-      "r0_r180": {"pass_intervals": [[0.84, 2.0]], "limited_by": ["klayout:urpm.2"]},
-      "m0_r0": {"pass_intervals": [[0.84, 2.0]], "limited_by": ["klayout:urpm.2"]}
-    },
-    "gap.y": {
-      "r0_r0": {"pass_intervals": [[0.84, 2.0]], "limited_by": ["klayout:rpm.2"]},
-      "r0_r180": {"pass_intervals": [[0.84, 2.0]], "limited_by": ["klayout:rpm.2"]},
-      "m0_r0": {"pass_intervals": [[0.84, 2.0]], "limited_by": ["klayout:rpm.2"]}
-    },
     "scans.clearance#2": {
       "left": {"limited_by": ["klayout:difftap.3"]},
       "right": {"limited_by": ["klayout:difftap.3"]},
@@ -283,7 +289,12 @@
     "area/(perim/4+sqrt(max(p": "area/(perim/4+sqrt(max(perim*perim/16-area,0)))",
     "perim/4+sqrt(max(perim*p": "perim/4+sqrt(max(perim*perim/16-area,0))"
   },
-  "_generated": {"by": "characterize_pdk.py", "spec": "characterize.json", "date": "2026-12-07 15:31"},
+  "_generated": {
+    "by": "characterize_pdk.py",
+    "spec": "characterize.json",
+    "date": "2026-12-08 22:34",
+    "key": "acc627ffbecf8c99b4caf561a7902904c44e55bea8dcce32d6c6c08cee5450f9"
+  },
   "pdk": "sky130A",
   "library": "skywater130",
   "technology": null,
@@ -377,17 +388,17 @@
             "scans": {
               "clearance": "@scans.clearance#4",
               "gap": {
-                "x": {"pass_intervals": [[-0.55, -0.55], [0.02, 2.0]], "limited_by": ["klayout:difftap.3"]},
+                "x": {"pass_intervals": [[-0.56, -0.38], [0.02, 2.0]], "limited_by": ["klayout:difftap.3"]},
                 "y": {
                   "r0_r0": {"pass_intervals": [[-0.11, -0.02], [0.19, 2.0]], "limited_by": ["klayout:poly.2"]},
-                  "r0_r180": {"pass_intervals": [[0.27, 2.0]]},
+                  "r0_r180": {"pass_intervals": [[-0.46, -0.2], [0.27, 2.0]]},
                   "m0_r0": {
-                    "pass_intervals": [[-0.46, -0.4], [0.23, 2.0]],
+                    "pass_intervals": [[-0.96, -0.79], [-0.46, -0.4], [0.23, 2.0]],
                     "limited_by": ["klayout:n/psdm.1", "klayout:nsdm.1"]
                   }
                 },
                 "x_routed": {
-                  "pass_intervals": [[-0.55, -0.55], [0.02, 2.0]],
+                  "pass_intervals": [[-0.56, -0.4], [0.02, 2.0]],
                   "limited_by": ["klayout:difftap.3"]
                 }
               }
@@ -412,14 +423,17 @@
             "scans": {
               "clearance": "@scans.clearance#4",
               "gap": {
-                "x": {"pass_intervals": [[-0.55, -0.55], [0.02, 2.0]], "limited_by": ["klayout:difftap.3"]},
+                "x": {"pass_intervals": [[-0.56, -0.38], [0.02, 2.0]], "limited_by": ["klayout:difftap.3"]},
                 "y": {
                   "r0_r0": {"pass_intervals": [[0.19, 2.0]], "limited_by": ["klayout:poly.2"]},
-                  "r0_r180": {"pass_intervals": [[0.27, 2.0]]},
-                  "m0_r0": {"pass_intervals": [[-0.46, -0.4], [0.34, 2.0]], "limited_by": ["klayout:lvtn.2"]}
+                  "r0_r180": {"pass_intervals": [[-0.36, -0.2], [0.27, 2.0]]},
+                  "m0_r0": {
+                    "pass_intervals": [[-0.96, -0.79], [-0.46, -0.4], [0.34, 2.0]],
+                    "limited_by": ["klayout:lvtn.2"]
+                  }
                 },
                 "x_routed": {
-                  "pass_intervals": [[-0.55, -0.55], [0.02, 2.0]],
+                  "pass_intervals": [[-0.56, -0.4], [0.02, 2.0]],
                   "limited_by": ["klayout:difftap.3"]
                 }
               }
@@ -554,16 +568,19 @@
             "scans": {
               "clearance": "@scans.clearance#3",
               "gap": {
-                "x": {"pass_intervals": [[-0.34, 2.0]], "limited_by": ["klayout:difftap.3"]},
+                "x": {"pass_intervals": [[-0.92, -0.74], [-0.34, 2.0]], "limited_by": ["klayout:difftap.3"]},
                 "y": {
                   "r0_r0": {"pass_intervals": [[-0.47, -0.38], [-0.17, 2.0]]},
-                  "r0_r180": {"pass_intervals": [[-0.09, 2.0]]},
+                  "r0_r180": {"pass_intervals": [[-0.82, -0.56], [-0.09, 2.0]]},
                   "m0_r0": {
                     "pass_intervals": [[-0.82, -0.76], [-0.13, 2.0]],
                     "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
                   }
                 },
-                "x_routed": {"pass_intervals": [[-0.34, 2.0]], "limited_by": ["klayout:difftap.3"]}
+                "x_routed": {
+                  "pass_intervals": [[-0.92, -0.76], [-0.34, 2.0]],
+                  "limited_by": ["klayout:difftap.3"]
+                }
               }
             }
           }
@@ -587,16 +604,19 @@
             "scans": {
               "clearance": "@scans.clearance#3",
               "gap": {
-                "x": {"pass_intervals": [[-0.34, 2.0]], "limited_by": ["klayout:difftap.3"]},
+                "x": {"pass_intervals": [[-0.92, -0.74], [-0.34, 2.0]], "limited_by": ["klayout:difftap.3"]},
                 "y": {
                   "r0_r0": {"pass_intervals": [[-0.17, 2.0]]},
-                  "r0_r180": {"pass_intervals": [[-0.09, 2.0]]},
+                  "r0_r180": {"pass_intervals": [[-0.72, -0.56], [-0.09, 2.0]]},
                   "m0_r0": {
                     "pass_intervals": [[-0.82, -0.76], [-0.02, 2.0]],
                     "limited_by": ["klayout:lvtn.2"]
                   }
                 },
-                "x_routed": {"pass_intervals": [[-0.34, 2.0]], "limited_by": ["klayout:difftap.3"]}
+                "x_routed": {
+                  "pass_intervals": [[-0.92, -0.76], [-0.34, 2.0]],
+                  "limited_by": ["klayout:difftap.3"]
+                }
               }
             }
           }
@@ -620,16 +640,19 @@
             "scans": {
               "clearance": "@scans.clearance#3",
               "gap": {
-                "x": {"pass_intervals": [[-0.34, 2.0]], "limited_by": ["klayout:difftap.3"]},
+                "x": {"pass_intervals": [[-0.92, -0.74], [-0.34, 2.0]], "limited_by": ["klayout:difftap.3"]},
                 "y": {
                   "r0_r0": {"pass_intervals": [[-0.17, 2.0]]},
-                  "r0_r180": {"pass_intervals": [[-0.09, 2.0]]},
+                  "r0_r180": {"pass_intervals": [[-0.72, -0.56], [-0.09, 2.0]]},
                   "m0_r0": {
                     "pass_intervals": [[-0.82, -0.76], [-0.02, 2.0]],
                     "limited_by": ["klayout:hvtp.2"]
                   }
                 },
-                "x_routed": {"pass_intervals": [[-0.34, 2.0]], "limited_by": ["klayout:difftap.3"]}
+                "x_routed": {
+                  "pass_intervals": [[-0.92, -0.76], [-0.34, 2.0]],
+                  "limited_by": ["klayout:difftap.3"]
+                }
               }
             }
           }
@@ -661,7 +684,7 @@
                 "x": {"pass_intervals": [[-0.63, 2.0]], "limited_by": ["klayout:hvdifftap.15a"]},
                 "y": {
                   "r0_r0": {"pass_intervals": [[-0.79, -0.7], [-0.49, 2.0]]},
-                  "r0_r180": {"pass_intervals": [[-0.41, 2.0]]},
+                  "r0_r180": {"pass_intervals": [[-1.0, -0.88], [-0.41, 2.0]]},
                   "m0_r0": {
                     "pass_intervals": [[-0.45, 2.0]],
                     "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
@@ -817,7 +840,7 @@
                 }
               },
               "gap": {
-                "x": {"pass_intervals": [[-0.37, 2.0]], "limited_by": ["klayout:poly.2"]},
+                "x": {"pass_intervals": [[-0.91, -0.74], [-0.37, 2.0]], "limited_by": ["klayout:poly.2"]},
                 "y": "@gap.y"
               }
             }
@@ -999,7 +1022,10 @@
                   "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
                 }
               },
-              "gap": {"x": {"pass_intervals": [[-0.37, 2.0]], "limited_by": ["klayout:poly.2"]}, "y": "@y"}
+              "gap": {
+                "x": {"pass_intervals": [[-0.91, -0.74], [-0.37, 2.0]], "limited_by": ["klayout:poly.2"]},
+                "y": "@y"
+              }
             }
           }
         },
@@ -1103,18 +1129,18 @@
             "scans": {
               "clearance": "@clearance",
               "gap": {
-                "x": {"pass_intervals": [[0.02, 2.0]], "limited_by": ["klayout:difftap.3"]},
+                "x": {"pass_intervals": [[-0.73, -0.58], [0.02, 2.0]], "limited_by": ["klayout:difftap.3"]},
                 "y": {
                   "r0_r0": {
-                    "pass_intervals": [[0.38, 2.0]],
+                    "pass_intervals": [[-0.91, -0.88], [-0.71, -0.57], [0.38, 2.0]],
                     "limited_by": ["klayout:n/psdm.1", "klayout:nsdm.1"]
                   },
                   "r0_r180": {
-                    "pass_intervals": [[0.38, 2.0]],
+                    "pass_intervals": [[-0.91, -0.88], [-0.71, -0.57], [0.38, 2.0]],
                     "limited_by": ["klayout:n/psdm.1", "klayout:nsdm.1"]
                   },
                   "m0_r0": {
-                    "pass_intervals": [[0.38, 2.0]],
+                    "pass_intervals": [[-0.91, -0.88], [-0.71, -0.57], [0.38, 2.0]],
                     "limited_by": ["klayout:n/psdm.1", "klayout:nsdm.1"]
                   }
                 }
@@ -1150,11 +1176,23 @@
             "scans": {
               "clearance": "@scans.clearance",
               "gap": {
-                "x": {"pass_intervals": [[-0.12, 2.0]], "limited_by": ["klayout:hvdifftap.15a"]},
+                "x": {
+                  "pass_intervals": [[-0.9, -0.75], [-0.12, 2.0]],
+                  "limited_by": ["klayout:hvdifftap.15a"]
+                },
                 "y": {
-                  "r0_r0": {"pass_intervals": [[0.7, 2.0]], "limited_by": ["klayout:hvntm.2"]},
-                  "r0_r180": {"pass_intervals": [[0.7, 2.0]], "limited_by": ["klayout:hvntm.2"]},
-                  "m0_r0": {"pass_intervals": [[0.7, 2.0]], "limited_by": ["klayout:hvntm.2"]}
+                  "r0_r0": {
+                    "pass_intervals": [[-1.0, -1.0], [-0.83, -0.69], [-0.5, -0.49], [0.7, 2.0]],
+                    "limited_by": ["klayout:hvntm.2"]
+                  },
+                  "r0_r180": {
+                    "pass_intervals": [[-1.0, -1.0], [-0.83, -0.69], [-0.5, -0.49], [0.7, 2.0]],
+                    "limited_by": ["klayout:hvntm.2"]
+                  },
+                  "m0_r0": {
+                    "pass_intervals": [[-1.0, -1.0], [-0.83, -0.69], [-0.5, -0.49], [0.7, 2.0]],
+                    "limited_by": ["klayout:hvntm.2"]
+                  }
                 }
               }
             }
@@ -1188,18 +1226,18 @@
             "scans": {
               "clearance": "@clearance",
               "gap": {
-                "x": {"pass_intervals": [[0.02, 2.0]], "limited_by": ["klayout:difftap.3"]},
+                "x": {"pass_intervals": [[-0.73, -0.58], [0.02, 2.0]], "limited_by": ["klayout:difftap.3"]},
                 "y": {
                   "r0_r0": {
-                    "pass_intervals": [[0.38, 2.0]],
+                    "pass_intervals": [[-0.91, -0.88], [-0.71, -0.57], [0.38, 2.0]],
                     "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
                   },
                   "r0_r180": {
-                    "pass_intervals": [[0.38, 2.0]],
+                    "pass_intervals": [[-0.91, -0.88], [-0.71, -0.57], [0.38, 2.0]],
                     "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
                   },
                   "m0_r0": {
-                    "pass_intervals": [[0.38, 2.0]],
+                    "pass_intervals": [[-0.91, -0.88], [-0.71, -0.57], [0.38, 2.0]],
                     "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
                   }
                 }
@@ -1235,18 +1273,21 @@
             "scans": {
               "clearance": "@scans.clearance",
               "gap": {
-                "x": {"pass_intervals": [[-0.12, 2.0]], "limited_by": ["klayout:hvdifftap.15a"]},
+                "x": {
+                  "pass_intervals": [[-0.9, -0.75], [-0.12, 2.0]],
+                  "limited_by": ["klayout:hvdifftap.15a"]
+                },
                 "y": {
                   "r0_r0": {
-                    "pass_intervals": [[0.26, 2.0]],
+                    "pass_intervals": [[-1.0, -1.0], [-0.83, -0.69], [-0.5, -0.49], [0.26, 2.0]],
                     "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
                   },
                   "r0_r180": {
-                    "pass_intervals": [[0.26, 2.0]],
+                    "pass_intervals": [[-1.0, -1.0], [-0.83, -0.69], [-0.5, -0.49], [0.26, 2.0]],
                     "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
                   },
                   "m0_r0": {
-                    "pass_intervals": [[0.26, 2.0]],
+                    "pass_intervals": [[-1.0, -1.0], [-0.83, -0.69], [-0.5, -0.49], [0.26, 2.0]],
                     "limited_by": ["klayout:n/psdm.1", "klayout:psdm.1"]
                   }
                 }
