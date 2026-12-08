@@ -33,6 +33,14 @@ Output:  <pdk_dir>/pdk.json
 Both are compact trees (pdk_tree.py: families, @refs), read with pdk_tree.load;
 pdk.json is written through pdk_tree.compress, which checks it expands back.
 Usage:   .venv/bin/python WorkDir/pdk/characterize_pdk.py WorkDir/pdk/sky130A/characterize.json
+             [--checker decks|rules] [--models all|netlist --netlist <file.sp>]
+         (--models netlist: only the netlist's models (+ their classes' DRC samples, rings,
+         structure pairs) that <pdk_dir>/pdk.json does not hold yet are measured and appended
+         to it; refused when its _generated.key (sha256 of characterize.json, the decks and the
+         PCell macro) differs from the current one)
+         (--checker rules: the decks are recorded once as rule tables (drc_rules) and checked
+         in this Python instead of one klayout run per chunk; rules it cannot evaluate are
+         logged and not checked)
          (PCells in this Python: the pip `klayout` module plus the PDK's PCell
          macro from $PDK_ROOT; footprint fits in child processes of the same
          Python (--fit); the DRC checkers run as programs ($KLAYOUT or klayout
@@ -44,6 +52,9 @@ Usage:   .venv/bin/python WorkDir/pdk/characterize_pdk.py WorkDir/pdk/sky130A/ch
 # =============================================================================
 from __future__ import annotations
 
+import argparse
+import copy
+import hashlib
 import itertools
 import json
 import logging
@@ -61,8 +72,11 @@ import numpy as np
 import pya                          # the pip `klayout` module
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # drc_tools, klayout_job, pdk_tree
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "lib"))   # pdk_detect
+import drc_rules
 import drc_tools
 import klayout_job
+import pdk_detect
 import pdk_tree
 
 # =============================================================================
@@ -71,6 +85,7 @@ import pdk_tree
 DEBUG = False
 
 _WORK_DIR       = ""             # the run's temp work dir, set by main()
+_RULES          = None           # --checker rules: drc_rules.split rules of every deck, set by main()
 _COARSE_STEP    = 0.05      # µm, first DRC pass; the second pass refines to the PDK grid
 _SLOT_PITCH     = 40.0      # µm between fixtures, at least; larger fixtures get their size + _SLOT_CLEAR
 _SLOT_CLEAR     = 15.0      # µm between neighbouring fixtures > every rule interaction range (dnwell 6.3)
@@ -509,13 +524,13 @@ def fit_one(lab: Lab, model: str) -> dict:
             if d["sweep"] else fixed_pins(lab, model)}
 
 
-def fit_devices(spec: dict) -> dict:
-    """{model: fit_one(...)}: one process per model (--fit worker of this script),
+def fit_devices(spec: dict, models) -> dict:
+    """{model: fit_one(...)} of models: one process per model (--fit worker of this script),
     workers() at a time, MOS first (their pin bound sweeps take longest)."""
     spec_path = f"{_WORK_DIR}/fit_spec.json"
     with open(spec_path, "w", encoding="utf-8") as f:
         json.dump(spec, f)
-    models = sorted(spec["devices"], key=lambda m: spec["devices"][m]["class"] not in spec["sd_via"]["for_class"])
+    models = sorted(models, key=lambda m: spec["devices"][m]["class"] not in spec["sd_via"]["for_class"])
 
     def job(i_model):
         i, model = i_model
@@ -671,7 +686,7 @@ def phase1_scans(lab: Lab) -> dict:
     """key -> (lo, hi, builder(value) -> cell index)."""
     scans: dict = {}
     for ring, r in lab.spec["guard_rings"].items():
-        if "frame" in r:            # fixed by rules, checked in verify
+        if "frame" in r or ring not in lab.scope["rings"]:       # frame: fixed by rules, checked in verify
             continue
         model = lab.ring_sample(ring)
         grw, fill = _ring_nominal(lab, ring)
@@ -681,6 +696,8 @@ def phase1_scans(lab: Lab) -> dict:
             scans[f"fill_enclosure/{ring}"] = (*_RANGE_FILL, lambda v, m=model, g=grw:
                                               fx_ring(lab, m, _generous_clr(), g, v))
     for model in lab.ringed_models():
+        if model not in lab.scope["models"]:
+            continue
         grw, fill = _ring_nominal(lab, lab.ring_of(model))
         for side in _SIDES:
             scans[f"ring_clearance/{model}/{side}"] = (
@@ -692,21 +709,26 @@ def phase1_scans(lab: Lab) -> dict:
             scans[f"device_gap_y/{model}/{oa}_{ob}"] = (
                 *_RANGE_DEVICE_GAP, lambda v, m=model, oa=oa, ob=ob: fx_pair(lab, m, v, "y", oa, ob))
     for model in _routed_models(lab):
-        scans[f"device_gap_x_routed/{model}"] = (*_RANGE_DEVICE_GAP, lambda v, m=model:
-                                                 fx_routed_pair(lab, m, v))
-    scans["track_width"] = (*_RANGE_TRACK, lambda v: fx_wires(lab, v, None))
+        if model in lab.scope["models"]:
+            scans[f"device_gap_x_routed/{model}"] = (*_RANGE_DEVICE_GAP, lambda v, m=model:
+                                                     fx_routed_pair(lab, m, v))
+    if lab.scope["tracks"]:
+        scans["track_width"] = (*_RANGE_TRACK, lambda v: fx_wires(lab, v, None))
     return scans
 
 
 def phase2_scans(lab: Lab) -> dict:
     rng = tuple(lab.spec.get("structure_gap_range", _RANGE_STRUCT_GAP))
+    pairs = [(sa, sb) for sa, sb in itertools.combinations_with_replacement(structures(lab), 2)
+             if f"{sa}|{sb}" in lab.scope["pairs"]]
     scans = {f"structure_gap/{sa}|{sb}": (*rng, lambda v, sa=sa, sb=sb:
                                           fx_struct_gap(lab, sa, sb, v))
-             for sa, sb in itertools.combinations_with_replacement(structures(lab), 2)}
+             for sa, sb in pairs}
     rings = lab.spec["guard_rings"]
     scans |= {f"block_gap/{sa}|{sb}": (*rng, lambda v, sa=sa, sb=sb: fx_struct_gap(lab, sa, sb, v, edge=True))
-              for sa, sb in itertools.combinations_with_replacement(structures(lab), 2) if sa in rings or sb in rings}
-    scans["track_space"] = (*_RANGE_TRACK, lambda v: fx_wires(lab, lab.tight["track_width"], v))
+              for sa, sb in pairs if sa in rings or sb in rings}
+    if lab.scope["tracks"]:
+        scans["track_space"] = (*_RANGE_TRACK, lambda v: fx_wires(lab, lab.tight["track_width"], v))
     return scans
 
 
@@ -728,8 +750,10 @@ def _chunk_gds(lab: Lab, cells: list, tag: str, pitch: float) -> dict:
         regions.append(src.dbbox().moved(x, y).enlarged(_SLOT_MARGIN, _SLOT_MARGIN))
     top.flatten(True)
     gds = f"{_WORK_DIR}/{tag}.gds"
-    out_ly.write(gds)
-    return {"gds": gds, "top": top.name, "width": top.dbbox().width(), "ncol": ncol, "regions": regions}
+    if _RULES is None:
+        out_ly.write(gds)
+    return {"gds": gds, "top": top.name, "width": top.dbbox().width(), "ncol": ncol, "regions": regions,
+            "ly": out_ly, "cell": top}
 
 
 def run_drc(lab: Lab, cells: list, tag: str) -> list:
@@ -750,9 +774,13 @@ def run_drc(lab: Lab, cells: list, tag: str) -> list:
 
     t0 = time.time()
     checkers = lab.spec["container"]["drc"]
-    with ThreadPoolExecutor(max_workers=min(par, k)) as ex:      # threads only wait on klayout processes
-        markers = list(ex.map(lambda ct: drc_tools.all_markers(checkers, ct[0]["gds"], ct[0]["top"], ct[1], _WORK_DIR),
-                              zip(chunks, tags)))
+    if _RULES is not None:
+        markers = [[(f"klayout:{m[0]}", *m[1:]) for m in drc_rules.markers(_RULES, ch["ly"], ch["cell"])]
+                   for ch in chunks]
+    else:
+        with ThreadPoolExecutor(max_workers=min(par, k)) as ex:      # threads only wait on klayout processes
+            markers = list(ex.map(lambda ct: drc_tools.all_markers(checkers, ct[0]["gds"], ct[0]["top"], ct[1],
+                                                                   _WORK_DIR), zip(chunks, tags)))
     logger.info("DRC %s: %d fixtures in %d chunk(s), %d parallel, %d markers in %.0f s", tag, len(cells), k,
                 min(par, k), sum(map(len, markers)), time.time() - t0)
 
@@ -782,6 +810,8 @@ def baseline(lab: Lab) -> dict:
     does not break the rule): that means missing layers, not an intrinsic limit of the PCell."""
     jobs, refs = [], []
     for model, d in lab.spec["devices"].items():
+        if model not in lab.scope["models"]:
+            continue
         ring = lab.ring_of(model)
         if ring:
             jobs.append((model, fx_ring(lab, model, _generous_clr(), *_ring_nominal(lab, ring))))
@@ -790,6 +820,8 @@ def baseline(lab: Lab) -> dict:
             cell = lab.new_cell()
             place(lab, cell, lab.device(model), 0.0, 0.0)
             jobs.append((model, cell.cell_index()))
+    if not jobs:
+        return {}
     fails = run_drc(lab, [c for _, c in jobs + refs], "baseline")
     own = {m: f for (m, _), f in zip(jobs, fails)}
     ref = {m: f for (m, _), f in zip(refs, fails[len(jobs):])}
@@ -804,6 +836,8 @@ def scan_all(lab: Lab, scans: dict, tag: str) -> dict:
     pass/fail transition. Returns key -> {value: set(violated rules)}."""
     grid = lab.spec["grid"]
     samples: dict = {k: {} for k in scans}
+    if not scans:
+        return {}
 
     def _pass(jobs: list, t: str) -> None:
         fails = run_drc(lab, [scans[k][2](v) for k, v in jobs], t)
@@ -860,8 +894,10 @@ def verify(lab: Lab, pdk: dict) -> dict:
     """Every ringed model as a 2x2 array (upper row r180, gates facing) at its
     min gaps inside a tight ring, every structure pair at its min gap, and
     every shared ring edge. All must be DRC-clean."""
-    jobs = []
+    jobs, sc = [], lab.scope
     for model in lab.ringed_models():
+        if model not in sc["models"]:
+            continue
         ring = lab.ring_of(model)
         t = lab.tight["models"][model]
         clr, gx, gy = t["clearance"], t["gap"]["x"], t["gap"]["y"]["r0_r180"]
@@ -880,35 +916,89 @@ def verify(lab: Lab, pdk: dict) -> dict:
                  *lab.tight["rings"][ring])
         jobs.append((f"tight_ring_2x2/{model}", cell.cell_index()))
     for model in _routed_models(lab):
-        jobs.append((f"routed_pair/{model}", fx_routed_pair(lab, model, lab.tight["models"][model]["gap"]["x_routed"])))
-    tr = pdk["tracks"]
-    jobs.append(("tracks", fx_wires(lab, tr["width"], tr["space"])))
+        if model in sc["models"]:
+            jobs.append((f"routed_pair/{model}", fx_routed_pair(lab, model, lab.tight["models"][model]["gap"]["x_routed"])))
+    if sc["tracks"]:
+        tr = pdk["tracks"]
+        jobs.append(("tracks", fx_wires(lab, tr["width"], tr["space"])))
     for key, g in pdk["structure_gap"].items():
+        if key not in sc["pairs"]:
+            continue
         sa, sb = key.split("|")
         if "min" in g:
             jobs.append((f"structure_gap/{key}", fx_struct_gap(lab, sa, sb, g["min"])))
         if sa == sb and "shared_edge_gap" in g:
             jobs.append((f"shared_edge/{key}", fx_struct_gap(lab, sa, sb, g["shared_edge_gap"])))
-    jobs += [(f"frame_wall/{n}", fx_frame_wall(lab, n)) for n, r in lab.spec["guard_rings"].items() if "frame" in r]
+    jobs += [(f"frame_wall/{n}", fx_frame_wall(lab, n)) for n, r in lab.spec["guard_rings"].items()
+             if "frame" in r and n in sc["rings"]]
     for key, g in pdk["block_gap"].items():
+        if key not in sc["pairs"]:
+            continue
         jobs.append((f"block_gap/{key}", fx_struct_gap(lab, *key.split("|"), g["min"], edge=True)))
+    if not jobs:
+        return {}
     fails = run_drc(lab, [c for _, c in jobs], "verify")
     return {k: (sorted(f) if f else "clean") for (k, _), f in zip(jobs, fails)}
 
 
 # --- 4e. Assemble pdk.json -----------------------------------------------------
 
-def characterize(spec: dict) -> dict:
+def scope_of(lab: Lab, models, old: dict | None) -> dict:
+    """What this run measures: {"models", "rings", "pairs", "tracks"}. models None: everything.
+    Else the netlist's models plus the DRC samples of their classes, the rings they use (and
+    frames around those) with the rings' sample models, the structure pairs among the rings
+    and ringless classes in use; minus what old (the PDK's pdk.json) already holds."""
+    spec = lab.spec
+    if models is None:
+        names = structures(lab)
+        return {"models": set(spec["devices"]), "rings": set(spec["guard_rings"]), "tracks": True,
+                "pairs": {f"{a}|{b}" for a, b in itertools.combinations_with_replacement(names, 2)}}
+    unknown = sorted(set(models) - set(spec["devices"]))
+    if unknown:
+        raise ValueError(f"models not in {spec['pdk']} characterize.json: {unknown}")
+    classes = {spec["devices"][m]["class"] for m in models}
+    need = set(models) | {spec["drc_samples"][c]["model"] for c in classes if c in spec["drc_samples"]}
+    rings = {lab.ring_of(m) for m in need} - {None}
+    rings |= {n for n, r in spec["guard_rings"].items() if "frame" in r and r["frame"]["around"] in rings}
+    need |= {lab.ring_sample(r) for r in rings}
+    used = rings | {c for c in classes if c in spec["drc_samples"]
+                    and not any(c in r["for_class"] for r in spec["guard_rings"].values())}
+    names = [n for n in structures(lab) if n in used]
+    pairs = {f"{a}|{b}" for a, b in itertools.combinations_with_replacement(names, 2)}
+    old = old or {}
+    return {"models": need - set(old.get("devices", {})), "rings": rings - set(old.get("guard_rings", {})),
+            "pairs": pairs - set(old.get("structure_gap", {})), "tracks": "tracks" not in old}
+
+
+def spec_key(spec_path) -> str:
+    """sha256 of what the measured values depend on: characterize.json, the DRC decks and the
+    PCell macro. An append to a pdk.json with another key is refused."""
+    spec = pdk_tree.load(spec_path)
+    h = hashlib.sha256(Path(spec_path).read_bytes())
+    for f in [c["deck"] for c in spec["container"]["drc"]] + [spec["container"]["pcell_macro"]]:
+        h.update(Path(os.path.expandvars(f)).read_bytes())
+    return h.hexdigest()
+
+
+def characterize(spec: dict, models=None, old: dict | None = None, key: str = "") -> dict:
+    """pdk.json of spec; with models (a netlist's), only what old (the PDK's pdk.json) lacks is
+    measured and appended to it (scope_of)."""
     lab = Lab(spec)
-    pdk = {
-        "_generated": {"by": "characterize_pdk.py", "spec": "characterize.json",
-                       "date": time.strftime("%Y-%m-%d %H:%M")},
+    lab.scope = sc = scope_of(lab, models, old)
+    logger.info("scope: %d models, %d rings, %d structure pairs, tracks %s", len(sc["models"]), len(sc["rings"]),
+                len(sc["pairs"]), sc["tracks"])
+    pdk = copy.deepcopy(old) if old else {
+        "_generated": None,
         **{k: spec[k] for k in ("pdk", "library", "technology", "dbu", "grid",
                                 "netlist_defaults", "netlist_copies", "layout_policy", "routing")},
-        "devices": {}, "guard_rings": {}, "structure_gap": {}, "block_gap": {},
+        "devices": {}, "guard_rings": {}, "structure_gap": {}, "block_gap": {}, "intrinsic_violations": {},
     }
-    fits = fit_devices(spec)
+    pdk["_generated"] = {"by": "characterize_pdk.py", "spec": "characterize.json",
+                         "date": time.strftime("%Y-%m-%d %H:%M"), "key": key}
+    fits = fit_devices(spec, sc["models"])
     for model, d in spec["devices"].items():
+        if model not in sc["models"]:
+            continue
         pdk["devices"][model] = {
             **{k: d[k] for k in ("class", "device_group", "terminals", "pcell", "fixed", "map",
                                  "snap_params", "merge_layers")},
@@ -917,14 +1007,16 @@ def characterize(spec: dict) -> dict:
             **fits[model],
         }
     for ring, r in spec["guard_rings"].items():
+        if ring not in sc["rings"]:
+            continue
         pdk["guard_rings"][ring] = {
             **{k: r[k] for k in ("pcell", "fixed", "map", "opening", "tap_layer", "tap_band", "for_class")},
             "footprint": fit_footprint(lab, r, {}),
             **({"frame": r["frame"]} if "frame" in r else {}),
         }
-    logger.info("footprints fitted: %d devices, %d rings", len(pdk["devices"]), len(pdk["guard_rings"]))
+    logger.info("footprints fitted: %d devices, %d rings", len(sc["models"]), len(sc["rings"]))
 
-    pdk["intrinsic_violations"] = baseline(lab)
+    pdk["intrinsic_violations"].update(baseline(lab))
     lab.intrinsic = {m: set(rules) for m, rules in pdk["intrinsic_violations"].items()}
     if lab.intrinsic:
         logger.warning("intrinsic PCell violations of %d models (ignored in fixtures holding that model): %s",
@@ -933,16 +1025,24 @@ def characterize(spec: dict) -> dict:
     raw = scan_all(lab, phase1_scans(lab), "phase1")
     lab.tight = {"rings": {}, "models": {}}
     for ring, r in spec["guard_rings"].items():
+        if ring not in pdk["guard_rings"]:
+            continue
         g = pdk["guard_rings"][ring]
-        if "frame" in r:
-            g["grw_min"], g["fill"] = r["grw_nominal"], [{**f, "relative_to": "tap_layer"} for f in r["fill"]]
-        else:
-            g["grw_min"] = _min(raw, f"grw_min/{ring}")
-            g["fill"] = [{**f, "enclosure": _min(raw, f"fill_enclosure/{ring}"), "relative_to": "tap_layer"}
-                         for f in r["fill"]]
+        if ring in sc["rings"]:
+            if "frame" in r:
+                g["grw_min"], g["fill"] = r["grw_nominal"], [{**f, "relative_to": "tap_layer"} for f in r["fill"]]
+            else:
+                g["grw_min"] = _min(raw, f"grw_min/{ring}")
+                g["fill"] = [{**f, "enclosure": _min(raw, f"fill_enclosure/{ring}"), "relative_to": "tap_layer"}
+                             for f in r["fill"]]
         lab.tight["rings"][ring] = (g["grw_min"], g["fill"][0]["enclosure"] if g["fill"] else 0.0)
-        g["tap_inset"] = ring_inset(lab, ring)
+        if ring in sc["rings"]:
+            g["tap_inset"] = ring_inset(lab, ring)
     for model in lab.ringed_models():
+        if model not in sc["models"]:
+            if "clearance" in pdk["devices"].get(model, {}):
+                lab.tight["models"][model] = {k: pdk["devices"][model][k] for k in ("clearance", "gap")}
+            continue
         t = {"clearance": {s: _min(raw, f"ring_clearance/{model}/{s}") for s in _SIDES},
              "gap": {"x": _min(raw, f"device_gap_x/{model}"),
                      "y": {f"{a}_{b}": _min(raw, f"device_gap_y/{model}/{a}_{b}") for a, b in _Y_PAIRS}}}
@@ -950,12 +1050,13 @@ def characterize(spec: dict) -> dict:
             t["gap"]["x_routed"] = _min(raw, f"device_gap_x_routed/{model}")
         lab.tight["models"][model] = t
         pdk["devices"][model].update(t)
-    lab.tight["track_width"] = _min(raw, "track_width")
+    lab.tight["track_width"] = _min(raw, "track_width") if sc["tracks"] else pdk["tracks"]["width"]
 
     raw2 = scan_all(lab, phase2_scans(lab), "phase2")
-    space = _min(raw2, "track_space")
-    pdk["tracks"] = {"layer": spec["tracks"]["layer"], "width": lab.tight["track_width"], "space": space,
-                     "pitch": snap(lab.tight["track_width"] + space, spec["grid"])}
+    if sc["tracks"]:
+        space = _min(raw2, "track_space")
+        pdk["tracks"] = {"layer": spec["tracks"]["layer"], "width": lab.tight["track_width"], "space": space,
+                         "pitch": snap(lab.tight["track_width"] + space, spec["grid"])}
     for key, v in raw2.items():
         if key == "track_space":
             continue
@@ -967,7 +1068,8 @@ def characterize(spec: dict) -> dict:
         pdk[section][pair] = v
     for section in ("structure_gap", "block_gap"):       # rules the checkers do not (fully) have
         for pair, gap in spec["structure_gap_min"].items():
-            pdk[section][pair]["min"] = max(pdk[section][pair]["min"], gap)
+            if pair in sc["pairs"] and pair in pdk[section]:
+                pdk[section][pair]["min"] = max(pdk[section][pair]["min"], gap)
 
     checks = verify(lab, pdk)
     for key, v in checks.items():
@@ -989,6 +1091,8 @@ def place_diagnostics(pdk: dict, scans: dict, checks: dict) -> None:
         return {"pass_intervals": scans[key]["pass_intervals"], "limited_by": scans[key]["limited_by"]}
 
     for ring, g in pdk["guard_rings"].items():
+        if f"grw_min/{ring}" not in scans and f"frame_wall/{ring}" not in checks:
+            continue
         if "frame" in g:
             g["verification"] = checks[f"frame_wall/{ring}"]
             continue
@@ -996,7 +1100,7 @@ def place_diagnostics(pdk: dict, scans: dict, checks: dict) -> None:
         if f"fill_enclosure/{ring}" in scans:
             g["scans"]["fill_enclosure"] = diag(f"fill_enclosure/{ring}")
     for model, d in pdk["devices"].items():
-        if "clearance" not in d:
+        if "clearance" not in d or f"device_gap_x/{model}" not in scans:
             continue
         d["scans"] = {"clearance": {s: diag(f"ring_clearance/{model}/{s}") for s in _SIDES},
                       "gap": {"x": diag(f"device_gap_x/{model}"),
@@ -1005,13 +1109,15 @@ def place_diagnostics(pdk: dict, scans: dict, checks: dict) -> None:
             d["scans"]["gap"]["x_routed"] = diag(f"device_gap_x_routed/{model}")
         d["verification"] = {k: checks[f"{k}/{model}"] for k in ("tight_ring_2x2", "routed_pair")
                              if f"{k}/{model}" in checks}
-    pdk["tracks"]["scans"] = {"width": diag("track_width"), "space": diag("track_space")}
-    pdk["tracks"]["verification"] = checks["tracks"]
+    if "track_width" in scans:
+        pdk["tracks"]["scans"] = {"width": diag("track_width"), "space": diag("track_space")}
+        pdk["tracks"]["verification"] = checks["tracks"]
     for pair, g in pdk["structure_gap"].items():
         if f"structure_gap/{pair}" in checks:
             g["verification"] = checks[f"structure_gap/{pair}"]
     for pair, g in pdk["block_gap"].items():
-        g["verification"] = checks[f"block_gap/{pair}"]
+        if f"block_gap/{pair}" in checks:
+            g["verification"] = checks[f"block_gap/{pair}"]
 
 
 def write_pdk(pdk: dict, refs: dict, path) -> None:
@@ -1025,20 +1131,20 @@ def write_pdk(pdk: dict, refs: dict, path) -> None:
 # 5. ENTRY POINT
 # =============================================================================
 
-def run(spec: dict) -> dict:
-    for key in ("pdk", "container", "library", "dbu", "grid", "netlist_defaults",
-                "netlist_copies", "devices", "guard_rings", "drc_samples",
-                "channel_layer", "sd_via", "tracks", "layout_policy", "pins", "routing",
-                "block_edge", "structure_gap_min"):
-        if key not in spec:
-            raise KeyError(f"run: spec missing {key!r}")
-    return characterize(spec)
+def run(spec: dict, models=None, old: dict | None = None, key: str = "") -> dict:
+    for name in ("pdk", "container", "library", "dbu", "grid", "netlist_defaults",
+                 "netlist_copies", "devices", "guard_rings", "drc_samples",
+                 "channel_layer", "sd_via", "tracks", "layout_policy", "pins", "routing",
+                 "block_edge", "structure_gap_min"):
+        if name not in spec:
+            raise KeyError(f"run: spec missing {name!r}")
+    return characterize(spec, models, old, key)
 
 
-def characterize_file(spec_path, out_path: str) -> None:
+def characterize_file(spec_path, out_path: str, models=None, old: dict | None = None, key: str = "") -> None:
     with open(spec_path, encoding="utf-8") as f:
         tree = json.load(f)
-    pdk = run(pdk_tree.expand(tree))
+    pdk = run(pdk_tree.expand(tree), models, old, key)
     with open(f"{_WORK_DIR}/pdk_plain.json", "w", encoding="utf-8") as f:
         json.dump(pdk, f)       # the run's result even if write_pdk fails (re-compress it, no 25-min rerun)
     layers = {k: v for k, v in tree.get("@refs", {}).items() if isinstance(v, list)}
@@ -1055,20 +1161,51 @@ def main_fit_worker(spec_path: str, model: str, out_path: str) -> None:
         json.dump(fit, f)
 
 
+def record_rules(checkers: list) -> list:
+    """drc_rules of every deck in the spec's container.drc; skipped rules are logged."""
+    rules = []
+    for chk in checkers:
+        ok, skipped = drc_rules.split(drc_rules.record(chk["deck"], chk["vars"]))
+        logger.info("rules of %s: %d checked, %d skipped: %s", Path(os.path.expandvars(chk["deck"])).name,
+                    len(ok), len(skipped), sorted({r["rule"] for r in skipped}))
+        rules += ok
+    return rules
+
+
 def main() -> None:
-    global _WORK_DIR
+    global _WORK_DIR, _RULES
     if len(sys.argv) == 5 and sys.argv[1] == "--fit":
         main_fit_worker(*sys.argv[2:])
         return
-    if len(sys.argv) != 2:
-        sys.exit("usage: characterize_pdk.py <pdk_dir>/characterize.json")
-    spec_path = Path(sys.argv[1]).resolve()
+    ap = argparse.ArgumentParser(description="Characterise a PDK's PCells into pdk.json.")
+    ap.add_argument("spec", help="<pdk_dir>/characterize.json")
+    ap.add_argument("--checker", choices=("decks", "rules"), default="decks")
+    ap.add_argument("--models", choices=("all", "netlist"), default="all",
+                    help="all: measure everything, write a new pdk.json; netlist: only what --netlist "
+                         "needs and <pdk_dir>/pdk.json lacks, appended to it")
+    ap.add_argument("--netlist", help="SPICE netlist (with --models netlist)")
+    args = ap.parse_args()
+    if (args.models == "netlist") != bool(args.netlist):
+        ap.error("--netlist goes with --models netlist (and only with it)")
+    spec_path = Path(args.spec).resolve()
     spec = pdk_tree.load(spec_path)
     klayout_job.pdk_env(spec["pdk"])
+    key = spec_key(spec_path)
+    models, old = None, None
+    if args.models == "netlist":
+        models = sorted(pdk_detect.models_in(args.netlist))
+        out = spec_path.parent / "pdk.json"
+        if out.exists():
+            old = pdk_tree.load(out)
+            if old.get("_generated", {}).get("key") != key:
+                sys.exit(f"{out} was made from another characterize.json, deck or PCell macro "
+                         f"(key differs): run --models all once")
     klayout_job.load_pcells(spec["container"]["pcell_macro"])
+    if args.checker == "rules":
+        _RULES = record_rules(spec["container"]["drc"])
     _WORK_DIR = tempfile.mkdtemp(prefix="alda_char_")
     logger.info("work dir %s", _WORK_DIR)
-    characterize_file(spec_path, f"{_WORK_DIR}/pdk.json")
+    characterize_file(spec_path, f"{_WORK_DIR}/pdk.json", models, old, key)
     shutil.copy(f"{_WORK_DIR}/pdk.json", spec_path.parent / "pdk.json")
     shutil.rmtree(_WORK_DIR)
     logger.info("wrote %s", spec_path.parent / "pdk.json")

@@ -1,0 +1,74 @@
+# Record a KLayout DRC deck as a rule table instead of measuring (drc_rules.record runs this).
+# klayout -b -rd input=<empty.gds> -rd top_cell=TOP -rd deck=<deck.drc> -rd table=<out.json>
+#         [-rd <deck var>=<value> ...] -r drc_record.drc
+# The deck runs unchanged on an empty layout, so every check is cheap and nothing is
+# reported. Every DRCLayer carries its derivation as a tree (@rec):
+#   {"input" => "65/20"} | {"op" => m, "self" => tree, "args" => [...]}
+#   | {"check" => m, "self" => tree, "args" => [...]}
+# and output(name, desc) writes {"rule", "desc", "tree"} into the table. Variables and
+# if-branches of the deck are resolved by Ruby as in a real run.
+require "json"
+
+module DrcRecord
+  CHECKS = %i[width space separation sep enclosing enc enclosed overlap isolated notch]
+  @rows = []
+
+  def self.rows
+    @rows
+  end
+
+  def self.arg(a)
+    case a
+    when DRC::DRCLayer then a.instance_variable_get(:@rec) || { "unknown" => true }
+    when Numeric, String, true, false, nil then a
+    when Symbol then a.to_s
+    when Range then { "range" => [a.begin, a.end] }
+    else
+      iv = a.instance_variables
+      if iv == [:@value] && a.class.name.end_with?("DRCMetrics")
+        { "metric" => a.instance_variable_get(:@value).to_s.split(" ").first.downcase }
+      else
+        { "opaque" => a.class.name.split("::").last }
+      end
+    end
+  end
+end
+
+module DrcRecordLayer
+  DRC::DRCLayer.public_instance_methods(false).each do |m|
+    next if %i[output data].include?(m) || m.to_s.end_with?("=")
+    define_method(m) do |*args, **kw, &blk|
+      r = kw.empty? ? super(*args, &blk) : super(*args, **kw, &blk)
+      if r.is_a?(DRC::DRCLayer)
+        node = { (DrcRecord::CHECKS.include?(m) ? "check" : "op") => m.to_s,
+                 "self" => instance_variable_get(:@rec) || { "unknown" => true },
+                 "args" => args.map { |a| DrcRecord.arg(a) } + kw.map { |k, v| { "opaque" => "#{k}: #{v}" } } }
+        node["args"] << { "opaque" => "block" } if blk
+        r.instance_variable_set(:@rec, node)     # the deck-level call wins over internal ones
+      end
+      r
+    end
+  end
+
+  def output(*args)
+    DrcRecord.rows << { "rule" => args[0].to_s, "desc" => args[1].to_s,
+                        "tree" => instance_variable_get(:@rec) || { "unknown" => true } }
+    nil
+  end
+end
+DRC::DRCLayer.prepend(DrcRecordLayer)
+
+module DrcRecordInput
+  %i[input polygons].each do |m|
+    define_method(m) do |*args, &blk|
+      r = super(*args, &blk)
+      r.instance_variable_set(:@rec, { "input" => args.map(&:to_s).join("/") }) if r.is_a?(DRC::DRCLayer)
+      r
+    end
+  end
+end
+DRC::DRCEngine.prepend(DrcRecordInput)
+DRC::DRCSource.prepend(DrcRecordInput)
+
+eval(File.read($deck, encoding: "UTF-8"), binding, $deck)
+File.write($table, JSON.generate(DrcRecord.rows))
