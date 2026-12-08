@@ -8,6 +8,8 @@ Run events of main.py --log: one JSON line per event, read live by KLayout.
 Every line: {"t": ISO time, "event": kind, ...fields}. Kinds:
     run_start  {netlist, pdk, settings, ...}   header, before any stage runs
     stage      {name, status: start|done|failed, elapsed_s, ...}
+    progress   {phase, done, total, elapsed_s, ...}  one step of a pass (characterize_pdk: a fitted
+                                               model, a DRC chunk with chunk_s and fixtures)
     run_result {run_id, status, cost, error}   one per optimizer run of a placement
     log        {level, logger, msg}            logger records, INFO and above
     saved      {path}

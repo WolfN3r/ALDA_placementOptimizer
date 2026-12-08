@@ -64,7 +64,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+import traceback
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -78,6 +80,7 @@ import drc_tools
 import klayout_job
 import pdk_detect
 import pdk_tree
+import run_log
 
 # =============================================================================
 # 2. CONSTANTS  (tool settings only — every PDK value comes from the spec)
@@ -93,6 +96,7 @@ _SLOT_MARGIN    = 3.0       # µm; a marker this far outside a fixture still bel
 _DRC_MIN_CHUNK  = 25        # fixtures per DRC chunk at least: fewer do not pay a checker start-up
 _DRC_MAX_CHUNK  = 300       # fixtures per DRC chunk at most (a 900-fixture chunk took 1.3-1.8 GB in KLayout)
 _GB_PER_WORKER  = 1.0       # free memory per parallel KLayout process (container VM: 8 GB)
+_PROGRESS_EVENTS = 100       # progress events per pass at most (one per 1 % of its steps)
 _GENEROUS       = 2.0       # µm used for every distance not under test
 _FIT_TOL_DBU    = 0.5       # max fit residual in dbu
 _COEF_EPS       = 1e-9
@@ -122,6 +126,24 @@ logger = logging.getLogger("characterize_pdk")
 # =============================================================================
 
 _EV_FUNCS = {"sqrt": math.sqrt, "max": max, "min": min}    # same names as spice_parser.eval_expr
+
+
+class _Progress:
+    """progress events {phase, done, total, elapsed_s, ...} of one pass, safe from worker threads;
+    with many steps one event per 1 % of them (and the last)."""
+
+    def __init__(self, phase: str, total: int):
+        self.phase, self.total, self.done, self.t0 = phase, total, 0, time.time()
+        self.every = max(1, total // _PROGRESS_EVENTS)
+        self.lock = threading.Lock()
+
+    def step(self, **fields) -> None:
+        with self.lock:
+            self.done += 1
+            if self.done % self.every and self.done != self.total:
+                return
+            run_log.event("progress", phase=self.phase, done=self.done, total=self.total,
+                          elapsed_s=round(time.time() - self.t0, 1), **fields)
 
 
 def ev(expr, env: dict) -> float:
@@ -542,9 +564,12 @@ def fit_devices(spec: dict, models) -> dict:
         if not os.path.exists(out):
             raise RuntimeError(f"fit {model} failed:\n{(r.stdout + r.stderr)[-3000:]}")
         with open(out, encoding="utf-8") as f:
-            return model, json.load(f)
+            fit = json.load(f)
+        prog.step(model=model)
+        return model, fit
 
     t0, par = time.time(), workers()
+    prog = _Progress("fits", len(models))
     with ThreadPoolExecutor(max_workers=par) as ex:      # threads only wait on the worker processes
         fits = dict(ex.map(job, enumerate(models)))
     logger.info("fits: %d devices in %.0f s (%d workers)", len(fits), time.time() - t0, par)
@@ -770,17 +795,30 @@ def run_drc(lab: Lab, cells: list, tag: str) -> list:
     k = max(1, math.ceil(len(cells) / _DRC_MAX_CHUNK), min(par, len(cells) // _DRC_MIN_CHUNK))
     parts = [list(range(len(cells)))[j * len(cells) // k:(j + 1) * len(cells) // k] for j in range(k)]
     tags = [tag] if k == 1 else [f"{tag}_c{j}" for j in range(k)]
-    chunks = [_chunk_gds(lab, [cells[i] for i in idx], t, pitch) for idx, t in zip(parts, tags)]
+    pack = _Progress(f"{tag}_pack", k)
+    chunks = []
+    for idx, t in zip(parts, tags):
+        chunks.append(_chunk_gds(lab, [cells[i] for i in idx], t, pitch))
+        pack.step()
 
     t0 = time.time()
     checkers = lab.spec["container"]["drc"]
+    prog = _Progress(tag, k)
+
+    def check(ch_tag):
+        ch, t, c0 = *ch_tag, time.time()
+        if _RULES is not None:
+            mk = [(f"klayout:{m[0]}", *m[1:]) for m in drc_rules.markers(_RULES, ch["ly"], ch["cell"])]
+        else:
+            mk = drc_tools.all_markers(checkers, ch["gds"], ch["top"], t, _WORK_DIR)
+        prog.step(chunk_s=round(time.time() - c0, 1), fixtures=len(ch["regions"]))
+        return mk
+
     if _RULES is not None:
-        markers = [[(f"klayout:{m[0]}", *m[1:]) for m in drc_rules.markers(_RULES, ch["ly"], ch["cell"])]
-                   for ch in chunks]
+        markers = [check(ct) for ct in zip(chunks, tags)]
     else:
         with ThreadPoolExecutor(max_workers=min(par, k)) as ex:      # threads only wait on klayout processes
-            markers = list(ex.map(lambda ct: drc_tools.all_markers(checkers, ct[0]["gds"], ct[0]["top"], ct[1],
-                                                                   _WORK_DIR), zip(chunks, tags)))
+            markers = list(ex.map(check, zip(chunks, tags)))
     logger.info("DRC %s: %d fixtures in %d chunk(s), %d parallel, %d markers in %.0f s", tag, len(cells), k,
                 min(par, k), sum(map(len, markers)), time.time() - t0)
 
@@ -840,7 +878,12 @@ def scan_all(lab: Lab, scans: dict, tag: str) -> dict:
         return {}
 
     def _pass(jobs: list, t: str) -> None:
-        fails = run_drc(lab, [scans[k][2](v) for k, v in jobs], t)
+        prog = _Progress(f"{t}_build", len(jobs))
+        cells = []
+        for k, v in jobs:
+            cells.append(scans[k][2](v))
+            prog.step()
+        fails = run_drc(lab, cells, t)
         for (k, v), f in zip(jobs, fails):
             samples[k][v] = f
 
@@ -995,7 +1038,8 @@ def characterize(spec: dict, models=None, old: dict | None = None, key: str = ""
     }
     pdk["_generated"] = {"by": "characterize_pdk.py", "spec": "characterize.json",
                          "date": time.strftime("%Y-%m-%d %H:%M"), "key": key}
-    fits = fit_devices(spec, sc["models"])
+    with run_log.stage("fits", models=len(sc["models"])):
+        fits = fit_devices(spec, sc["models"])
     for model, d in spec["devices"].items():
         if model not in sc["models"]:
             continue
@@ -1016,13 +1060,15 @@ def characterize(spec: dict, models=None, old: dict | None = None, key: str = ""
         }
     logger.info("footprints fitted: %d devices, %d rings", len(sc["models"]), len(sc["rings"]))
 
-    pdk["intrinsic_violations"].update(baseline(lab))
+    with run_log.stage("baseline", models=len(sc["models"])):
+        pdk["intrinsic_violations"].update(baseline(lab))
     lab.intrinsic = {m: set(rules) for m, rules in pdk["intrinsic_violations"].items()}
     if lab.intrinsic:
         logger.warning("intrinsic PCell violations of %d models (ignored in fixtures holding that model): %s",
                        len(lab.intrinsic), sorted(lab.intrinsic))
 
-    raw = scan_all(lab, phase1_scans(lab), "phase1")
+    with run_log.stage("phase1", models=len(sc["models"]), rings=len(sc["rings"])):
+        raw = scan_all(lab, phase1_scans(lab), "phase1")
     lab.tight = {"rings": {}, "models": {}}
     for ring, r in spec["guard_rings"].items():
         if ring not in pdk["guard_rings"]:
@@ -1052,7 +1098,8 @@ def characterize(spec: dict, models=None, old: dict | None = None, key: str = ""
         pdk["devices"][model].update(t)
     lab.tight["track_width"] = _min(raw, "track_width") if sc["tracks"] else pdk["tracks"]["width"]
 
-    raw2 = scan_all(lab, phase2_scans(lab), "phase2")
+    with run_log.stage("phase2", pairs=len(sc["pairs"])):
+        raw2 = scan_all(lab, phase2_scans(lab), "phase2")
     if sc["tracks"]:
         space = _min(raw2, "track_space")
         pdk["tracks"] = {"layer": spec["tracks"]["layer"], "width": lab.tight["track_width"], "space": space,
@@ -1071,7 +1118,8 @@ def characterize(spec: dict, models=None, old: dict | None = None, key: str = ""
             if pair in sc["pairs"] and pair in pdk[section]:
                 pdk[section][pair]["min"] = max(pdk[section][pair]["min"], gap)
 
-    checks = verify(lab, pdk)
+    with run_log.stage("verify"):
+        checks = verify(lab, pdk)
     for key, v in checks.items():
         if key.startswith("shared_edge/"):
             pdk["structure_gap"][key.split("/", 1)[1]]["shared_edge_drc"] = v
@@ -1173,7 +1221,6 @@ def record_rules(checkers: list) -> list:
 
 
 def main() -> None:
-    global _WORK_DIR, _RULES
     if len(sys.argv) == 5 and sys.argv[1] == "--fit":
         main_fit_worker(*sys.argv[2:])
         return
@@ -1184,9 +1231,31 @@ def main() -> None:
                     help="all: measure everything, write a new pdk.json; netlist: only what --netlist "
                          "needs and <pdk_dir>/pdk.json lacks, appended to it")
     ap.add_argument("--netlist", help="SPICE netlist (with --models netlist)")
+    ap.add_argument("--log", nargs="?", const="", default=None,
+                    help="run events as JSON lines on stderr and in this file; without a file: stderr "
+                         "only (lib/run_log.py: stage, progress, log, result, error)")
     args = ap.parse_args()
     if (args.models == "netlist") != bool(args.netlist):
         ap.error("--netlist goes with --models netlist (and only with it)")
+    run_log.setup(args.log)
+    if run_log.active():            # logger records as log events, nothing else on stderr
+        root = logging.getLogger()
+        for h in list(root.handlers):
+            root.removeHandler(h)
+        root.addHandler(run_log.EventHandler())
+    try:
+        _main(args)
+    except (Exception, SystemExit) as exc:
+        if not run_log.active() or isinstance(exc, SystemExit) and not exc.code:
+            raise
+        run_log.event("error", msg=str(exc) if isinstance(exc, SystemExit) else f"{type(exc).__name__}: {exc}",
+                      traceback=traceback.format_exc())
+        sys.exit(1)
+
+
+def _main(args) -> None:
+    global _WORK_DIR, _RULES
+    t0 = time.time()
     spec_path = Path(args.spec).resolve()
     spec = pdk_tree.load(spec_path)
     klayout_job.pdk_env(spec["pdk"])
@@ -1200,6 +1269,8 @@ def main() -> None:
             if old.get("_generated", {}).get("key") != key:
                 sys.exit(f"{out} was made from another characterize.json, deck or PCell macro "
                          f"(key differs): run --models all once")
+    run_log.event("run_start", spec=str(spec_path), pdk=spec["pdk"], models=args.models, netlist=args.netlist,
+                  checker=args.checker, appends_to=str(spec_path.parent / "pdk.json") if old else None)
     klayout_job.load_pcells(spec["container"]["pcell_macro"])
     if args.checker == "rules":
         _RULES = record_rules(spec["container"]["drc"])
@@ -1209,6 +1280,7 @@ def main() -> None:
     shutil.copy(f"{_WORK_DIR}/pdk.json", spec_path.parent / "pdk.json")
     shutil.rmtree(_WORK_DIR)
     logger.info("wrote %s", spec_path.parent / "pdk.json")
+    run_log.event("result", path=str(spec_path.parent / "pdk.json"), elapsed_s=round(time.time() - t0, 1))
 
 
 if __name__ == "__main__":
