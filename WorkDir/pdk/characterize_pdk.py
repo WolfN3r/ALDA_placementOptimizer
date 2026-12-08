@@ -41,8 +41,9 @@ Usage:   .venv/bin/python WorkDir/pdk/characterize_pdk.py WorkDir/pdk/sky130A/ch
          (--checker auto (default): every deck that records as a rule table (drc_rules: a
          readable KLayout deck) is checked in this Python instead of one klayout run per chunk,
          the others run as programs; rules a table cannot evaluate are logged and not checked
-         in the scans. decks: all run as programs; rules: all recorded or an error. The verify
-         pass always runs the real decks, so the final minima see every rule)
+         in the scans. decks: all run as programs; rules: all recorded or an error. The baseline
+         (intrinsic violations) and verify passes always run the real decks, so the intrinsic
+         lists are complete and the final minima see every rule)
          (PCells in this Python: the pip `klayout` module plus the PDK's PCell
          macro from $PDK_ROOT; footprint fits in child processes of the same
          Python (--fit); the DRC checkers run as programs ($KLAYOUT or klayout
@@ -866,7 +867,9 @@ def baseline(lab: Lab) -> dict:
             jobs.append((model, cell.cell_index()))
     if not jobs:
         return {}
-    fails = run_drc(lab, [c for _, c in jobs + refs], "baseline")
+    # the real decks: an intrinsic rule the rule table skips must still be listed (export_gds and
+    # the real-deck verify exclude only listed rules)
+    fails = run_drc(lab, [c for _, c in jobs + refs], "baseline", real=True)
     own = {m: f for (m, _), f in zip(jobs, fails)}
     ref = {m: f for (m, _), f in zip(refs, fails[len(jobs):])}
     ring_bugs = {m: sorted(own[m] - f) for m, f in ref.items() if own[m] - f}
