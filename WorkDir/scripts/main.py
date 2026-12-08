@@ -13,6 +13,7 @@ CLI usage (used by the viewer's Simulate dialog):
     python main.py --route                                  # + routing stage 201 (MAGICAL Docker)
     python main.py --job job.json --log run.jsonl           # settings from a job file, events (lib/run_log.py)
     python main.py --netlist x.sp --pdk-root ~/.klayout/alda_placer/pdk   # PDK folders before WorkDir/pdk
+    python main.py --netlist x.sp --gds                     # + GDS with properties (WorkDir/pdk/export_gds.py)
     python main.py --weights '{"area": 1, "wl": 2, "ar": 0.5}'  # cost weights (job file: "weights": {...})
 
 --job: JSON object whose keys are the option names below (e.g. "netlist", "solver_preset",
@@ -50,14 +51,15 @@ VERSION    = "v01" # json structure version tag (see testFiles_naming.md)
 RUN_ROUTING = False  # True → run stage 201 without --route (requires MAGICAL Docker)
 
 _OUTPUT_DIR = Path(__file__).parent.parent / "json_files"
+_EXPORT_GDS = Path(__file__).parent.parent / "pdk" / "export_gds.py"
 
 # =============================================================================
 # HELPERS
 # =============================================================================
 
-def _load_script(filename: str):
-    """Import a same-directory script by filename (names may start with digits)."""
-    path = Path(__file__).parent / filename
+def _load_script(filename: str, path: Path | None = None):
+    """Import a same-directory script by filename (names may start with digits), or the file at path."""
+    path = path or Path(__file__).parent / filename
     spec = importlib.util.spec_from_file_location(filename, path)
     mod  = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -168,6 +170,8 @@ def _run(args) -> None:
     models = pdk_detect.models_in(args.netlist)
     pcell.set_pdk_roots(args.pdk_root)
     pdk_name, _ = pdk_detect.detect(models, pcell.PDK_ROOTS, args.pdk)
+    if args.gds is not None and pdk_name == pdk_detect.GPDK090:
+        raise ValueError("--gds needs a pdk.json PDK with PCells; gpdk090 has none")
     if run_log.active():
         _run_start(args, opt, pdk_name)
     with run_log.stage("generate", pdk=pdk_name) as done:
@@ -193,6 +197,14 @@ def _run(args) -> None:
         done["cost"] = opt.final_cost(placement_data["placement"])
     out = _save(placement_data, "101", args.version, out_dir) if SAVE_FILES else None
 
+    gds = None
+    if args.gds is not None:
+        g = placement_data["generation_params"]
+        gds = Path(args.gds or out_dir / f"s{g['seed']}_n{g['num_of_blocks']}_py101_{args.version}.gds").resolve()
+        with run_log.stage("gds", path=str(gds)):
+            gds.parent.mkdir(parents=True, exist_ok=True)
+            _load_script("export_gds.py", _EXPORT_GDS).export_data(placement_data, gds, netlist=args.netlist)
+
     # --- Stage 3: Routing (requires MAGICAL Docker, magical_szaboga1_dev_wmi:latest) ---
     if args.route:
         with run_log.stage("route"):
@@ -201,7 +213,7 @@ def _run(args) -> None:
         if SAVE_FILES:
             _save(routing_data, "201", args.version, out_dir)
 
-    run_log.event("result", path=str(out.resolve()) if out else None,
+    run_log.event("result", path=str(out.resolve()) if out else None, gds=str(gds) if gds else None,
                   cost=opt.final_cost(placement_data["placement"]),
                   elapsed_s=round(time.perf_counter() - t0, 3))
 
@@ -230,6 +242,11 @@ if __name__ == "__main__":
     parser.add_argument("--pdk-root", dest="pdk_root", action="append", default=[],
                         help="Folder of <name>/pdk.json PDK folders, searched before WorkDir/pdk (repeatable, "
                              "first folder wins per name; job file: a path or a list)")
+    parser.add_argument("--gds", nargs="?", const="", default=None,
+                        help="With a pdk.json PDK: write the placement as GDS (.oas: OASIS) with instance "
+                             "properties, net labels, airwires and the placement as meta info; without a file: "
+                             "<output-dir>/s<seed>_n<N>_py101_<version>.gds (job file: \"gds\": \"\" or a path; "
+                             "needs $PDK_ROOT for the PCells)")
     parser.add_argument("--drop-unknown", dest="drop_unknown", action="store_true", default=False,
                         help="With --netlist: drop devices without a valid block (sizing / limits) "
                              "with a warning instead of stopping; listed in dropped_devices")

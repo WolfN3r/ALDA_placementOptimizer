@@ -6,10 +6,9 @@ PCells, so the placed structures can be checked with DRC in KLayout/magic.
 Every placed block becomes one cell: each slot of its chosen variant (devices,
 row-end dummies, inner dummies) as a PCell at the slot centre and orientation,
 the row's merge_layers (implants) filled as one rectangle per row, the tight
-guard ring and its fill, all flattened into the block cell (magic checks
-overlapping subcells separately: a pfet PCell's n-well under the ring PCell's
-tap gives "Can't overlap those layers" and an n-well without tap), plus one
-text per slot (netlist name or "dummy") on the spec's annotation_layer.
+guard ring and its fill; the device and ring PCells stay instances inside the
+block cell, plus one text per slot (netlist name or "dummy") on the spec's
+annotation_layer.
 Composite blocks take their variant from groups[group_id].matching_variants
 [variant_index], single blocks from blocks[].variants[variant_index] (rotated
 by rotation_deg). A variant's in-block routing (lib/block_router) is drawn on the
@@ -17,7 +16,21 @@ pdk.json "routing" layers, block pins also on their pin and label layers (net
 name), its outer-router blockage boxes on the spec's blockage_layer (viewing
 only, no mask layer). Nothing between blocks is routed.
 
-Usage:   .venv/bin/python WorkDir/pdk/export_gds.py <s*_py101_*.json> <out.gds> [--drc] [--pdk-root dir ...]
+Properties (GDS keeps integer keys only; OASIS also keeps the names): every device
+instance 1 name (netlist), 2 model, 3 sizes {W, L, nf, m}, 4 terminal -> net,
+5 symmetry {axis, partner | self}; a dummy 1 "dummy", 2, 3 its PCell parameters,
+4 every terminal on its well's bulk (substrate) net, none without one. Every block
+instance in TOP: 1 block name, 5 its group's symmetry, 6 variant {index, rows,
+cols, dummies, rotation_deg, orient}. Values that are no string are JSON.
+TOP also holds the net of every pin of a block without in-block routing as a
+text, and the airwires of every net but the power nets (minimum spanning tree over the pin
+centres, one zero-width path per edge), both on the annotation_layer.
+Persisted meta info (JSON text): alda_placement = the py101 JSON with placement.runs
+reduced to the drawn run, alda_netlist = {path, sha256} (or {name} without the file).
+An out file ending in .oas is written as OASIS.
+
+Usage:   .venv/bin/python WorkDir/pdk/export_gds.py <s*_py101_*.json> <out.gds|.oas> [--drc]
+             [--pdk-root dir ...] [--netlist file.sp]
          (the PDK folder <name>/{characterize,pdk}.json: first on the search path of
          lib/pcell, --pdk-root folders before WorkDir/pdk)
          (in this Python: the pip `klayout` module plus the PDK's PCell macro
@@ -33,8 +46,11 @@ Usage:   .venv/bin/python WorkDir/pdk/export_gds.py <s*_py101_*.json> <out.gds> 
 from __future__ import annotations
 
 import argparse
+import collections
+import hashlib
 import json
 import logging
+import math
 import os
 import sys
 import tempfile
@@ -60,14 +76,15 @@ _ORIENT_CODE = {"R0": 0, "R180": 2}
 # (rotation code, mirror about x first, shift in W, shift in H): MY x -> W - x,
 # MX y -> H - y, R180 both
 _ORIENT_TRANS = {"R0": (0, False, 0, 0), "MY": (2, True, 1, 0), "MX": (0, True, 0, 1), "R180": (2, False, 1, 1)}
+# Instance property keys (GDS: integer keys only; OASIS: the names too)
+_PROP_KEYS = {"name": 1, "model": 2, "sizes": 3, "nets": 4, "symmetry": 5, "variant": 6}
+_SIZE_PARAMS = (("W", "width"), ("L", "length"), ("nf", "num_fingers"), ("m", "multiplier"))
 _MARGIN_UM = 0.5                    # a DRC marker this close to a block belongs to it
 
 # =============================================================================
 # 3. LOGGING
 # =============================================================================
-logging.basicConfig(level=logging.DEBUG if DEBUG else logging.INFO,
-                    format="%(asctime)s %(levelname)s %(message)s", stream=sys.stderr)
-logger = logging.getLogger("export_gds")
+logger = logging.getLogger("export_gds")     # handler: __main__ only (main.py imports this module)
 
 # =============================================================================
 # 4. ALGORITHM
@@ -101,6 +118,10 @@ def _place_centred(ly, parent, cid: int, x: float, y: float, orient: str):
     return parent.insert(pya.DCellInstArray(cid, t)), bb.moved(t.disp)
 
 
+def _group_title(group: dict, by_id: dict) -> str:
+    return f"{group['topology_type']}_{'_'.join(by_id[b]['inst'] for b in group['block_ids'])}"
+
+
 def _variant_of(data: dict, bid: int, pb: dict) -> tuple:
     """(variant, member blocks by id, title) of one placed block."""
     by_id = {b["block_id"]: b for b in data["blocks"] if "error" not in b}
@@ -109,12 +130,64 @@ def _variant_of(data: dict, bid: int, pb: dict) -> tuple:
         v = group["matching_variants"][pb.get("variant_index") or 0]
         if "routing" in pb:             # lib/pin_access: pins at the chosen access points, unused trunk ends cut
             v = {**v, "routing": pb["routing"]}
-        return v, by_id, f"{group['topology_type']}_{'_'.join(by_id[b]['inst'] for b in group['block_ids'])}"
+        return v, by_id, _group_title(group, by_id)
     blk = by_id[bid]
     idx = pb.get("variant_index")
     if idx is None:
         idx = next(i for i, v in enumerate(blk["variants"]) if v.get("is_used"))
     return blk["variants"][idx], by_id, blk["inst"]
+
+
+def _set_props(inst, props: dict) -> None:
+    for name, value in props.items():
+        if value is not None:
+            text = value if isinstance(value, str) else json.dumps(value)
+            inst.set_property(_PROP_KEYS[name], text)
+            inst.set_property(name, text)
+
+
+def _device_props(blk: dict, sym: dict | None) -> dict:
+    p = blk["parameters"]
+    return {"name": blk["inst"], "model": blk["device_type"],
+            "sizes": {k: p[src] for k, src in _SIZE_PARAMS if src in p},
+            "nets": blk.get("terminals"), "symmetry": sym}
+
+
+def _device_symmetry(data: dict) -> dict:
+    """{block_id: {"axis", "partner"} or {"axis", "self": True}} from symmetry_constraints."""
+    names = {b["block_id"]: b["inst"] for b in data["blocks"]}
+    out = {}
+    for g in data.get("symmetry_constraints", {}).get("groups", []):
+        for a, b in g["pairs"]:
+            out[a] = {"axis": g["compound_id"], "partner": names[b]}
+            out[b] = {"axis": g["compound_id"], "partner": names[a]}
+        for a in g["self_symmetric"]:
+            out[a] = {"axis": g["compound_id"], "self": True}
+    return out
+
+
+def _variant_props(variant: dict, pb: dict) -> dict:
+    slots = variant.get("slots") or []
+    rows = collections.Counter(row_key(s) for s in slots)
+    return {"index": pb.get("variant_index"), "rows": len(rows), "cols": max(rows.values(), default=0),
+            "dummies": sum(s["block_id"] is None for s in slots),
+            "rotation_deg": variant.get("rotation_deg", 0), "orient": pb.get("orient", "R0")}
+
+
+def _pin_nets(key: int, pb: dict, by_id: dict) -> list:
+    """[(net, centre)] of a placed block's pins, one per net: a pin's own net, a device
+    pin's net through its terminal, else (composite) the pin name, which is the net."""
+    blk = by_id.get(key) if key < _COMPOSITE_ID_BASE else None
+    terminal = {pin: t for t, pin in blk["pin_assignment"].items()} if blk else {}
+    out, seen = [], set()
+    for name, p in pb.get("pins", {}).items():
+        net = p.get("net") or (blk["terminals"].get(terminal.get(name)) if blk else name)
+        if not net or net in seen:
+            continue
+        seen.add(net)
+        c = (p["x"], p["y"]) if "x" in p else ((p["x_min"] + p["x_max"]) / 2, (p["y_min"] + p["y_max"]) / 2)
+        out.append((net, c))
+    return out
 
 
 def dummy_of(variant: dict, slot: dict) -> dict:
@@ -129,8 +202,9 @@ def row_key(slot: dict) -> tuple:
 
 
 def build_block(ly, cells: _Cells, pdk: dict, variant: dict, by_id: dict, name: str, text_layer: list,
-                blockage_layer: list):
-    """One flat cell in the variant's own (unrotated) frame, origin at its bbox corner."""
+                blockage_layer: list, sym: dict):
+    """One cell in the variant's own (unrotated) frame, origin at its bbox corner; the device
+    PCells are instances with their properties (sym: _device_symmetry)."""
     cell = ly.create_cell(name)
     rows: dict = {}
     texts = []
@@ -138,6 +212,7 @@ def build_block(ly, cells: _Cells, pdk: dict, variant: dict, by_id: dict, name: 
         if s["block_id"] is not None:
             blk = by_id[s["block_id"]]
             model, params, label = blk["device_type"], variant.get("unit_pcell", blk["parameters"]["pcell"]), blk["inst"]
+            props = _device_props(blk, sym.get(blk["block_id"]))
         else:
             dummy = dummy_of(variant, s)
             model = dummy["model"]
@@ -145,9 +220,16 @@ def build_block(ly, cells: _Cells, pdk: dict, variant: dict, by_id: dict, name: 
             unit = variant.get("unit_pcell", member["parameters"]["pcell"])
             params = unit if s.get("full_size_dummy") else dummy["pcell"]
             label = "dummy"
+            # every terminal on the rail of its well, as backend_pdkjson._rail ties it
+            well = by_id[next(x["block_id"] for x in variant["slots"]
+                              if x["block_id"] is not None and x.get("part") == s.get("part"))]
+            rail = well["terminals"].get("bulk") or well["terminals"].get("substrate")
+            props = {"name": label, "model": model, "sizes": params,
+                     "nets": {t: rail for t in pdk["devices"][model]["terminals"]} if rail else None}
         d = pdk["devices"][model]
-        _, box = _place_centred(ly, cell, cells.get(d["pcell"], {**d["fixed"], **params}),
-                                s["x"], s["y"], s["orient"])
+        inst, box = _place_centred(ly, cell, cells.get(d["pcell"], {**d["fixed"], **params}),
+                                   s["x"], s["y"], s["orient"])
+        _set_props(inst, props)
         texts.append(pya.DText(label, s["x"], s["y"]))
         row = rows.setdefault(row_key(s), [model, None])
         row[1] = box if row[1] is None else row[1] + box
@@ -184,7 +266,6 @@ def build_block(ly, cells: _Cells, pdk: dict, variant: dict, by_id: dict, name: 
             cell.shapes(ly.layer(*lay["label"])).insert(pya.DText(p["net"], b.center().x, b.center().y))
         for b in routing.get("blockages", []):     # viewing only: one box per block, all blocked metals
             cell.shapes(ly.layer(*blockage_layer)).insert(pya.DBox(*b["rect"]))
-    cell.flatten(False)               # keep the PCell variants: later blocks reuse them
     for t in texts:
         cell.shapes(ly.layer(*text_layer)).insert(t)
     return cell
@@ -215,6 +296,19 @@ def block_trans(variant: dict, mb: dict, orient: str) -> pya.DTrans:
     return pya.DTrans(mb["x_min"], mb["y_min"]) * local
 
 
+def airwire_edges(points: list) -> list:
+    """Minimum spanning tree over the pin centres of one net (Prim): [(point, point), ...]."""
+    if not points:
+        return []
+    inside, rest, edges = [points[0]], list(points[1:]), []
+    while rest:
+        a, b = min(((a, b) for a in inside for b in rest), key=lambda e: math.dist(*e))
+        edges.append((a, b))
+        inside.append(b)
+        rest.remove(b)
+    return edges
+
+
 def build(data: dict, pdk: dict, text_layer: list, blockage_layer: list):
     """(layout, top cell, {block title: absolute DBox})."""
     ly = pya.Layout()
@@ -225,21 +319,42 @@ def build(data: dict, pdk: dict, text_layer: list, blockage_layer: list):
         raise RuntimeError(f"PCell library {pdk['library']!r} not loaded (pcell_macro?)")
     cells = _Cells(ly, lib)
     top = ly.create_cell("TOP")
+    text = ly.layer(*text_layer)
+    sym = _device_symmetry(data)
+    by_id = {b["block_id"]: b for b in data["blocks"] if "error" not in b}
+    group_titles = {g["group_id"]: _group_title(g, by_id) for g in data.get("groups", [])}
+    signal = {n["net_id"] for n in data["netlist"]["nets"] if n.get("net_type") != "power"}   # ports + internal
+    wires: dict = {}
     boxes = {}
     for key, pb in _placed_blocks(data).items():
         if "main_bbox" not in pb:
             continue
         variant, by_id, title = _variant_of(data, int(key), pb)
-        cell = build_block(ly, cells, pdk, variant, by_id, f"B{key}_{title}", text_layer, blockage_layer)
+        cell = build_block(ly, cells, pdk, variant, by_id, f"B{key}_{title}", text_layer, blockage_layer, sym)
         mb = pb["main_bbox"]
         try:
             t = block_trans(variant, mb, pb.get("orient", "R0"))
         except ValueError as exc:
             raise ValueError(f"block {key}: {exc}") from None
-        top.insert(pya.DCellInstArray(cell.cell_index(), t))
+        inst = top.insert(pya.DCellInstArray(cell.cell_index(), t))
+        if int(key) >= _COMPOSITE_ID_BASE:
+            gsym = next(g for g in data["groups"] if g["group_id"] == pb["group_id"]).get("symmetry")
+            if gsym and gsym.get("partner") is not None:
+                gsym = {**gsym, "partner": group_titles.get(gsym["partner"], gsym["partner"])}
+        else:
+            gsym = sym.get(int(key))
+        _set_props(inst, {"name": title, "symmetry": gsym, "variant": _variant_props(variant, pb)})
         boxes[cell.name] = pya.DBox(mb["x_min"], mb["y_min"], mb["x_max"], mb["y_max"])
+        for net, c in _pin_nets(int(key), pb, by_id):
+            if not variant.get("routing"):     # routed blocks carry their net labels already
+                top.shapes(text).insert(pya.DText(net, *c))
+            if net in signal:
+                wires.setdefault(net, []).append(c)
+    for pts in wires.values():
+        for a, b in airwire_edges(pts):
+            top.shapes(text).insert(pya.DPath([pya.DPoint(*a), pya.DPoint(*b)], 0.0))
     for c in [c for c in ly.top_cells() if c.cell_index() != top.cell_index()]:
-        c.prune_cell()                  # PCell variants, now flattened into the blocks
+        c.prune_cell()                  # PCell variants no block uses
     return ly, top, boxes
 
 
@@ -270,10 +385,29 @@ def drc_report(spec: dict, pdk: dict, ly, top, boxes: dict, work: str) -> dict:
 # 5. ENTRY POINT
 # =============================================================================
 
-def export(placement_json: str, out_gds: str, drc: bool = False) -> dict | None:
-    """Build the GDS in this process. Returns the DRC report (drc=True)."""
-    out_gds = Path(out_gds).resolve()
+def _drawn_run_only(data: dict) -> dict:
+    p = data["placement"]
+    if "runs" not in p:
+        return data
+    best = next(r for r in p["runs"] if r.get("run_id") == p.get("best_run_id"))
+    return {**data, "placement": {**p, "runs": [best]}}
+
+
+def _netlist_meta(data: dict, netlist) -> dict:
+    if not netlist:
+        return {"name": data["generation_params"].get("source_netlist")}
+    path = Path(netlist).resolve()
+    return {"path": str(path), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+
+
+def export(placement_json: str, out_gds: str, drc: bool = False, netlist=None) -> dict | None:
     data = json.loads(Path(placement_json).read_text(encoding="utf-8"))
+    return export_data(data, out_gds, drc, netlist)
+
+
+def export_data(data: dict, out_gds: str, drc: bool = False, netlist=None) -> dict | None:
+    """Build the GDS (.oas: OASIS) in this process. Returns the DRC report (drc=True)."""
+    out_gds = Path(out_gds).resolve()
     pdk_name = data.get("generation_params", {}).get("pdk")
     if not pdk_name:
         raise KeyError("export: placement JSON has no generation_params.pdk (not a --pdk run)")
@@ -287,6 +421,11 @@ def export(placement_json: str, out_gds: str, drc: bool = False) -> dict | None:
     rep_path = out_gds.with_suffix(".drc.json")
     rep_path.unlink(missing_ok=True)
     ly, top, boxes = build(data, pdk, spec["annotation_layer"], spec["blockage_layer"])
+    # JSON text, not a dict: the meta info keeps doubles to ~15 digits only (0.945 -> 0.9450000000000001)
+    ly.add_meta_info(pya.LayoutMetaInfo("alda_placement", json.dumps(_drawn_run_only(data)),
+                                        "ALDA py101 JSON, placement.runs = the drawn run", True))
+    ly.add_meta_info(pya.LayoutMetaInfo("alda_netlist", json.dumps(_netlist_meta(data, netlist)),
+                                        "netlist of the run", True))
     ly.write(str(out_gds))
     logger.info("wrote %s: %d blocks", out_gds, len(boxes))
     if not drc:
@@ -298,14 +437,17 @@ def export(placement_json: str, out_gds: str, drc: bool = False) -> dict | None:
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.DEBUG if DEBUG else logging.INFO,
+                        format="%(asctime)s %(levelname)s %(message)s", stream=sys.stderr)
     parser = argparse.ArgumentParser(description="Export a py101 placement JSON to GDS")
     parser.add_argument("placement_json")
     parser.add_argument("out_gds")
     parser.add_argument("--drc", action="store_true")
+    parser.add_argument("--netlist", help="the run's netlist: path and sha256 go into the meta info")
     parser.add_argument("--pdk-root", action="append", default=[], dest="pdk_root",
                         help="folder of <name>/pdk.json PDK folders, searched before WorkDir/pdk (repeatable)")
     args = parser.parse_args()
     pcell.set_pdk_roots(args.pdk_root)
-    rep = export(args.placement_json, args.out_gds, drc=args.drc)
+    rep = export(args.placement_json, args.out_gds, drc=args.drc, netlist=args.netlist)
     if rep is not None:
         logger.info("DRC: %s %s", "clean" if rep["clean"] else "VIOLATIONS", rep["summary"])
