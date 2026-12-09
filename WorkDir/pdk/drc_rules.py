@@ -71,7 +71,7 @@ def record(deck: str, vars: dict, patch=()) -> list:
             cmd += ["-rd", f"{k}={v}"]
         subprocess.run(cmd + ["-r", str(_RECORDER)], check=True, stdout=subprocess.DEVNULL,
                        timeout=_RECORD_TIMEOUT_S)
-        raw = json.loads(Path(f"{tmp}/table.json").read_text())
+        raw = json.loads(Path(f"{tmp}/table.json").read_text(encoding="utf-8"))
     return [_row(r["rule"], _norm(r["tree"])) for r in raw]
 
 
