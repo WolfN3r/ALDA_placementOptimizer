@@ -16,6 +16,7 @@ pin_rects(pdk, model, params, group)  -> pin rects of one copy (PCell frame, on 
 from __future__ import annotations
 
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -32,7 +33,10 @@ import pdk_tree     # noqa: E402  (lives next to the PDK files, shared with the 
 _ROUND = 6
 _GRID_TOL = 1e-6        # in grid steps: float noise, not a real step
 
-PDK_ROOTS: list = [_PDK_ROOT]   # search path of the <name>/pdk.json folders (main.py --pdk-root)
+# Search path of the <name>/pdk.json folders (main.py --pdk-root). set_pdk_roots also puts the
+# roots into ENV_ROOTS, so spawned worker processes (ILP warmups) import the same path.
+ENV_ROOTS = "ALDA_PDK_ROOTS"
+PDK_ROOTS: list = [Path(r) for r in os.environ.get(ENV_ROOTS, "").split(os.pathsep) if r] + [_PDK_ROOT]
 
 # =============================================================================
 # ALGORITHM
@@ -40,6 +44,7 @@ PDK_ROOTS: list = [_PDK_ROOT]   # search path of the <name>/pdk.json folders (ma
 
 def set_pdk_roots(roots) -> None:
     PDK_ROOTS[:] = [Path(r).expanduser().resolve() for r in roots] + [_PDK_ROOT]
+    os.environ[ENV_ROOTS] = os.pathsep.join(str(r) for r in PDK_ROOTS[:-1])
 
 
 def pdk_dirs(roots=None) -> dict:
