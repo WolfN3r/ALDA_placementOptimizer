@@ -16,8 +16,11 @@ Usage (from pipeline.py):
 from __future__ import annotations
 
 import dataclasses
+import os
 import random
 import sys
+import threading
+import time
 from abc import ABC, abstractmethod
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
@@ -34,6 +37,7 @@ SPSA_PATIENCE = 5   # native SPSA: stop restarting after this many restarts in a
 # process. Measured 2026-12-05 (notes/2026-12-05_warmup-in-process.md).
 _IN_PROCESS        = frozenset({"corp", "contour"})
 _IN_PROCESS_NATIVE = frozenset({"spring"})    # only with alda_native (Python spring: ~0.3 s per run)
+PARENT_POLL_S      = 1.0   # pool workers check this often whether their parent still runs
 logger = get_logger(__name__, DEBUG)
 
 
@@ -253,6 +257,21 @@ def register_strategy(name: str, cls: type) -> None:
 # MODULE-LEVEL WORKER  (must be top-level for ProcessPoolExecutor on Windows)
 # =============================================================================
 
+def _exit_with_parent(parent_pid: int) -> None:
+    # A killed parent never sends the pool's stop sentinel and the workers' call queue never
+    # reaches EOF (each worker holds its write end); macOS has no parent-death signal (OPEN-061).
+    def watch():
+        while os.getppid() == parent_pid:
+            time.sleep(PARENT_POLL_S)
+        os._exit(0)
+    threading.Thread(target=watch, daemon=True).start()
+
+
+def _pool(n_workers: int) -> ProcessPoolExecutor:
+    return ProcessPoolExecutor(max_workers=n_workers, initializer=_exit_with_parent,
+                               initargs=(os.getpid(),))
+
+
 def _worker(
     strategy_cls:    type,
     strategy_kwargs: dict,
@@ -413,7 +432,7 @@ class WarmupManager:
                 collect(i, seed, lambda seed=seed: _worker(*args, seed, evaluator, t0, trace))
             random.setstate(state)
         else:
-            with ProcessPoolExecutor(max_workers=cfg.n_runs) as pool:
+            with _pool(cfg.n_runs) as pool:
                 futures = {pool.submit(_worker, *args, seed, evaluator, t0, trace): (i, seed)
                            for i, seed in enumerate(seeds)}
                 for future in as_completed(futures):
