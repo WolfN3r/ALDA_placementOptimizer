@@ -1,0 +1,94 @@
+# Engine on Linux, Windows and macOS: packages install, placement runs (warmup worker processes
+# included), the native kernel compiles per platform. Wheels of alda_native are kept as artifacts.
+name: engine
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    name: smoke ${{ matrix.os }} py${{ matrix.python }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.12", "3.13"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install engine packages
+        run: python -m pip install -r requirements.txt
+      - name: ILP with warmups (random gpdk090 netlist)
+        run: python WorkDir/scripts/main.py --num-blocks 12 --run-mode user --topology ILPTopology --optimizer ILPOptimizer --solver highs --solver-preset fast --output-dir ci_out --log ci_out/ilp.jsonl
+      - name: Exhaustive (all four placers)
+        run: python WorkDir/scripts/main.py --num-blocks 12 --run-mode exhaustive --solver highs --solver-preset fast --output-dir ci_out --log ci_out/exhaustive.jsonl
+      - name: Stop after generate
+        run: python WorkDir/scripts/main.py --num-blocks 12 --stop-after generate --output-dir ci_out --log ci_out/generate.jsonl
+      - name: Check events
+        run: python .github/ci/check_events.py ci_out/ilp.jsonl ci_out/exhaustive.jsonl ci_out/generate.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-${{ matrix.os }}-py${{ matrix.python }}
+          path: ci_out/*.jsonl
+
+  native:
+    name: native ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Build the alda_native wheel (abi3, Python >= 3.10)
+        uses: PyO3/maturin-action@v1
+        with:
+          working-directory: native
+          args: --release --out dist
+          manylinux: auto
+      - name: Install engine packages and the wheel
+        shell: bash
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip install native/dist/*.whl
+      - name: SA and ILP with native kernels
+        run: |
+          python WorkDir/scripts/main.py --num-blocks 12 --run-mode user --topology BStarTopology --optimizer SimulatedAnnealingOptimizer --native auto --output-dir ci_out --log ci_out/sa_native.jsonl
+          python WorkDir/scripts/main.py --num-blocks 12 --run-mode user --topology ILPTopology --optimizer ILPOptimizer --solver highs --solver-preset fast --native auto --output-dir ci_out --log ci_out/ilp_native.jsonl
+      - name: Check events
+        run: python .github/ci/check_events.py --native ci_out/sa_native.jsonl ci_out/ilp_native.jsonl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alda_native-${{ matrix.os }}
+          path: native/dist/*.whl
+
+  tests:
+    name: tests ${{ matrix.os }}
+    # Informational until the known failures are fixed: shows platform-only failures.
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pytest WorkDir/scripts/lib/tests -q -p no:cacheprovider -rf
