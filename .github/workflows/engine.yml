@@ -2,6 +2,9 @@
 # included), the native kernel compiles per platform. Wheels of alda_native are kept as artifacts;
 # on a v* tag they are attached to its GitHub release with SHA256SUMS (the KLayout plugin pins and
 # installs them, so its users need no Rust).
+# One macOS job per run (free accounts get few Mac machines; queued Mac jobs were cancelled): on
+# macOS only the native job runs, its placements check the engine there. A tag runs only the
+# native builds and the release; smoke and tests ran on the branch push of the same commit.
 name: engine
 
 on:
@@ -14,10 +17,11 @@ on:
 jobs:
   smoke:
     name: smoke ${{ matrix.os }} py${{ matrix.python }}
+    if: github.ref_type != 'tag'
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         python: ["3.12", "3.13"]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -85,7 +89,7 @@ jobs:
   release:
     name: release wheels
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [smoke, native]
+    needs: [native]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -111,10 +115,11 @@ jobs:
     name: tests ${{ matrix.os }}
     # Informational until the known failures are fixed: shows platform-only failures.
     continue-on-error: true
+    if: github.ref_type != 'tag'
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
