@@ -26,12 +26,15 @@ Input:   <pdk_dir>/convert.json
 Output:  <pdk_dir>/characterize.json (written only when composition succeeds),
          <pdk_dir>/layers.json (every .lyp layer: gds number, fill colour; the viewer's palette),
          <pdk_dir>/discovery.json (the facts, for review), report on the log
-Usage:   .venv/bin/python WorkDir/pdk/pdk_convert.py WorkDir/pdk/sky130/convert.json [--characterize]
+Usage:   .venv/bin/python WorkDir/pdk/pdk_convert.py WorkDir/pdk/sky130/convert.json [--characterize] [--log [file]]
+         (--log: run events as JSON lines on stderr and in the file (lib/run_log.py): run_start, stage
+         discover / compose, log, result {path: characterize.json, layers, discovery}, error)
 """
 
 # =============================================================================
 # 1. IMPORTS
 # =============================================================================
+import argparse
 import glob
 import json
 import logging
@@ -40,14 +43,18 @@ import os
 import re
 import subprocess
 import sys
+import time
+import traceback
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pya                          # the pip `klayout` module
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # klayout_job, pdk_tree
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "lib"))   # run_log
 import klayout_job
 import pdk_tree
+import run_log
 
 # =============================================================================
 # 2. CONSTANTS
@@ -295,26 +302,54 @@ def run(recipe: dict, disc: dict) -> tuple:
 
 
 def main() -> None:
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    if len(args) != 1:
-        sys.exit("usage: pdk_convert.py <pdk_dir>/convert.json [--characterize]")
-    recipe_path = Path(args[0]).resolve()
+    ap = argparse.ArgumentParser(description="Convert a PDK recipe (convert.json) into characterize.json.")
+    ap.add_argument("recipe", help="<pdk_dir>/convert.json")
+    ap.add_argument("--characterize", action="store_true", help="then run characterize_pdk.py on the result")
+    ap.add_argument("--log", nargs="?", const="", default=None,
+                    help="run events as JSON lines on stderr and in this file; without a file: stderr only")
+    args = ap.parse_args()
+    run_log.setup(args.log)
+    if run_log.active():            # logger records as log events, nothing else on stderr
+        root = logging.getLogger()
+        for h in list(root.handlers):
+            root.removeHandler(h)
+        root.addHandler(run_log.EventHandler())
+    try:
+        _main(args)
+    except Exception as exc:
+        if not run_log.active():
+            raise
+        run_log.event("error", msg=f"{type(exc).__name__}: {exc}", traceback=traceback.format_exc())
+        sys.exit(1)
+
+
+def _main(args) -> None:
+    t0 = time.time()
+    recipe_path = Path(args.recipe).resolve()
     pdk_dir = recipe_path.parent
     recipe = json.loads(recipe_path.read_text(encoding="utf-8"))
+    run_log.event("run_start", recipe=str(recipe_path), pdk=recipe["spec"]["pdk"])
     klayout_job.pdk_env(recipe["spec"]["pdk"])
-    klayout_job.load_pcells(recipe["spec"]["container"]["pcell_macro"])
-    text = json.dumps(discover(recipe), indent=1, default=str)
+    with run_log.stage("discover"):
+        klayout_job.load_pcells(recipe["spec"]["container"]["pcell_macro"])
+        text = json.dumps(discover(recipe), indent=1, default=str)
     (pdk_dir / "discovery.json").write_text(text, encoding="utf-8")
     disc = json.loads(text)
-    tree, report = run(recipe, disc)
+    if not disc["models"]:
+        raise FileNotFoundError("no SPICE model .subckt found in " + ", ".join(recipe["sources"]["models"])
+                                + f" ($PDK_ROOT={os.environ['PDK_ROOT']}): install the PDK's SPICE libraries")
+    with run_log.stage("compose"):
+        tree, report = run(recipe, disc)
     for line in report:
         logger.info("%s", line)
     (pdk_dir / "characterize.json").write_text(pdk_tree.dumps(tree) + "\n", encoding="utf-8")
     (pdk_dir / "layers.json").write_text(layer_table(disc), encoding="utf-8")
     logger.info("wrote %s, %s", pdk_dir / "characterize.json", pdk_dir / "layers.json")
-    if "--characterize" in sys.argv:
+    if args.characterize:
         subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "characterize_pdk.py"),
                         str(pdk_dir / "characterize.json")], check=True)
+    run_log.event("result", path=str(pdk_dir / "characterize.json"), layers=str(pdk_dir / "layers.json"),
+                  discovery=str(pdk_dir / "discovery.json"), elapsed_s=round(time.time() - t0, 1))
 
 
 if __name__ == "__main__":

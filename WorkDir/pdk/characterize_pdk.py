@@ -33,7 +33,10 @@ Output:  <pdk_dir>/pdk.json
 Both are compact trees (pdk_tree.py: families, @refs), read with pdk_tree.load;
 pdk.json is written through pdk_tree.compress, which checks it expands back.
 Usage:   .venv/bin/python WorkDir/pdk/characterize_pdk.py WorkDir/pdk/sky130A/characterize.json
-             [--checker auto|decks|rules] [--models all|netlist --netlist <file.sp>] [--log [file]]
+             [--checker auto|decks|rules] [--models all|netlist --netlist <file.sp>] [--dry-run] [--log [file]]
+         (--dry-run: nothing measured; the result event lists what the run would measure, the
+         netlist's models characterize.json lacks, whether pdk.json's key matches, and a rough
+         time estimate_s; PCells are not loaded)
          (--models netlist: only the netlist's models (+ their classes' DRC samples, rings,
          structure pairs) that <pdk_dir>/pdk.json does not hold yet are measured and appended
          to it; refused when its _generated.key (sha256 of characterize.json, the decks and the
@@ -102,6 +105,10 @@ _DRC_MIN_CHUNK  = 25        # fixtures per DRC chunk at least: fewer do not pay 
 _DRC_MAX_CHUNK  = 300       # fixtures per DRC chunk at most (a 900-fixture chunk took 1.3-1.8 GB in KLayout)
 _GB_PER_WORKER  = 1.0       # free memory per parallel KLayout process (container VM: 8 GB)
 _PROGRESS_EVENTS = 100       # progress events per pass at most (one per 1 % of its steps)
+# --dry-run time estimate = base + per model measured (Mac, 2026-12-08: nothing missing 11 s, 4 models
+# appended 74 s, sky01 fresh 7 models 102 s, all 104 models ~950 s → error -15 % … +45 %).
+_EST_BASE_S     = 11.0
+_EST_MODEL_S    = 13.0
 _GENEROUS       = 2.0       # µm used for every distance not under test
 _FIT_TOL_DBU    = 0.5       # max fit residual in dbu
 _COEF_EPS       = 1e-9
@@ -647,6 +654,15 @@ def fx_wires(lab: Lab, width: float, space: float | None) -> int:
 
 def _routed_models(lab: Lab) -> list:
     return [m for m in lab.ringed_models() if lab.spec["devices"][m]["class"] in lab.spec["sd_via"]["for_class"]]
+
+
+class SpecView:
+    """The spec-only part of Lab: scope_of without a layout or PCells (--dry-run)."""
+    ring_of = Lab.ring_of
+    ring_sample = Lab.ring_sample
+
+    def __init__(self, spec: dict):
+        self.spec = spec
 
 
 def structures(lab: Lab) -> list:
@@ -1261,6 +1277,9 @@ def main() -> None:
                     help="all: measure everything, write a new pdk.json; netlist: only what --netlist "
                          "needs and <pdk_dir>/pdk.json lacks, appended to it")
     ap.add_argument("--netlist", help="SPICE netlist (with --models netlist)")
+    ap.add_argument("--dry-run", dest="dry_run", action="store_true",
+                    help="measure nothing: the result event lists what would be measured, unknown "
+                         "netlist models, whether pdk.json's key matches, and estimate_s")
     ap.add_argument("--log", nargs="?", const="", default=None,
                     help="run events as JSON lines on stderr and in this file; without a file: stderr "
                          "only (lib/run_log.py: stage, progress, log, result, error)")
@@ -1283,6 +1302,26 @@ def main() -> None:
         sys.exit(1)
 
 
+def _dry_run(args, spec: dict, spec_path: Path, key: str, t0: float) -> None:
+    """What `--models` would measure now, without measuring (no PCells, no DRC)."""
+    out = spec_path.parent / "pdk.json"
+    old = pdk_tree.load(out) if out.exists() else None
+    key_matches = None if old is None else old.get("_generated", {}).get("key") == key
+    models, unknown = None, []
+    if args.models == "netlist":
+        found = pdk_detect.models_in(args.netlist)
+        unknown = sorted(m for m in found if m not in spec["devices"])
+        models = sorted(m for m in found if m in spec["devices"])
+    run_log.event("run_start", spec=str(spec_path), pdk=spec["pdk"], models=args.models, netlist=args.netlist,
+                  checker=args.checker, appends_to=str(out) if key_matches and models is not None else None)
+    sc = scope_of(SpecView(spec), models, old if key_matches else None)
+    run_log.event("result", path=None, dry_run=True, models=sorted(sc["models"]), rings=sorted(sc["rings"]),
+                  pairs=len(sc["pairs"]), tracks=sc["tracks"], unknown_models=unknown, key_matches=key_matches,
+                  estimate_s=round(_EST_BASE_S + _EST_MODEL_S * len(sc["models"]) if sc["models"] or sc["pairs"]
+                                   or sc["rings"] or sc["tracks"] else 0.0),
+                  elapsed_s=round(time.time() - t0, 1))
+
+
 def _main(args) -> None:
     global _WORK_DIR, _RULES, _DECKS
     t0 = time.time()
@@ -1291,6 +1330,9 @@ def _main(args) -> None:
     klayout_job.pdk_env(spec["pdk"])
     key = spec_key(spec_path)
     models, old = None, None
+    if args.dry_run:
+        _dry_run(args, spec, spec_path, key, t0)
+        return
     if args.models == "netlist":
         models = sorted(pdk_detect.models_in(args.netlist))
         out = spec_path.parent / "pdk.json"
