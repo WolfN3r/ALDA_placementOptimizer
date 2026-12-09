@@ -5,7 +5,8 @@ parameters are SPICE expressions ({...} or '...') over .param values, subckt
 defaults, instance overrides and an external parameter dict (an optimizer's
 result.json).
 
-parse_netlist(path, primitives, params) -> (top_ports, devices, hierarchy_map)
+parse_netlist(path, primitives, params, top) -> (top_ports, devices, hierarchy_map)
+pick_top(names, top, path)              -> name of the top .subckt ("" = the last one)
 eval_expr(text, env)                    -> float
 """
 from __future__ import annotations
@@ -196,8 +197,18 @@ def _expand(body, scope, port_map, prefix, hier_m, subckt, ctx) -> None:
             unknown.append(f"{tok[0]} in {subckt}: model {model} is neither in the PDK nor a .subckt")
 
 
-def parse_netlist(path, primitives: set, params: dict, instances: dict | None = None) -> tuple:
-    """Flatten the last .subckt of `path`. primitives = lowercase model names
+def pick_top(names, top: str, path) -> str:
+    """`top` (any case) if `path` defines it, the last .subckt if `top` is empty; names are lowercase."""
+    names = list(names)
+    if not top:
+        return names[-1]
+    if top.lower() not in names:
+        raise ValueError(f"{Path(path).name}: no .subckt {top!r}; its subckts: {', '.join(names)}")
+    return top.lower()
+
+
+def parse_netlist(path, primitives: set, params: dict, instances: dict | None = None, top: str = "") -> tuple:
+    """Flatten the .subckt `top` of `path` (default: the last one). primitives = lowercase model names
     that are devices; params = external values, they override the netlist's
     global .param of the same name. `instances`, if given, is filled with
     {X-instance path: subckt name} in netlist order, "" -> the top subckt.
@@ -211,7 +222,7 @@ def parse_netlist(path, primitives: set, params: dict, instances: dict | None = 
     subckts, netlist_params = _read_subckts(_logical_lines(path))
     if not subckts:
         raise ValueError(f"No .subckt in {path}")
-    top = list(subckts)[-1]
+    top = pick_top(subckts, top, path)
     ports, defaults, local, body = subckts[top]
     globals_ = {**netlist_params, **params}
     scope = {**globals_, **defaults, **local}

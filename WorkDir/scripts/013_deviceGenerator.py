@@ -18,7 +18,7 @@ PCell source) is a new back-end module with the same interface and one line in B
 
 Standalone:  python 013_deviceGenerator.py <netlist> <seed> [--pdk sky130] [--pdk-root dir ...] [--params f.json ...]
              [--sym-mode balanced] [--drop-unknown] [--random-sizes]   JSON on stdout (debugging only)
-Pipeline:    run(netlist_path, seed, pdk, params_paths, sym_mode, drop_unknown, random_sizes)
+Pipeline:    run(netlist_path, seed, pdk, params_paths, sym_mode, drop_unknown, random_sizes, top)
              (pdk default gpdk090; random_sizes: gpdk090 only, pdk.json has no size ranges)
              regroup(data, blocks, top_ports)    groups of some blocks of a run (021 rounds)
 """
@@ -112,7 +112,7 @@ def regroup(data: dict, blocks: list, top_ports: list) -> list:
 
 
 def run(netlist_path: str, seed: int, pdk: str = GPDK090, params_paths=(), sym_mode: str = "balanced",
-        drop_unknown: bool = False, random_sizes: bool = False) -> dict:
+        drop_unknown: bool = False, random_sizes: bool = False, top: str = "") -> dict:
     path = Path(netlist_path)
     if not path.exists():
         raise FileNotFoundError(f"Netlist not found: {path}")
@@ -120,7 +120,7 @@ def run(netlist_path: str, seed: int, pdk: str = GPDK090, params_paths=(), sym_m
 
     logger.info("Parsing: %s  pdk=%s  params=%s  sym_mode=%s", path.name, pdk, list(params_paths), sym_mode)
     instances: dict = {}
-    top_ports, devices, hierarchy_map = backend.read(path, instances)
+    top_ports, devices, hierarchy_map = backend.read(path, instances, top)
     blocks, netlist, sym_constraints = backend.blocks(devices, top_ports, hierarchy_map, seed)
     n_valid = sum(1 for b in blocks if "error" not in b)
     logger.info("Done: %d blocks (%d valid), %d nets", len(blocks), n_valid, netlist["num_nets"])

@@ -15,6 +15,7 @@ CLI usage (used by the viewer's Simulate dialog):
     python main.py --netlist x.sp --pdk-root ~/.klayout/alda_placer/pdk   # PDK folders before WorkDir/pdk
     python main.py --netlist x.sp --gds                     # + GDS with properties (WorkDir/pdk/export_gds.py)
     python main.py --weights '{"area": 1, "wl": 2, "ar": 0.5}'  # cost weights (job file: "weights": {...})
+    python main.py --netlist x.sp --top amp --stop-after generate   # parse + devices only (013 JSON)
 
 --job: JSON object whose keys are the option names below (e.g. "netlist", "solver_preset",
 "output_dir"); a flag given on the command line wins over the job file.
@@ -178,11 +179,16 @@ def _run(args) -> None:
         gen = _load_script("013_deviceGenerator.py")
         blocks_data: dict = gen.run(args.netlist, args.seed, pdk=pdk_name, params_paths=args.params,
                                      sym_mode=args.sym_mode, drop_unknown=args.drop_unknown,
-                                     random_sizes=args.random_sizes)
+                                     random_sizes=args.random_sizes, top=args.top)
         pdk_detect.check_blocks(blocks_data, models, args.drop_unknown)
-        done.update(blocks=len(blocks_data["blocks"]), dropped=len(blocks_data.get("dropped_devices", [])))
-    if SAVE_FILES:
-        _save(blocks_data, "013", args.version, out_dir)
+        done.update(blocks=len(blocks_data["blocks"]), dropped=len(blocks_data.get("dropped_devices", [])),
+                    subckts=pdk_detect.subckts_in(args.netlist), top=blocks_data["instances"][""],
+                    models=sorted(models))
+    saved = _save(blocks_data, "013", args.version, out_dir) if SAVE_FILES else None
+    if args.stop_after == "generate":
+        run_log.event("result", path=str(saved.resolve()) if saved else None, gds=None, cost=None,
+                      elapsed_s=round(time.perf_counter() - t0, 3))
+        return
 
     # --- Stage 1b: hierarchy rounds ---
     with run_log.stage("hierarchy") as done:
@@ -236,6 +242,11 @@ if __name__ == "__main__":
     parser.add_argument("--random-sizes", dest="random_sizes", action="store_true", default=False,
                         help="With --netlist: random device sizes, equal within a group, instead of the netlist's (gpdk090 only; "
                              "always on without --netlist)")
+    parser.add_argument("--top", default="",
+                        help="With --netlist: name of the top .subckt (default: the last one in the file)")
+    parser.add_argument("--stop-after", dest="stop_after", default="", choices=["", "generate"],
+                        help="generate: stop after the device generation (013 JSON; the result event names it, "
+                             "cost null) — parse report, PDK and devices without placing (default: full run)")
     parser.add_argument("--pdk", default="",
                         help="With --netlist: PDK folder <name>/pdk.json on the PDK search path (e.g. sky130) or gpdk090; "
                              "default: picked from the netlist's device models")

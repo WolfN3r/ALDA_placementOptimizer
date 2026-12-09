@@ -3,6 +3,7 @@ Pick the PDK of a netlist from its device model names
 (.claude/plans/pdk_auto_detect.md).
 
 models_in(path)                      -> {model: [(subckt, inst), ...]}
+subckts_in(path)                     -> [.subckt names, lowercase, in file order]
 detect(models, pdk_root, pdk="")     -> (pdk name, report), ValueError if no single PDK fits
 check_blocks(data, models, drop)     -> ValueError on `error` blocks, or (drop) a warning
                                         and data["dropped_devices"]
@@ -61,6 +62,10 @@ def models_in(path) -> dict:
                 model = last
             models.setdefault(model, []).append((name, tok[0]))
     return models
+
+
+def subckts_in(path) -> list:
+    return list(_read_subckts(_logical_lines(Path(path)))[0])
 
 
 def detect(models: dict, pdk_root, pdk: str = "") -> tuple:

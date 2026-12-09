@@ -6,7 +6,7 @@ becomes a pdk.json (single_pass_device_generation.md D2).
 
 Back-end interface (same in every back-end module):
   Backend(pdk_name, params_paths)
-  .read(path, instances)                      -> (top_ports, devices, hierarchy_map)
+  .read(path, instances, top)                 -> (top_ports, devices, hierarchy_map); top "" = last .subckt
   .blocks(devices, top_ports, hierarchy_map, seed)
                                               -> (blocks, netlist, symmetry_constraints)
   .structures(groups, blocks, sym_constraints, top_ports, placement_config)
@@ -31,6 +31,7 @@ from typing import NamedTuple
 sys.path.insert(0, str(Path(__file__).parent))
 from log_setup       import get_logger
 from matching_engine import gpdk090_group_variants
+from spice_parser    import pick_top
 from symmetry_detector import detect_symmetries
 from netlist_blocks import (POWER_ALIASES, build_netlist_json, classify_nets,
                             collapse_passive_arrays, pin_assignment_for)
@@ -460,8 +461,8 @@ def _expand_body(
                 logger.warning("Unknown X-instance type '%s' in '%s'", x_type, subckt_name)
 
 
-def parse_and_flatten(path: str, instances: dict | None = None) -> tuple:
-    """(top_ports, flat_devices, hierarchy_map). `instances`, if given, is filled
+def parse_and_flatten(path: str, instances: dict | None = None, top: str = "") -> tuple:
+    """(top_ports, flat_devices, hierarchy_map) of the .subckt `top` (default: the last one). `instances`, if given, is filled
     with {X-instance path: subckt name} in netlist order, "" -> the top subckt."""
     with open(path, encoding="utf-8", errors="replace") as fh:
         raw = fh.readlines()
@@ -483,7 +484,7 @@ def parse_and_flatten(path: str, instances: dict | None = None) -> tuple:
     if not subckt_defs:
         raise ValueError(f"No .subckt definitions found in {path}")
 
-    top_name = list(subckt_defs.keys())[-1]
+    top_name = pick_top(subckt_defs, top, path)
     top_ports, top_body, top_local_params = subckt_defs[top_name]
     logger.info("Top-level subckt '%s' (%d ports)", top_name, len(top_ports))
 
@@ -826,8 +827,8 @@ class Backend:
         self.technology = self.tech_file["technology_info"]["name"]
         self.generation_params = {"random_sizes": False}
 
-    def read(self, path: Path, instances: dict) -> tuple:
-        top_ports, devices, hierarchy_map = parse_and_flatten(str(path), instances)
+    def read(self, path: Path, instances: dict, top: str = "") -> tuple:
+        top_ports, devices, hierarchy_map = parse_and_flatten(str(path), instances, top)
         if not devices:
             raise ValueError(f"No devices found in {path.name}")
         return top_ports, devices, hierarchy_map

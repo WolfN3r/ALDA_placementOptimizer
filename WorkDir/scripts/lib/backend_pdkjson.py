@@ -74,12 +74,12 @@ def _needed_values(entry: dict) -> set:
     return {n for expr in entry["map"].values() for n in _IDENT_RE.findall(str(expr))}
 
 
-def netlist_devices(path, pdk: dict, params: dict, instances: dict | None = None) -> tuple:
+def netlist_devices(path, pdk: dict, params: dict, instances: dict | None = None, top: str = "") -> tuple:
     """(top_ports, devices, hierarchy_map). Device: inst, pdk_type (model),
     device_class, device_group, terminals, parsed (netlist values the PCell
     needs, None when unresolvable), copies (instance copies x enclosing m)."""
     models = {m.lower(): m for m in pdk["devices"]}
-    ports, raw, hier = parse_netlist(path, set(models), params, instances)
+    ports, raw, hier = parse_netlist(path, set(models), params, instances, top)
     devices = []
     for r in raw:
         model = models[r["model"]]
@@ -698,8 +698,8 @@ class Backend:
         self.technology = self.pdk["pdk"]
         self.generation_params = {"pdk": pdk_name, "params_files": [Path(p).name for p in params_paths]}
 
-    def read(self, path: Path, instances: dict) -> tuple:
-        top_ports, devices, hierarchy_map = netlist_devices(path, self.pdk, self.params, instances)
+    def read(self, path: Path, instances: dict, top: str = "") -> tuple:
+        top_ports, devices, hierarchy_map = netlist_devices(path, self.pdk, self.params, instances, top)
         if not devices:
             raise ValueError(f"No {self.pdk['pdk']} devices found in {path.name}")
         devices, self.netlist_dummies = split_netlist_dummies(devices)
