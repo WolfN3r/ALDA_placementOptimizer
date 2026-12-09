@@ -164,14 +164,34 @@ def ev(expr, env: dict) -> float:
 
 
 def workers() -> int:
-    """Parallel processes now: cores, capped by free memory (/proc/meminfo MemAvailable;
-    macOS has no /proc: physical memory instead)."""
+    """Parallel processes now: cores, capped by free memory (_memory_gb)."""
+    cores = os.cpu_count() or 1
+    gb = _memory_gb()
+    return cores if gb is None else max(1, min(cores, int(gb / _GB_PER_WORKER)))
+
+
+def _memory_gb() -> float | None:
+    """Free memory in GB: Linux /proc/meminfo MemAvailable; Windows GlobalMemoryStatusEx (free);
+    macOS os.sysconf (physical, it has no /proc); None when the platform tells none of these."""
     if os.path.exists("/proc/meminfo"):
-        with open("/proc/meminfo") as f:
-            avail_gb = next(int(l.split()[1]) for l in f if l.startswith("MemAvailable")) / 2**20
-    else:
-        avail_gb = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") / 2**30
-    return max(1, min(os.cpu_count() or 1, int(avail_gb / _GB_PER_WORKER)))
+        with open("/proc/meminfo", encoding="ascii") as f:
+            return next(int(l.split()[1]) for l in f if l.startswith("MemAvailable")) / 2**20
+    if os.name == "nt":
+        import ctypes
+
+        class _Status(ctypes.Structure):
+            _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                        ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                        ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                        ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                        ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+        st = _Status(dwLength=ctypes.sizeof(_Status))
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):
+            return st.ullAvailPhys / 2**30
+        return None
+    if hasattr(os, "sysconf"):
+        return os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") / 2**30
+    return None
 
 
 def snap(v: float, grid: float) -> float:
