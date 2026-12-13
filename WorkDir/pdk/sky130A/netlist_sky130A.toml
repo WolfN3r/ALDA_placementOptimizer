@@ -1,0 +1,138 @@
+# sky130A's own netlist form, as its xschem symbols write it (libs.tech/xschem/sky130_fd_pr) for its
+# ngspice models (libs.ref/sky130_fd_pr/spice), and how ALDA reads it into the model's devices.
+# Written by hand. Read by Core/Core_Pdk/python/netlist_pdk.py (names, units, which parameters are
+# known) and by L0/L0_DeviceParams/python/params_open_pdk.py (the relations).
+#
+# Only geometry is mapped: W, L, area, perimeter. R and C values are left out on purpose: LVS compares
+# geometry only, and the PDK's own sources disagree on them (user, 2026-12-07).
+
+# A length of 1 in the netlist is 1 um and an area of 1 is 1 um^2: the models run under
+# ".option scale=1.0u" (libs.tech/ngspice/all.spice:2). A diode's area and perim are in um^2 and um
+# because its model constants say so (cj ...*1e-12, cjsw ...*1e-6, diode_pw2nd_05v5.model.spice), not
+# through the scale.
+scale = 1e-6
+
+# Netlist names of the multiplier: for LVS each counts identical copies (netgen deletes mult and MF;
+# m is the instance count). In the models they differ: mult and MF only feed mismatch, VM also scales
+# the varactor's C. xschem writes mult=N m=N on a FET, MF=N m=N on a MiM cap, VM=N m=N on a varactor,
+# and its LVS netlist only m=N (or nothing for 1) for those; resistors write mult=N m=N in both.
+# Two of them on one line must agree.
+multiplier = ["m", "mult", "MF", "VM"]
+
+# The letter a device's line starts with on export, put in front of a name that lacks it (M1 ->
+# XM1): SPICE reads the line by that letter, and nearly every device is a .subckt in the models
+# (libs.ref/sky130_fd_pr/spice). The li1 and metal resistors are .model R elements
+# (libs.tech/ngspice/sky130_fd_pr__model__r+c.model.spice:136-141). The diodes and res_generic_po
+# are both a .model and a .subckt there; the xschem symbols write X (spiceprefix=X), so X.
+prefix = "X"
+
+# Netlist-name pattern -> letter, where it is not prefix; the first pattern that fits counts
+[prefixes]
+"sky130_fd_pr__res_generic_[lm]*" = "R"
+
+# Netlist device name -> model device name, where the two differ. A netlist name not listed here is
+# the model name itself.
+[devices]
+"sky130_fd_pr__cap_mim_m3_1" = "sky130_fd_pr__model__cap_mim"
+"sky130_fd_pr__cap_mim_m3_2" = "sky130_fd_pr__model__cap_mim_m4"
+
+# Netlist names ALDA can't read, with what the user is told: the PDK's xschem symbols write each
+# of them (their default model names) but the layout model has no device for it. The diffusion
+# resistors: the model keeps the KLayout pcell's names (res_nd_lvt/_hvt, res_pd_lvt/_hvt; lvt/hvt
+# there mean the low- and high-voltage forms, not threshold), and an LVS run has not yet shown that the deck
+# extracts them as res_generic_nd/pd with W and L = w and len (docs cross-check, 2026-12-11).
+[refused]
+"sky130_fd_pr__res_generic_nd" = "the model's n-diffusion resistors are res_nd_lvt and res_nd_hvt (the PDK pcell's names); this name is not mapped to them until an LVS run confirms they are the same device"
+"sky130_fd_pr__res_generic_pd" = "the model's p-diffusion resistors are res_pd_lvt and res_pd_hvt (the PDK pcell's names); this name is not mapped to them until an LVS run confirms they are the same device"
+"sky130_fd_pr__res_high_po" = "the variable-width poly resistor: the PDK's pcell draws only the fixed widths, so ALDA can't build its layout; use res_high_po_0p35, _0p69, _1p41, _2p85 or _5p73"
+"sky130_fd_pr__res_xhigh_po" = "the variable-width poly resistor: the PDK's pcell draws only the fixed widths, so ALDA can't build its layout; use res_xhigh_po_0p35, _0p69, _1p41, _2p85 or _5p73"
+"sky130_fd_pr__nfet_20v0" = "no pcell draws it, so ALDA can't build its layout"
+"sky130_fd_pr__nfet_20v0_iso" = "no pcell draws it, so ALDA can't build its layout"
+"sky130_fd_pr__nfet_20v0_nvt" = "no pcell draws it, so ALDA can't build its layout"
+"sky130_fd_pr__nfet_20v0_zvt" = "no pcell draws it, so ALDA can't build its layout"
+"sky130_fd_pr__pfet_20v0" = "no pcell draws it, so ALDA can't build its layout"
+"sky130_fd_pr__nfet_g5v0d16v0" = "no pcell draws it, so ALDA can't build its layout"
+"sky130_fd_pr__pfet_g5v0d16v0" = "no pcell draws it, so ALDA can't build its layout"
+"sky130_fd_pr__esd_nfet_01v8" = "no pcell draws it, so ALDA can't build its layout"
+"sky130_fd_pr__esd_nfet_05v0_nvt" = "no pcell draws it, so ALDA can't build its layout"
+"sky130_fd_pr__esd_nfet_g5v0d10v5" = "no pcell draws it, so ALDA can't build its layout"
+"sky130_fd_pr__npn_05v5_w1p00l2p00" = "the PDK's pcell places a fixed GDS cell, which ALDA does not trace, so the model has no layout for it"
+"sky130_fd_pr__pnp_05v5_W3p40L3p40" = "the PDK's pcell places a fixed GDS cell, which ALDA does not trace, so the model has no layout for it"
+"sky130_fd_pr__cap_vpp_11p5x11p7_l1m1m2m3m4_shieldm5" = "the PDK's pcell places a fixed GDS cell, which ALDA does not trace, so the model has no layout for it"
+"sky130_fd_pr__photodiode" = "the PDK's pcell places a fixed GDS cell, which ALDA does not trace, so the model has no layout for it"
+
+# Per device (first group whose pattern fits), the parameters its netlist line carries:
+#   length, area, count   netlist parameters and their dimension: a length is read as value * scale,
+#                         an area as value * scale^2, a count as it is
+#   ignored               known and left out: simulation-only values, recomputed by the simulator
+#                         from W, L and nf, or a fixed model value; read, not kept, not reported
+#   relations             how each length or area follows from the model's layout parameters, in the
+#                         pce-params form (L0/L0_DeviceParams/README.md): "same" q = size [times
+#                         count]; "scale" a*x + c; "area" a*x*y + b*(x+y) + c. A netlist parameter
+#                         that is also a model parameter by the same name (nf) needs none.
+# A parameter no group lists is reported once per read, with the number of instances giving it.
+# Model parameter names: PDKs/sky130A/pce_model_sky130A.json (w, l, nf, len, ...).
+
+# FETs: W is the total width over all fingers (the symbol's ad = int((nf+1)/2) * W/nf * 0.29),
+# the model's w is one finger's (draw_fet.py).
+[[parameters]]
+devices = "sky130_fd_pr__[np]fet_*"
+length = ["W", "L"]
+count = ["nf"]
+ignored = ["ad", "as", "pd", "ps", "nrd", "nrs", "sa", "sb", "sd"]
+relations = [
+    { name = "W", form = "same", q = { size = "w", times = "nf" } },
+    { name = "L", form = "same", q = { size = "l" } },
+]
+
+# Varactors: the pcell draws nf rows of width w (draw_cap.py), so W is the total, as for a FET.
+# The netlist has no nf: a varactor read from a netlist has one row.
+[[parameters]]
+devices = "sky130_fd_pr__cap_var_*"
+length = ["W", "L"]
+relations = [
+    { name = "W", form = "same", q = { size = "w", times = "nf" } },
+    { name = "L", form = "same", q = { size = "l" } },
+]
+
+# MiM caps: one plate, W by L.
+[[parameters]]
+devices = "sky130_fd_pr__model__cap_mim*"
+length = ["W", "L"]
+relations = [
+    { name = "W", form = "same", q = { size = "w" } },
+    { name = "L", form = "same", q = { size = "l" } },
+]
+
+# Diodes: area and perimeter of the w by l junction; read back, w and l are the two roots,
+# w the smaller.
+[[parameters]]
+devices = "sky130_fd_pr__diode_*"
+area = ["area"]
+length = ["perim"]
+relations = [
+    { name = "area", form = "area", x = { size = "w" }, y = { size = "l" }, a = 1.0 },
+    { name = "perim", form = "area", x = { size = "w" }, y = { size = "l" }, b = 2.0 },
+]
+
+# Poly resistors of a fixed width: the width is in the device name, the netlist gives only L.
+# L is the length of the poly-res marker, which the LVS deck measures (sky130.lvs:1403, 2229); the
+# pcell draws that marker 0.12 um longer than its len (res_poly_child.py:97, EXTRA_LEN). Measured by
+# the deck on built devices, 2026-12-07: len 1 -> L 1.12.
+# The docs measure L between the front ends of the slot contacts, 0.04 um more in this pcell (the
+# contacts start 0.02 outside the marker, res_poly_child.py:107); both LVS decks use the marker.
+[[parameters]]
+devices = "sky130_fd_pr__res_*high_po_*"
+length = ["L"]
+relations = [
+    { name = "L", form = "scale", x = { size = "len" }, a = 1.0, c = 0.12e-6 },
+]
+
+# Every other resistor: W and L of the body.
+[[parameters]]
+devices = "sky130_fd_pr__res_*"
+length = ["W", "L"]
+relations = [
+    { name = "W", form = "same", q = { size = "w" } },
+    { name = "L", form = "same", q = { size = "len" } },
+]

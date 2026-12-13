@@ -1,0 +1,2661 @@
+{
+ "pdk": "sky130A",
+ "source": "szaboga1/ACDRC_ALDA @ 416457b",
+ "units": "um",
+ "library": "skywater130",
+ "front_end": "gdsfactory",
+ "python_dir": "libs.tech/klayout/python",
+ "package": "cells",
+ "environment": {},
+ "devices": {
+  "sky130_fd_pr__nfet_01v8": {
+   "pcell": "nfet",
+   "selector": {
+    "type": "sky130_fd_pr__nfet_01v8"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "con_bet_fin",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "bulk",
+     "role": "option",
+     "type": "string",
+     "default": "None",
+     "values": [
+      "None",
+      "bulk tie",
+      "guard ring"
+     ]
+    },
+    {
+     "name": "gate_con_pos",
+     "role": "option",
+     "type": "string",
+     "default": "alternating",
+     "values": [
+      "top",
+      "bottom",
+      "alternating"
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.15,
+     "range": [
+      0.15,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.42,
+     "range": [
+      0.42,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "sd_con_col",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      10
+     ]
+    },
+    {
+     "name": "inter_sd_l",
+     "role": "size",
+     "type": "float",
+     "default": 0.3,
+     "range": [
+      0.21,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "nf",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      100
+     ]
+    },
+    {
+     "name": "grw",
+     "role": "size",
+     "type": "float",
+     "default": 0.17,
+     "range": [
+      0.17,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "switchSD",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "swaps_terminals": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "d",
+    "g",
+    "s",
+    "b"
+   ]
+  },
+  "sky130_fd_pr__nfet_01v8_lvt": {
+   "pcell": "nfet",
+   "selector": {
+    "type": "sky130_fd_pr__nfet_01v8_lvt"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "con_bet_fin",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "bulk",
+     "role": "option",
+     "type": "string",
+     "default": "None",
+     "values": [
+      "None",
+      "bulk tie",
+      "guard ring"
+     ]
+    },
+    {
+     "name": "gate_con_pos",
+     "role": "option",
+     "type": "string",
+     "default": "alternating",
+     "values": [
+      "top",
+      "bottom",
+      "alternating"
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.15,
+     "range": [
+      0.15,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.42,
+     "range": [
+      0.42,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "sd_con_col",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      10
+     ]
+    },
+    {
+     "name": "inter_sd_l",
+     "role": "size",
+     "type": "float",
+     "default": 0.3,
+     "range": [
+      0.21,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "nf",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      100
+     ]
+    },
+    {
+     "name": "grw",
+     "role": "size",
+     "type": "float",
+     "default": 0.17,
+     "range": [
+      0.17,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "switchSD",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "swaps_terminals": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "d",
+    "g",
+    "s",
+    "b"
+   ]
+  },
+  "sky130_fd_pr__nfet_03v3_nvt": {
+   "pcell": "nfet",
+   "selector": {
+    "type": "sky130_fd_pr__nfet_03v3_nvt"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "con_bet_fin",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "bulk",
+     "role": "option",
+     "type": "string",
+     "default": "None",
+     "values": [
+      "None",
+      "bulk tie",
+      "guard ring"
+     ]
+    },
+    {
+     "name": "gate_con_pos",
+     "role": "option",
+     "type": "string",
+     "default": "alternating",
+     "values": [
+      "top",
+      "bottom",
+      "alternating"
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.5,
+     "range": [
+      0.5,
+      0.8
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.42,
+     "range": [
+      0.42,
+      10.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "sd_con_col",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      10
+     ]
+    },
+    {
+     "name": "inter_sd_l",
+     "role": "size",
+     "type": "float",
+     "default": 0.3,
+     "range": [
+      0.21,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "nf",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      100
+     ]
+    },
+    {
+     "name": "grw",
+     "role": "size",
+     "type": "float",
+     "default": 0.3,
+     "range": [
+      0.3,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "switchSD",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "swaps_terminals": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "d",
+    "g",
+    "s",
+    "b"
+   ]
+  },
+  "sky130_fd_pr__nfet_05v0_nvt": {
+   "pcell": "nfet",
+   "selector": {
+    "type": "sky130_fd_pr__nfet_05v0_nvt"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "con_bet_fin",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "bulk",
+     "role": "option",
+     "type": "string",
+     "default": "None",
+     "values": [
+      "None",
+      "bulk tie",
+      "guard ring"
+     ]
+    },
+    {
+     "name": "gate_con_pos",
+     "role": "option",
+     "type": "string",
+     "default": "alternating",
+     "values": [
+      "top",
+      "bottom",
+      "alternating"
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.9,
+     "range": [
+      0.9,
+      25.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.42,
+     "range": [
+      0.42,
+      10.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "sd_con_col",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      10
+     ]
+    },
+    {
+     "name": "inter_sd_l",
+     "role": "size",
+     "type": "float",
+     "default": 0.3,
+     "range": [
+      0.21,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "nf",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      100
+     ]
+    },
+    {
+     "name": "grw",
+     "role": "size",
+     "type": "float",
+     "default": 0.3,
+     "range": [
+      0.3,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "switchSD",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "swaps_terminals": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "d",
+    "g",
+    "s",
+    "b"
+   ]
+  },
+  "sky130_fd_pr__nfet_g5v0d10v5": {
+   "pcell": "nfet",
+   "selector": {
+    "type": "sky130_fd_pr__nfet_g5v0d10v5"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "con_bet_fin",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "bulk",
+     "role": "option",
+     "type": "string",
+     "default": "None",
+     "values": [
+      "None",
+      "bulk tie",
+      "guard ring"
+     ]
+    },
+    {
+     "name": "gate_con_pos",
+     "role": "option",
+     "type": "string",
+     "default": "alternating",
+     "values": [
+      "top",
+      "bottom",
+      "alternating"
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.5,
+     "range": [
+      0.5,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.42,
+     "range": [
+      0.42,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "sd_con_col",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      10
+     ]
+    },
+    {
+     "name": "inter_sd_l",
+     "role": "size",
+     "type": "float",
+     "default": 0.3,
+     "range": [
+      0.21,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "nf",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      100
+     ]
+    },
+    {
+     "name": "grw",
+     "role": "size",
+     "type": "float",
+     "default": 0.3,
+     "range": [
+      0.3,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "switchSD",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "swaps_terminals": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "d",
+    "g",
+    "s",
+    "b"
+   ]
+  },
+  "sky130_fd_pr__pfet_01v8": {
+   "pcell": "pfet",
+   "selector": {
+    "type": "sky130_fd_pr__pfet_01v8"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "con_bet_fin",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "bulk",
+     "role": "option",
+     "type": "string",
+     "default": "None",
+     "values": [
+      "None",
+      "bulk tie",
+      "guard ring"
+     ]
+    },
+    {
+     "name": "gate_con_pos",
+     "role": "option",
+     "type": "string",
+     "default": "top",
+     "values": [
+      "top",
+      "bottom",
+      "alternating"
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.15,
+     "range": [
+      0.15,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.42,
+     "range": [
+      0.42,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "sd_con_col",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      10
+     ]
+    },
+    {
+     "name": "inter_sd_l",
+     "role": "size",
+     "type": "float",
+     "default": 0.3,
+     "range": [
+      0.21,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "nf",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      100
+     ]
+    },
+    {
+     "name": "grw",
+     "role": "size",
+     "type": "float",
+     "default": 0.17,
+     "range": [
+      0.17,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "switchSD",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "swaps_terminals": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "d",
+    "g",
+    "s",
+    "b"
+   ]
+  },
+  "sky130_fd_pr__pfet_01v8_lvt": {
+   "pcell": "pfet",
+   "selector": {
+    "type": "sky130_fd_pr__pfet_01v8_lvt"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "con_bet_fin",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "bulk",
+     "role": "option",
+     "type": "string",
+     "default": "None",
+     "values": [
+      "None",
+      "bulk tie",
+      "guard ring"
+     ]
+    },
+    {
+     "name": "gate_con_pos",
+     "role": "option",
+     "type": "string",
+     "default": "top",
+     "values": [
+      "top",
+      "bottom",
+      "alternating"
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.35,
+     "range": [
+      0.35,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.42,
+     "range": [
+      0.42,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "sd_con_col",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      10
+     ]
+    },
+    {
+     "name": "inter_sd_l",
+     "role": "size",
+     "type": "float",
+     "default": 0.3,
+     "range": [
+      0.21,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "nf",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      100
+     ]
+    },
+    {
+     "name": "grw",
+     "role": "size",
+     "type": "float",
+     "default": 0.17,
+     "range": [
+      0.17,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "switchSD",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "swaps_terminals": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "d",
+    "g",
+    "s",
+    "b"
+   ]
+  },
+  "sky130_fd_pr__pfet_01v8_hvt": {
+   "pcell": "pfet",
+   "selector": {
+    "type": "sky130_fd_pr__pfet_01v8_hvt"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "con_bet_fin",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "bulk",
+     "role": "option",
+     "type": "string",
+     "default": "None",
+     "values": [
+      "None",
+      "bulk tie",
+      "guard ring"
+     ]
+    },
+    {
+     "name": "gate_con_pos",
+     "role": "option",
+     "type": "string",
+     "default": "top",
+     "values": [
+      "top",
+      "bottom",
+      "alternating"
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.15,
+     "range": [
+      0.15,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.42,
+     "range": [
+      0.42,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "sd_con_col",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      10
+     ]
+    },
+    {
+     "name": "inter_sd_l",
+     "role": "size",
+     "type": "float",
+     "default": 0.3,
+     "range": [
+      0.21,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "nf",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      100
+     ]
+    },
+    {
+     "name": "grw",
+     "role": "size",
+     "type": "float",
+     "default": 0.17,
+     "range": [
+      0.17,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "switchSD",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "swaps_terminals": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "d",
+    "g",
+    "s",
+    "b"
+   ]
+  },
+  "sky130_fd_pr__pfet_g5v0d10v5": {
+   "pcell": "pfet",
+   "selector": {
+    "type": "sky130_fd_pr__pfet_g5v0d10v5"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "con_bet_fin",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "bulk",
+     "role": "option",
+     "type": "string",
+     "default": "None",
+     "values": [
+      "None",
+      "bulk tie",
+      "guard ring"
+     ]
+    },
+    {
+     "name": "gate_con_pos",
+     "role": "option",
+     "type": "string",
+     "default": "top",
+     "values": [
+      "top",
+      "bottom",
+      "alternating"
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.5,
+     "range": [
+      0.5,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.42,
+     "range": [
+      0.42,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "sd_con_col",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      10
+     ]
+    },
+    {
+     "name": "inter_sd_l",
+     "role": "size",
+     "type": "float",
+     "default": 0.3,
+     "range": [
+      0.21,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "nf",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      100
+     ]
+    },
+    {
+     "name": "grw",
+     "role": "size",
+     "type": "float",
+     "default": 0.3,
+     "range": [
+      0.3,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "switchSD",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "swaps_terminals": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "d",
+    "g",
+    "s",
+    "b"
+   ]
+  },
+  "sky130_fd_pr__cap_var_lvt": {
+   "pcell": "cap_var",
+   "selector": {
+    "type": "sky130_fd_pr__cap_var_lvt"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.18,
+     "range": [
+      0.18,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 1.0,
+     "range": [
+      1.0,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "tap_con_col",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      10
+     ]
+    },
+    {
+     "name": "gr",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "grw",
+     "role": "size",
+     "type": "float",
+     "default": 0.17,
+     "range": [
+      0.17,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "nf",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      100
+     ]
+    }
+   ],
+   "terminals": [
+    "c0",
+    "c1",
+    "b"
+   ]
+  },
+  "sky130_fd_pr__cap_var_hvt": {
+   "pcell": "cap_var",
+   "selector": {
+    "type": "sky130_fd_pr__cap_var_hvt"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.18,
+     "range": [
+      0.18,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 1.0,
+     "range": [
+      1.0,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "tap_con_col",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      10
+     ]
+    },
+    {
+     "name": "gr",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "grw",
+     "role": "size",
+     "type": "float",
+     "default": 0.17,
+     "range": [
+      0.17,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "nf",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      100
+     ]
+    }
+   ],
+   "terminals": [
+    "c0",
+    "c1",
+    "b"
+   ]
+  },
+  "sky130_fd_pr__model__cap_mim": {
+   "pcell": "mim_cap",
+   "selector": {
+    "type": "sky130_fd_pr__model__cap_mim"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 2.0,
+     "range": [
+      2.0,
+      30.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 2.0,
+     "range": [
+      2.0,
+      30.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "c0",
+    "c1"
+   ]
+  },
+  "sky130_fd_pr__model__cap_mim_m4": {
+   "pcell": "mim_cap",
+   "selector": {
+    "type": "sky130_fd_pr__model__cap_mim_m4"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 2.16,
+     "range": [
+      2.16,
+      30.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 2.16,
+     "range": [
+      2.16,
+      30.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "c0",
+    "c1"
+   ]
+  },
+  "sky130_fd_pr__diode_pw2nd_05v5": {
+   "pcell": "n_diode",
+   "selector": {
+    "type": "sky130_fd_pr__diode_pw2nd_05v5"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.45,
+     "range": [
+      0.45,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.45,
+     "range": [
+      0.45,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "cath_w",
+     "role": "size",
+     "type": "float",
+     "default": 0.17,
+     "range": [
+      0.17,
+      5.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "a",
+    "c"
+   ]
+  },
+  "sky130_fd_pr__diode_pw2nd_05v5_lvt": {
+   "pcell": "n_diode",
+   "selector": {
+    "type": "sky130_fd_pr__diode_pw2nd_05v5_lvt"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.45,
+     "range": [
+      0.45,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.45,
+     "range": [
+      0.45,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "cath_w",
+     "role": "size",
+     "type": "float",
+     "default": 0.17,
+     "range": [
+      0.17,
+      5.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "a",
+    "c"
+   ]
+  },
+  "sky130_fd_pr__diode_pw2nd_05v5_nvt": {
+   "pcell": "n_diode",
+   "selector": {
+    "type": "sky130_fd_pr__diode_pw2nd_05v5_nvt"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.45,
+     "range": [
+      0.45,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.45,
+     "range": [
+      0.45,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "cath_w",
+     "role": "size",
+     "type": "float",
+     "default": 0.17,
+     "range": [
+      0.17,
+      5.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "a",
+    "c"
+   ]
+  },
+  "sky130_fd_pr__diode_pw2nd_11v0": {
+   "pcell": "n_diode",
+   "selector": {
+    "type": "sky130_fd_pr__diode_pw2nd_11v0"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.45,
+     "range": [
+      0.45,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.45,
+     "range": [
+      0.45,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "cath_w",
+     "role": "size",
+     "type": "float",
+     "default": 0.17,
+     "range": [
+      0.17,
+      5.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "a",
+    "c"
+   ]
+  },
+  "sky130_fd_pr__diode_pd2nw_05v5": {
+   "pcell": "p_diode",
+   "selector": {
+    "type": "sky130_fd_pr__diode_pd2nw_05v5"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.45,
+     "range": [
+      0.45,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.45,
+     "range": [
+      0.45,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "cath_w",
+     "role": "size",
+     "type": "float",
+     "default": 0.17,
+     "range": [
+      0.17,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "grw",
+     "role": "size",
+     "type": "float",
+     "default": 0.17,
+     "range": [
+      0.17,
+      5.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "a",
+    "c"
+   ]
+  },
+  "sky130_fd_pr__diode_pd2nw_05v5_lvt": {
+   "pcell": "p_diode",
+   "selector": {
+    "type": "sky130_fd_pr__diode_pd2nw_05v5_lvt"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.45,
+     "range": [
+      0.45,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.45,
+     "range": [
+      0.45,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "cath_w",
+     "role": "size",
+     "type": "float",
+     "default": 0.17,
+     "range": [
+      0.17,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "grw",
+     "role": "size",
+     "type": "float",
+     "default": 0.17,
+     "range": [
+      0.17,
+      5.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "a",
+    "c"
+   ]
+  },
+  "sky130_fd_pr__diode_pd2nw_05v5_hvt": {
+   "pcell": "p_diode",
+   "selector": {
+    "type": "sky130_fd_pr__diode_pd2nw_05v5_hvt"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.45,
+     "range": [
+      0.45,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.45,
+     "range": [
+      0.45,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "cath_w",
+     "role": "size",
+     "type": "float",
+     "default": 0.17,
+     "range": [
+      0.17,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "grw",
+     "role": "size",
+     "type": "float",
+     "default": 0.17,
+     "range": [
+      0.17,
+      5.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "a",
+    "c"
+   ]
+  },
+  "sky130_fd_pr__diode_pd2nw_11v0": {
+   "pcell": "p_diode",
+   "selector": {
+    "type": "sky130_fd_pr__diode_pd2nw_11v0"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.45,
+     "range": [
+      0.45,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.45,
+     "range": [
+      0.45,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "cath_w",
+     "role": "size",
+     "type": "float",
+     "default": 0.17,
+     "range": [
+      0.17,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "grw",
+     "role": "size",
+     "type": "float",
+     "default": 0.17,
+     "range": [
+      0.17,
+      5.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "a",
+    "c"
+   ]
+  },
+  "sky130_fd_pr__res_nd_lvt": {
+   "pcell": "res_diff",
+   "selector": {
+    "type": "sky130_fd_pr__res_nd_lvt"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "len",
+     "role": "size",
+     "type": "float",
+     "default": 2.1,
+     "range": [
+      2.1,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.42,
+     "range": [
+      0.42,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "gr",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "t1",
+    "t2",
+    "b"
+   ]
+  },
+  "sky130_fd_pr__res_nd_hvt": {
+   "pcell": "res_diff",
+   "selector": {
+    "type": "sky130_fd_pr__res_nd_hvt"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "len",
+     "role": "size",
+     "type": "float",
+     "default": 2.1,
+     "range": [
+      2.1,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.42,
+     "range": [
+      0.42,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "gr",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "t1",
+    "t2",
+    "b"
+   ]
+  },
+  "sky130_fd_pr__res_pd_lvt": {
+   "pcell": "res_diff",
+   "selector": {
+    "type": "sky130_fd_pr__res_pd_lvt"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "len",
+     "role": "size",
+     "type": "float",
+     "default": 2.1,
+     "range": [
+      2.1,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.42,
+     "range": [
+      0.42,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "gr",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "t1",
+    "t2",
+    "b"
+   ]
+  },
+  "sky130_fd_pr__res_pd_hvt": {
+   "pcell": "res_diff",
+   "selector": {
+    "type": "sky130_fd_pr__res_pd_hvt"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "len",
+     "role": "size",
+     "type": "float",
+     "default": 2.1,
+     "range": [
+      2.1,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.42,
+     "range": [
+      0.42,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "gr",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "t1",
+    "t2",
+    "b"
+   ]
+  },
+  "sky130_fd_pr__res_generic_l1": {
+   "pcell": "res_metal",
+   "selector": {
+    "type": "sky130_fd_pr__res_generic_l1"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "len",
+     "role": "size",
+     "type": "float",
+     "default": 0.17,
+     "range": [
+      0.17,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.17,
+     "range": [
+      0.17,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "gr",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "r0",
+    "r1"
+   ]
+  },
+  "sky130_fd_pr__res_generic_m1": {
+   "pcell": "res_metal",
+   "selector": {
+    "type": "sky130_fd_pr__res_generic_m1"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "len",
+     "role": "size",
+     "type": "float",
+     "default": 0.17,
+     "range": [
+      0.14,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.17,
+     "range": [
+      0.14,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "gr",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "r0",
+    "r1"
+   ]
+  },
+  "sky130_fd_pr__res_generic_m2": {
+   "pcell": "res_metal",
+   "selector": {
+    "type": "sky130_fd_pr__res_generic_m2"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "len",
+     "role": "size",
+     "type": "float",
+     "default": 0.17,
+     "range": [
+      0.14,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.17,
+     "range": [
+      0.14,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "gr",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "r0",
+    "r1"
+   ]
+  },
+  "sky130_fd_pr__res_generic_m3": {
+   "pcell": "res_metal",
+   "selector": {
+    "type": "sky130_fd_pr__res_generic_m3"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "len",
+     "role": "size",
+     "type": "float",
+     "default": 0.3,
+     "range": [
+      0.3,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.3,
+     "range": [
+      0.3,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "gr",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "r0",
+    "r1"
+   ]
+  },
+  "sky130_fd_pr__res_generic_m4": {
+   "pcell": "res_metal",
+   "selector": {
+    "type": "sky130_fd_pr__res_generic_m4"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "len",
+     "role": "size",
+     "type": "float",
+     "default": 0.3,
+     "range": [
+      0.3,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.3,
+     "range": [
+      0.3,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "gr",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "r0",
+    "r1"
+   ]
+  },
+  "sky130_fd_pr__res_generic_m5": {
+   "pcell": "res_metal",
+   "selector": {
+    "type": "sky130_fd_pr__res_generic_m5"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "len",
+     "role": "size",
+     "type": "float",
+     "default": 1.6,
+     "range": [
+      1.6,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 1.6,
+     "range": [
+      1.6,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "gr",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "r0",
+    "r1"
+   ]
+  },
+  "sky130_fd_pr__res_generic_po": {
+   "pcell": "res_poly",
+   "selector": {
+    "type": "sky130_fd_pr__res_generic_po"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "len",
+     "role": "size",
+     "type": "float",
+     "default": 1.65,
+     "range": [
+      1.65,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.33,
+     "range": [
+      0.33,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "gr",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "r0",
+    "r1"
+   ]
+  },
+  "sky130_fd_pr__res_iso_pw": {
+   "pcell": "res_poly",
+   "selector": {
+    "type": "sky130_fd_pr__res_iso_pw"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "len",
+     "role": "size",
+     "type": "float",
+     "default": 26.5,
+     "range": [
+      26.5,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 2.65,
+     "range": [
+      2.65,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "gr",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "r0",
+    "r1",
+    "b"
+   ]
+  },
+  "sky130_fd_pr__res_high_po_0p35": {
+   "pcell": "res_poly",
+   "selector": {
+    "type": "sky130_fd_pr__res_high_po_0p35"
+   },
+   "fixed": {
+    "w": 0.35
+   },
+   "params": [
+    {
+     "name": "len",
+     "role": "size",
+     "type": "float",
+     "default": 0.5,
+     "range": [
+      0.5,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "gr",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "r0",
+    "r1",
+    "b"
+   ]
+  },
+  "sky130_fd_pr__res_high_po_0p69": {
+   "pcell": "res_poly",
+   "selector": {
+    "type": "sky130_fd_pr__res_high_po_0p69"
+   },
+   "fixed": {
+    "w": 0.69
+   },
+   "params": [
+    {
+     "name": "len",
+     "role": "size",
+     "type": "float",
+     "default": 0.5,
+     "range": [
+      0.5,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "gr",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "r0",
+    "r1",
+    "b"
+   ]
+  },
+  "sky130_fd_pr__res_high_po_1p41": {
+   "pcell": "res_poly",
+   "selector": {
+    "type": "sky130_fd_pr__res_high_po_1p41"
+   },
+   "fixed": {
+    "w": 1.41
+   },
+   "params": [
+    {
+     "name": "len",
+     "role": "size",
+     "type": "float",
+     "default": 0.5,
+     "range": [
+      0.5,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "gr",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "r0",
+    "r1",
+    "b"
+   ]
+  },
+  "sky130_fd_pr__res_high_po_2p85": {
+   "pcell": "res_poly",
+   "selector": {
+    "type": "sky130_fd_pr__res_high_po_2p85"
+   },
+   "fixed": {
+    "w": 2.85
+   },
+   "params": [
+    {
+     "name": "len",
+     "role": "size",
+     "type": "float",
+     "default": 0.5,
+     "range": [
+      0.5,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "gr",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "r0",
+    "r1",
+    "b"
+   ]
+  },
+  "sky130_fd_pr__res_high_po_5p73": {
+   "pcell": "res_poly",
+   "selector": {
+    "type": "sky130_fd_pr__res_high_po_5p73"
+   },
+   "fixed": {
+    "w": 5.73
+   },
+   "params": [
+    {
+     "name": "len",
+     "role": "size",
+     "type": "float",
+     "default": 0.5,
+     "range": [
+      0.5,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "gr",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "r0",
+    "r1",
+    "b"
+   ]
+  },
+  "sky130_fd_pr__res_xhigh_po_0p35": {
+   "pcell": "res_poly",
+   "selector": {
+    "type": "sky130_fd_pr__res_xhigh_po_0p35"
+   },
+   "fixed": {
+    "w": 0.35
+   },
+   "params": [
+    {
+     "name": "len",
+     "role": "size",
+     "type": "float",
+     "default": 0.5,
+     "range": [
+      0.5,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "gr",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "r0",
+    "r1",
+    "b"
+   ]
+  },
+  "sky130_fd_pr__res_xhigh_po_0p69": {
+   "pcell": "res_poly",
+   "selector": {
+    "type": "sky130_fd_pr__res_xhigh_po_0p69"
+   },
+   "fixed": {
+    "w": 0.69
+   },
+   "params": [
+    {
+     "name": "len",
+     "role": "size",
+     "type": "float",
+     "default": 0.5,
+     "range": [
+      0.5,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "gr",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "r0",
+    "r1",
+    "b"
+   ]
+  },
+  "sky130_fd_pr__res_xhigh_po_1p41": {
+   "pcell": "res_poly",
+   "selector": {
+    "type": "sky130_fd_pr__res_xhigh_po_1p41"
+   },
+   "fixed": {
+    "w": 1.41
+   },
+   "params": [
+    {
+     "name": "len",
+     "role": "size",
+     "type": "float",
+     "default": 0.5,
+     "range": [
+      0.5,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "gr",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "r0",
+    "r1",
+    "b"
+   ]
+  },
+  "sky130_fd_pr__res_xhigh_po_2p85": {
+   "pcell": "res_poly",
+   "selector": {
+    "type": "sky130_fd_pr__res_xhigh_po_2p85"
+   },
+   "fixed": {
+    "w": 2.85
+   },
+   "params": [
+    {
+     "name": "len",
+     "role": "size",
+     "type": "float",
+     "default": 0.5,
+     "range": [
+      0.5,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "gr",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "r0",
+    "r1",
+    "b"
+   ]
+  },
+  "sky130_fd_pr__res_xhigh_po_5p73": {
+   "pcell": "res_poly",
+   "selector": {
+    "type": "sky130_fd_pr__res_xhigh_po_5p73"
+   },
+   "fixed": {
+    "w": 5.73
+   },
+   "params": [
+    {
+     "name": "len",
+     "role": "size",
+     "type": "float",
+     "default": 0.5,
+     "range": [
+      0.5,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "gr",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "r0",
+    "r1",
+    "b"
+   ]
+  }
+ }
+}

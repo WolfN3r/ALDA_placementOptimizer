@@ -1,0 +1,2531 @@
+{
+ "pdk": "gf180mcuD",
+ "source": "szaboga1/ACDRC_ALDA @ 416457b",
+ "units": "um",
+ "library": "gf180mcu_klayoutapi",
+ "front_end": "klayout",
+ "python_dir": "libs.tech/klayout/tech/pymacros",
+ "package": "klayout_api_cells",
+ "environment": {
+  "GF_PDK_OPTION": "D"
+ },
+ "devices": {
+  "nfet_03v3": {
+   "pcell": "nfet",
+   "selector": {
+    "volt": "3.3V"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "deepnwell",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "pcmpgr",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "bulk",
+     "role": "option",
+     "type": "string",
+     "default": "None",
+     "values": [
+      "None",
+      "Bulk Tie",
+      "Guard Ring"
+     ]
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.22,
+     "range": [
+      0.22,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.28,
+     "range": [
+      0.28,
+      50.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "ld",
+     "role": "size",
+     "type": "float",
+     "default": 0.44,
+     "range": [
+      0.44,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "nf",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      100
+     ]
+    },
+    {
+     "name": "grw",
+     "role": "size",
+     "type": "float",
+     "default": 0.36,
+     "range": [
+      0.36,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "switchSD",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "swaps_terminals": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "D",
+    "G",
+    "S",
+    "B"
+   ]
+  },
+  "nfet_05v0": {
+   "pcell": "nfet",
+   "selector": {
+    "volt": "5V"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "deepnwell",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "pcmpgr",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "bulk",
+     "role": "option",
+     "type": "string",
+     "default": "None",
+     "values": [
+      "None",
+      "Bulk Tie",
+      "Guard Ring"
+     ]
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.3,
+     "range": [
+      0.3,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.6,
+     "range": [
+      0.6,
+      50.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "ld",
+     "role": "size",
+     "type": "float",
+     "default": 0.44,
+     "range": [
+      0.44,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "nf",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      100
+     ]
+    },
+    {
+     "name": "grw",
+     "role": "size",
+     "type": "float",
+     "default": 0.36,
+     "range": [
+      0.36,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "switchSD",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "swaps_terminals": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "D",
+    "G",
+    "S",
+    "B"
+   ]
+  },
+  "nfet_06v0": {
+   "pcell": "nfet",
+   "selector": {
+    "volt": "6V"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "deepnwell",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "pcmpgr",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "bulk",
+     "role": "option",
+     "type": "string",
+     "default": "None",
+     "values": [
+      "None",
+      "Bulk Tie",
+      "Guard Ring"
+     ]
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.3,
+     "range": [
+      0.3,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.7,
+     "range": [
+      0.7,
+      50.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "ld",
+     "role": "size",
+     "type": "float",
+     "default": 0.44,
+     "range": [
+      0.44,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "nf",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      100
+     ]
+    },
+    {
+     "name": "grw",
+     "role": "size",
+     "type": "float",
+     "default": 0.36,
+     "range": [
+      0.36,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "switchSD",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "swaps_terminals": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "D",
+    "G",
+    "S",
+    "B"
+   ]
+  },
+  "nfet_06v0_nvt": {
+   "pcell": "nfet_06v0_nvt",
+   "selector": {},
+   "fixed": {},
+   "params": [
+    {
+     "name": "bulk",
+     "role": "option",
+     "type": "string",
+     "default": "None",
+     "values": [
+      "None",
+      "Bulk Tie",
+      "Guard Ring"
+     ]
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.8,
+     "range": [
+      0.8,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 1.8,
+     "range": [
+      1.8,
+      50.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "ld",
+     "role": "size",
+     "type": "float",
+     "default": 0.44,
+     "range": [
+      0.44,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "nf",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      100
+     ]
+    },
+    {
+     "name": "grw",
+     "role": "size",
+     "type": "float",
+     "default": 0.36,
+     "range": [
+      0.36,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "switchSD",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "swaps_terminals": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "D",
+    "G",
+    "S",
+    "B"
+   ]
+  },
+  "pfet_03v3": {
+   "pcell": "pfet",
+   "selector": {
+    "volt": "3.3V"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "deepnwell",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "pcmpgr",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "bulk",
+     "role": "option",
+     "type": "string",
+     "default": "None",
+     "values": [
+      "None",
+      "Bulk Tie",
+      "Guard Ring"
+     ]
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.22,
+     "range": [
+      0.22,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.28,
+     "range": [
+      0.28,
+      50.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "ld",
+     "role": "size",
+     "type": "float",
+     "default": 0.44,
+     "range": [
+      0.44,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "nf",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      100
+     ]
+    },
+    {
+     "name": "grw",
+     "role": "size",
+     "type": "float",
+     "default": 0.36,
+     "range": [
+      0.36,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "switchSD",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "swaps_terminals": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "D",
+    "G",
+    "S",
+    "B"
+   ]
+  },
+  "pfet_05v0": {
+   "pcell": "pfet",
+   "selector": {
+    "volt": "5V"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "deepnwell",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "pcmpgr",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "bulk",
+     "role": "option",
+     "type": "string",
+     "default": "None",
+     "values": [
+      "None",
+      "Bulk Tie",
+      "Guard Ring"
+     ]
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.3,
+     "range": [
+      0.3,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.5,
+     "range": [
+      0.5,
+      50.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "ld",
+     "role": "size",
+     "type": "float",
+     "default": 0.44,
+     "range": [
+      0.44,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "nf",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      100
+     ]
+    },
+    {
+     "name": "grw",
+     "role": "size",
+     "type": "float",
+     "default": 0.36,
+     "range": [
+      0.36,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "switchSD",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "swaps_terminals": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "D",
+    "G",
+    "S",
+    "B"
+   ]
+  },
+  "pfet_06v0": {
+   "pcell": "pfet",
+   "selector": {
+    "volt": "6V"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "deepnwell",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "pcmpgr",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "bulk",
+     "role": "option",
+     "type": "string",
+     "default": "None",
+     "values": [
+      "None",
+      "Bulk Tie",
+      "Guard Ring"
+     ]
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.3,
+     "range": [
+      0.3,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.55,
+     "range": [
+      0.55,
+      50.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "ld",
+     "role": "size",
+     "type": "float",
+     "default": 0.44,
+     "range": [
+      0.44,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "nf",
+     "role": "count",
+     "type": "int",
+     "default": 1,
+     "range": [
+      1,
+      100
+     ]
+    },
+    {
+     "name": "grw",
+     "role": "size",
+     "type": "float",
+     "default": 0.36,
+     "range": [
+      0.36,
+      5.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "switchSD",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "swaps_terminals": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "D",
+    "G",
+    "S",
+    "B"
+   ]
+  },
+  "npn_10p00x10p00": {
+   "pcell": "npn_bjt",
+   "selector": {
+    "Type": "npn_10p00x10p00"
+   },
+   "fixed": {},
+   "params": [],
+   "terminals": [
+    "C",
+    "B",
+    "E",
+    "S"
+   ]
+  },
+  "npn_05p00x05p00": {
+   "pcell": "npn_bjt",
+   "selector": {
+    "Type": "npn_05p00x05p00"
+   },
+   "fixed": {},
+   "params": [],
+   "terminals": [
+    "C",
+    "B",
+    "E",
+    "S"
+   ]
+  },
+  "npn_00p54x16p00": {
+   "pcell": "npn_bjt",
+   "selector": {
+    "Type": "npn_00p54x16p00"
+   },
+   "fixed": {},
+   "params": [],
+   "terminals": [
+    "C",
+    "B",
+    "E",
+    "S"
+   ]
+  },
+  "npn_00p54x08p00": {
+   "pcell": "npn_bjt",
+   "selector": {
+    "Type": "npn_00p54x08p00"
+   },
+   "fixed": {},
+   "params": [],
+   "terminals": [
+    "C",
+    "B",
+    "E",
+    "S"
+   ]
+  },
+  "npn_00p54x04p00": {
+   "pcell": "npn_bjt",
+   "selector": {
+    "Type": "npn_00p54x04p00"
+   },
+   "fixed": {},
+   "params": [],
+   "terminals": [
+    "C",
+    "B",
+    "E",
+    "S"
+   ]
+  },
+  "npn_00p54x02p00": {
+   "pcell": "npn_bjt",
+   "selector": {
+    "Type": "npn_00p54x02p00"
+   },
+   "fixed": {},
+   "params": [],
+   "terminals": [
+    "C",
+    "B",
+    "E",
+    "S"
+   ]
+  },
+  "pnp_10p00x10p00": {
+   "pcell": "pnp_bjt",
+   "selector": {
+    "Type": "pnp_10p00x10p00"
+   },
+   "fixed": {},
+   "params": [],
+   "terminals": [
+    "C",
+    "B",
+    "E"
+   ]
+  },
+  "pnp_05p00x05p00": {
+   "pcell": "pnp_bjt",
+   "selector": {
+    "Type": "pnp_05p00x05p00"
+   },
+   "fixed": {},
+   "params": [],
+   "terminals": [
+    "C",
+    "B",
+    "E"
+   ]
+  },
+  "pnp_10p00x00p42": {
+   "pcell": "pnp_bjt",
+   "selector": {
+    "Type": "pnp_10p00x00p42"
+   },
+   "fixed": {},
+   "params": [],
+   "terminals": [
+    "C",
+    "B",
+    "E"
+   ]
+  },
+  "pnp_05p00x00p42": {
+   "pcell": "pnp_bjt",
+   "selector": {
+    "Type": "pnp_05p00x00p42"
+   },
+   "fixed": {},
+   "params": [],
+   "terminals": [
+    "C",
+    "B",
+    "E"
+   ]
+  },
+  "diode_nd2ps_03v3": {
+   "pcell": "diode_nd2ps",
+   "selector": {
+    "volt": "3.3V"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "deepnwell",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "pcmpgr",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.45,
+     "range": [
+      0.45,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.45,
+     "range": [
+      0.45,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "p",
+    "m"
+   ]
+  },
+  "diode_nd2ps_06v0": {
+   "pcell": "diode_nd2ps",
+   "selector": {
+    "volt": "5/6V"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "deepnwell",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "pcmpgr",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.45,
+     "range": [
+      0.45,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.45,
+     "range": [
+      0.45,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "p",
+    "m"
+   ]
+  },
+  "diode_pd2nw_03v3": {
+   "pcell": "diode_pd2nw",
+   "selector": {
+    "volt": "3.3V"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "deepnwell",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "pcmpgr",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.45,
+     "range": [
+      0.45,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.45,
+     "range": [
+      0.45,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "p",
+    "m"
+   ]
+  },
+  "diode_pd2nw_06v0": {
+   "pcell": "diode_pd2nw",
+   "selector": {
+    "volt": "5/6V"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "deepnwell",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "pcmpgr",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.45,
+     "range": [
+      0.45,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.45,
+     "range": [
+      0.45,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "p",
+    "m"
+   ]
+  },
+  "diode_nw2ps_03v3": {
+   "pcell": "diode_nw2ps",
+   "selector": {
+    "volt": "3.3V"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.45,
+     "range": [
+      0.45,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.45,
+     "range": [
+      0.45,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "p",
+    "m"
+   ]
+  },
+  "diode_nw2ps_06v0": {
+   "pcell": "diode_nw2ps",
+   "selector": {
+    "volt": "5/6V"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.45,
+     "range": [
+      0.45,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.45,
+     "range": [
+      0.45,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "p",
+    "m"
+   ]
+  },
+  "diode_pw2dw_03v3": {
+   "pcell": "diode_pw2dw",
+   "selector": {
+    "volt": "3.3V"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.68,
+     "range": [
+      0.68,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 1.62,
+     "range": [
+      1.62,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "p",
+    "m"
+   ]
+  },
+  "diode_pw2dw_06v0": {
+   "pcell": "diode_pw2dw",
+   "selector": {
+    "volt": "5/6V"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.68,
+     "range": [
+      0.68,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 1.62,
+     "range": [
+      1.62,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "p",
+    "m"
+   ]
+  },
+  "diode_dw2ps_03v3": {
+   "pcell": "diode_dw2ps",
+   "selector": {
+    "volt": "3.3V"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 1.68,
+     "range": [
+      1.68,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 2.62,
+     "range": [
+      2.62,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "p",
+    "m"
+   ]
+  },
+  "diode_dw2ps_06v0": {
+   "pcell": "diode_dw2ps",
+   "selector": {
+    "volt": "5/6V"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 1.68,
+     "range": [
+      1.68,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 2.62,
+     "range": [
+      2.62,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "p",
+    "m"
+   ]
+  },
+  "sc_diode": {
+   "pcell": "sc_diode",
+   "selector": {},
+   "fixed": {},
+   "params": [
+    {
+     "name": "pcmpgr",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 1.0,
+     "range": [
+      1.0,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "fingers",
+     "role": "count",
+     "type": "int",
+     "default": 4,
+     "pcell_name": "m",
+     "range": [
+      1,
+      20
+     ]
+    }
+   ],
+   "terminals": [
+    "p",
+    "m"
+   ]
+  },
+  "cap_nmos_03v3": {
+   "pcell": "cap_nmos",
+   "selector": {
+    "volt": "3.3V"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "deepnwell",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "pcmpgr",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 1.0,
+     "range": [
+      1.0,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 1.88,
+     "range": [
+      1.88,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "G",
+    "B"
+   ]
+  },
+  "cap_nmos_06v0": {
+   "pcell": "cap_nmos",
+   "selector": {
+    "volt": "5/6V"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "deepnwell",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "pcmpgr",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 1.0,
+     "range": [
+      1.0,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 1.88,
+     "range": [
+      1.88,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "G",
+    "B"
+   ]
+  },
+  "cap_pmos_03v3": {
+   "pcell": "cap_pmos",
+   "selector": {
+    "volt": "3.3V"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "deepnwell",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "pcmpgr",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 1.0,
+     "range": [
+      1.0,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 1.88,
+     "range": [
+      1.88,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "G",
+    "B"
+   ]
+  },
+  "cap_pmos_06v0": {
+   "pcell": "cap_pmos",
+   "selector": {
+    "volt": "5/6V"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "deepnwell",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "pcmpgr",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 1.0,
+     "range": [
+      1.0,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 1.88,
+     "range": [
+      1.88,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "G",
+    "B"
+   ]
+  },
+  "cap_nmos_03v3_b": {
+   "pcell": "cap_nmos_b",
+   "selector": {
+    "volt": "3.3V"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 1.0,
+     "range": [
+      1.0,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 1.88,
+     "range": [
+      1.88,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "G",
+    "B"
+   ]
+  },
+  "cap_nmos_06v0_b": {
+   "pcell": "cap_nmos_b",
+   "selector": {
+    "volt": "5/6V"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 1.0,
+     "range": [
+      1.0,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 1.88,
+     "range": [
+      1.88,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "G",
+    "B"
+   ]
+  },
+  "cap_pmos_03v3_b": {
+   "pcell": "cap_pmos_b",
+   "selector": {
+    "volt": "3.3V"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 1.0,
+     "range": [
+      1.0,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 1.88,
+     "range": [
+      1.88,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "G",
+    "B"
+   ]
+  },
+  "cap_pmos_06v0_b": {
+   "pcell": "cap_pmos_b",
+   "selector": {
+    "volt": "5/6V"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 1.0,
+     "range": [
+      1.0,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 1.88,
+     "range": [
+      1.88,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "G",
+    "B"
+   ]
+  },
+  "cap_mim_2f0_m4m5_noshield": {
+   "pcell": "cap_mim",
+   "selector": {
+    "mim_option": "MIM-B",
+    "metal_level": "M5"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 5.0,
+     "range": [
+      5.0,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 5.0,
+     "range": [
+      5.0,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "G",
+    "B"
+   ]
+  },
+  "nplus_s": {
+   "pcell": "nplus_s_resistor",
+   "selector": {},
+   "fixed": {},
+   "params": [
+    {
+     "name": "deepnwell",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "pcmpgr",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 1.0,
+     "range": [
+      1.0,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 1.0,
+     "range": [
+      1.0,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "sub",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "M",
+    "P",
+    "B"
+   ]
+  },
+  "nplus_u": {
+   "pcell": "nplus_u_resistor",
+   "selector": {},
+   "fixed": {},
+   "params": [
+    {
+     "name": "deepnwell",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "pcmpgr",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 1.0,
+     "range": [
+      1.0,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 1.0,
+     "range": [
+      1.0,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "sub",
+     "role": "option",
+     "type": "boolean",
+     "default": true,
+     "values": [
+      false,
+      true
+     ]
+    }
+   ],
+   "terminals": [
+    "M",
+    "P",
+    "B"
+   ]
+  },
+  "pplus_s": {
+   "pcell": "pplus_s_resistor",
+   "selector": {},
+   "fixed": {},
+   "params": [
+    {
+     "name": "deepnwell",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "pcmpgr",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 1.0,
+     "range": [
+      1.0,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 1.0,
+     "range": [
+      1.0,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "M",
+    "P",
+    "B"
+   ]
+  },
+  "pplus_u": {
+   "pcell": "pplus_u_resistor",
+   "selector": {},
+   "fixed": {},
+   "params": [
+    {
+     "name": "deepnwell",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "pcmpgr",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 1.0,
+     "range": [
+      1.0,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 1.0,
+     "range": [
+      1.0,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "M",
+    "P",
+    "B"
+   ]
+  },
+  "npolyf_s": {
+   "pcell": "npolyf_s_resistor",
+   "selector": {},
+   "fixed": {},
+   "params": [
+    {
+     "name": "deepnwell",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "pcmpgr",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.8,
+     "range": [
+      0.8,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 1.0,
+     "range": [
+      1.0,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "M",
+    "P",
+    "B"
+   ]
+  },
+  "npolyf_u": {
+   "pcell": "npolyf_u_resistor",
+   "selector": {},
+   "fixed": {},
+   "params": [
+    {
+     "name": "deepnwell",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "pcmpgr",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.8,
+     "range": [
+      0.8,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 1.0,
+     "range": [
+      1.0,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "M",
+    "P",
+    "B"
+   ]
+  },
+  "ppolyf_s": {
+   "pcell": "ppolyf_s_resistor",
+   "selector": {},
+   "fixed": {},
+   "params": [
+    {
+     "name": "deepnwell",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "pcmpgr",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.8,
+     "range": [
+      0.8,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 1.0,
+     "range": [
+      1.0,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "M",
+    "P",
+    "B"
+   ]
+  },
+  "ppolyf_u": {
+   "pcell": "ppolyf_u_resistor",
+   "selector": {},
+   "fixed": {},
+   "params": [
+    {
+     "name": "deepnwell",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "pcmpgr",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.8,
+     "range": [
+      0.8,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 1.0,
+     "range": [
+      1.0,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "M",
+    "P",
+    "B"
+   ]
+  },
+  "ppolyf_u_1k": {
+   "pcell": "ppolyf_u_high_Rs_resistor",
+   "selector": {
+    "volt": "3.3V"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "deepnwell",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "pcmpgr",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 1.0,
+     "range": [
+      1.0,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 1.0,
+     "range": [
+      1.0,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "M",
+    "P",
+    "B"
+   ]
+  },
+  "ppolyf_u_1k_6p0": {
+   "pcell": "ppolyf_u_high_Rs_resistor",
+   "selector": {
+    "volt": "5/6V"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "deepnwell",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "pcmpgr",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 1.0,
+     "range": [
+      1.0,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 1.0,
+     "range": [
+      1.0,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "M",
+    "P",
+    "B"
+   ]
+  },
+  "nwell": {
+   "pcell": "nwell_resistor",
+   "selector": {},
+   "fixed": {},
+   "params": [
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 2.0,
+     "range": [
+      2.0,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 2.0,
+     "range": [
+      2.0,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "M",
+    "P",
+    "B"
+   ]
+  },
+  "pwell_resistor": {
+   "pcell": "pwell_resistor",
+   "selector": {},
+   "fixed": {},
+   "params": [
+    {
+     "name": "pcmpgr",
+     "role": "option",
+     "type": "boolean",
+     "default": false,
+     "values": [
+      false,
+      true
+     ]
+    },
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.6,
+     "range": [
+      0.6,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.42,
+     "range": [
+      0.42,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "M",
+    "P",
+    "B"
+   ]
+  },
+  "rm1": {
+   "pcell": "metal_resistor",
+   "selector": {
+    "res_type": "rm1"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.23,
+     "range": [
+      0.23,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.23,
+     "range": [
+      0.23,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "M",
+    "P"
+   ]
+  },
+  "rm2": {
+   "pcell": "metal_resistor",
+   "selector": {
+    "res_type": "rm2"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.28,
+     "range": [
+      0.28,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.28,
+     "range": [
+      0.28,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "M",
+    "P"
+   ]
+  },
+  "rm3": {
+   "pcell": "metal_resistor",
+   "selector": {
+    "res_type": "rm3"
+   },
+   "fixed": {},
+   "params": [
+    {
+     "name": "l",
+     "role": "size",
+     "type": "float",
+     "default": 0.28,
+     "range": [
+      0.28,
+      100.0
+     ],
+     "step": 0.005
+    },
+    {
+     "name": "w",
+     "role": "size",
+     "type": "float",
+     "default": 0.28,
+     "range": [
+      0.28,
+      100.0
+     ],
+     "step": 0.005
+    }
+   ],
+   "terminals": [
+    "M",
+    "P"
+   ]
+  },
+  "efuse": {
+   "pcell": "efuse",
+   "selector": {},
+   "fixed": {},
+   "params": [],
+   "terminals": [
+    "in",
+    "out"
+   ]
+  }
+ }
+}

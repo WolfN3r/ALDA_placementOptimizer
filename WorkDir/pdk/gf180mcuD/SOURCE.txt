@@ -1,0 +1,12 @@
+Origin: szaboga1/ACDRC_ALDA (private), PDKs/gf180mcuD, commit 416457b (2026-12-13)
+Author: szaboga1 — github.com/szaboga1, szaboga1@fel.cvut.cz
+Licence: Apache-2.0
+PDK these files describe: gf180mcuD, open_pdks 1689ac3f2dc763876eaf967227c7dfe831b031ae
+
+Copied unchanged (2026-12-14):
+  netlist_gf180mcuD.toml  pce_params_gf180mcuD.json  pce_tech_gf180mcuD.json  gf180mcuD.layermap
+
+Derived (2026-12-14):
+  devices_gf180mcuD.json — written by WorkDir/pdk/make_devices_json.py from szaboga1's
+  pce_model_gf180mcuD.json and pcell_gf180mcuD.toml, with each device's pCell read from the
+  PDK's own pCell library. szaboga1's generator code is not copied or ported.

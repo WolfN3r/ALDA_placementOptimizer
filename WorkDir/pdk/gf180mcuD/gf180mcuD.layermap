@@ -1,0 +1,127 @@
+# The layers of gf180mcuD: name, purpose, GDS number and datatype.
+# Written by Core/Core_Pdk/python/layer_map_open_pdk.py from the PDK's KLayout files (the source
+# is behind each line). To keep it by hand instead, edit it: it is only written when missing.
+# Left out (6):
+#   Metal1 pin 34/10 (LEF map gf180mcu.map): the number is Metal1 label (lyp gf180mcu.lyp)
+#   Metal2 pin 36/10 (LEF map gf180mcu.map): the number is Metal2 label (lyp gf180mcu.lyp)
+#   Metal3 pin 42/10 (LEF map gf180mcu.map): the number is Metal3 label (lyp gf180mcu.lyp)
+#   Metal4 pin 46/10 (LEF map gf180mcu.map): the number is Metal4 label (lyp gf180mcu.lyp)
+#   Metal5 pin 81/10 (LEF map gf180mcu.map): the number is Metal5 label (lyp gf180mcu.lyp)
+#   113 deck names of numbers named before them (not listed)
+#Layer Name     Layer Purpose  Layer Stream Number  Datatype Stream Number
+
+pass_mk        drawing        2                    222    # lyp gf180mcu.lyp
+fail_mk        drawing        3                    222    # lyp gf180mcu.lyp
+polygon_mk     drawing        4                    222    # lyp gf180mcu.lyp
+violation_mk   drawing        6                    222    # lyp gf180mcu.lyp
+rule_txt_mk    drawing        11                   222    # lyp gf180mcu.lyp
+case_txt_mk    drawing        13                   222    # lyp gf180mcu.lyp
+COMP           drawing        22                   0      # lyp gf180mcu.lyp
+ISOSUB         drawing        23                   5      # lyp gf180mcu.lyp
+DNWELL         drawing        12                   0      # lyp gf180mcu.lyp
+Nwell          drawing        21                   0      # lyp gf180mcu.lyp
+LVPWELL        drawing        204                  0      # lyp gf180mcu.lyp
+Dualgate       drawing        55                   0      # lyp gf180mcu.lyp
+Poly2          drawing        30                   0      # lyp gf180mcu.lyp
+Nplus          drawing        32                   0      # lyp gf180mcu.lyp
+Pplus          drawing        31                   0      # lyp gf180mcu.lyp
+SAB            drawing        49                   0      # lyp gf180mcu.lyp
+ESD            drawing        24                   0      # lyp gf180mcu.lyp
+Contact        drawing        33                   0      # lyp gf180mcu.lyp
+Metal1         drawing        34                   0      # lyp gf180mcu.lyp
+Via1           drawing        35                   0      # lyp gf180mcu.lyp
+Metal2         drawing        36                   0      # lyp gf180mcu.lyp
+Via2           drawing        38                   0      # lyp gf180mcu.lyp
+Metal3         drawing        42                   0      # lyp gf180mcu.lyp
+Via3           drawing        40                   0      # lyp gf180mcu.lyp
+Metal4         drawing        46                   0      # lyp gf180mcu.lyp
+Via4           drawing        41                   0      # lyp gf180mcu.lyp
+Metal5         drawing        81                   0      # lyp gf180mcu.lyp
+Via5           drawing        82                   0      # lyp gf180mcu.lyp
+MetalTop       drawing        53                   0      # lyp gf180mcu.lyp
+Pad            drawing        37                   0      # lyp gf180mcu.lyp
+Resistor       drawing        62                   0      # lyp gf180mcu.lyp
+FHRES          drawing        227                  0      # lyp gf180mcu.lyp
+FuseTop        drawing        75                   0      # lyp gf180mcu.lyp
+FuseWindow_D   drawing        96                   1      # lyp gf180mcu.lyp
+POLYFUSE       drawing        220                  0      # lyp gf180mcu.lyp
+MVSD           drawing        210                  0      # lyp gf180mcu.lyp
+MVPSD          drawing        11                   39     # lyp gf180mcu.lyp
+NAT            drawing        5                    0      # lyp gf180mcu.lyp
+COMP           dummy          22                   4      # lyp gf180mcu.lyp
+Poly2          dummy          30                   4      # lyp gf180mcu.lyp
+Metal1         dummy          34                   4      # lyp gf180mcu.lyp
+Metal2         dummy          36                   4      # lyp gf180mcu.lyp
+Metal3         dummy          42                   4      # lyp gf180mcu.lyp
+Metal4         dummy          46                   4      # lyp gf180mcu.lyp
+Metal5         dummy          81                   4      # lyp gf180mcu.lyp
+MetalTop       dummy          53                   4      # lyp gf180mcu.lyp
+COMP           label          22                   10     # lyp gf180mcu.lyp
+Poly2          label          30                   10     # lyp gf180mcu.lyp
+Metal1         label          34                   10     # lyp gf180mcu.lyp
+Metal2         label          36                   10     # lyp gf180mcu.lyp
+Metal3         label          42                   10     # lyp gf180mcu.lyp
+Metal4         label          46                   10     # lyp gf180mcu.lyp
+Metal5         label          81                   10     # lyp gf180mcu.lyp
+MetalTop       label          53                   10     # lyp gf180mcu.lyp
+Metal1         slot           34                   3      # lyp gf180mcu.lyp
+Metal2         slot           36                   3      # lyp gf180mcu.lyp
+Metal3         slot           42                   3      # lyp gf180mcu.lyp
+Metal4         slot           46                   3      # lyp gf180mcu.lyp
+Metal5         slot           81                   3      # lyp gf180mcu.lyp
+MetalTop       slot           53                   3      # lyp gf180mcu.lyp
+UBMPPeri       drawing        183                  0      # lyp gf180mcu.lyp
+UBMPArray      drawing        184                  0      # lyp gf180mcu.lyp
+UBMEPlate      drawing        185                  0      # lyp gf180mcu.lyp
+Schottky_diode drawing        241                  0      # lyp gf180mcu.lyp
+ZENER          drawing        178                  0      # lyp gf180mcu.lyp
+RES_MK         drawing        110                  5      # lyp gf180mcu.lyp
+OPC_drc        drawing        124                  5      # lyp gf180mcu.lyp
+NDMY           drawing        111                  5      # lyp gf180mcu.lyp
+PMNDMY         drawing        152                  5      # lyp gf180mcu.lyp
+V5_XTOR        drawing        112                  1      # lyp gf180mcu.lyp
+CAP_MK         drawing        117                  5      # lyp gf180mcu.lyp
+MOS_CAP_MK     drawing        166                  5      # lyp gf180mcu.lyp
+IND_MK         drawing        151                  5      # lyp gf180mcu.lyp
+DIODE_MK       drawing        115                  5      # lyp gf180mcu.lyp
+DRC_BJT        drawing        127                  5      # lyp gf180mcu.lyp
+LVS_BJT        drawing        118                  5      # lyp gf180mcu.lyp
+MIM_L_MK       drawing        117                  10     # lyp gf180mcu.lyp
+Latchup_MK     drawing        137                  5      # lyp gf180mcu.lyp
+GUARD_RING_MK  drawing        167                  5      # lyp gf180mcu.lyp
+OTP_MK         drawing        173                  5      # lyp gf180mcu.lyp
+MTPMARK        drawing        122                  5      # lyp gf180mcu.lyp
+NEO_EE_MK      drawing        88                   17     # lyp gf180mcu.lyp
+SramCore       drawing        108                  5      # lyp gf180mcu.lyp
+LVS_RF         drawing        100                  5      # lyp gf180mcu.lyp
+LVS_Drain      drawing        100                  7      # lyp gf180mcu.lyp
+HVPOLYRS       drawing        123                  5      # lyp gf180mcu.lyp
+LVS_IO         drawing        119                  5      # lyp gf180mcu.lyp
+PROBE_MK       drawing        13                   17     # lyp gf180mcu.lyp
+ESD            mk             24                   5      # lyp gf180mcu.lyp
+LVS_Source     drawing        100                  8      # lyp gf180mcu.lyp
+WELL_DIODE_MK  drawing        153                  51     # lyp gf180mcu.lyp
+LDMOS_XTOR     drawing        226                  0      # lyp gf180mcu.lyp
+PLFUSE         drawing        125                  5      # lyp gf180mcu.lyp
+EFUSE_MK       drawing        80                   5      # lyp gf180mcu.lyp
+MCELL_FEOL_MK  drawing        11                   17     # lyp gf180mcu.lyp
+YMTP_MK        drawing        86                   17     # lyp gf180mcu.lyp
+DEV_WF_MK      drawing        128                  17     # lyp gf180mcu.lyp
+Metal1         blk            34                   5      # lyp gf180mcu.lyp
+Metal2         blk            36                   5      # lyp gf180mcu.lyp
+Metal3         blk            42                   5      # lyp gf180mcu.lyp
+Metal4         blk            46                   5      # lyp gf180mcu.lyp
+Metal5         blk            81                   5      # lyp gf180mcu.lyp
+MetalT_BLK     drawing        53                   5      # lyp gf180mcu.lyp
+PR_bndry       drawing        0                    0      # lyp gf180mcu.lyp
+VTEXT          drawing        63                   63     # lyp gf180mcu.lyp
+MDIODE         drawing        116                  5      # lyp gf180mcu.lyp
+Metal1         res            110                  11     # lyp gf180mcu.lyp
+Metal2         res            110                  12     # lyp gf180mcu.lyp
+Metal3         res            110                  13     # lyp gf180mcu.lyp
+Metal4         res            110                  14     # lyp gf180mcu.lyp
+Metal5         res            110                  15     # lyp gf180mcu.lyp
+Metal6_Res     drawing        110                  16     # lyp gf180mcu.lyp
+Border         drawing        63                   0      # lyp gf180mcu.lyp
+l              drawing        1                    0      # deck tech/macros/gf180mcu_drc.lydrc:80 l
+FuseWindow     d              96                   0      # deck tech/scripts/slots.drc:31 FuseWindow_D

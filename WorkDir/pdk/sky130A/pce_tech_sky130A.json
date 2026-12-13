@@ -1,0 +1,7066 @@
+{
+ "format": "pce-tech",
+ "version": 4,
+ "library": "sky130A",
+ "source": "tech_open_pdk.py: libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef, libs.tech/klayout/drc/sky130A_mr.drc (proven rules), tech_sky130A.toml",
+ "grid": 0.005,
+ "dbuPerUserUnit": 1000,
+ "routingDirections": [
+  [
+   "li1",
+   "vertical"
+  ],
+  [
+   "met1",
+   "horizontal"
+  ],
+  [
+   "met2",
+   "vertical"
+  ],
+  [
+   "met3",
+   "horizontal"
+  ],
+  [
+   "met4",
+   "vertical"
+  ],
+  [
+   "met5",
+   "horizontal"
+  ]
+ ],
+ "currentDensity": [
+  [
+   "avgDCCurrentDensity",
+   0.36,
+   "mcon"
+  ],
+  [
+   "avgDCCurrentDensity",
+   2.8,
+   "met1"
+  ],
+  [
+   "rmsACCurrentDensity",
+   6.1,
+   "met1"
+  ],
+  [
+   "avgDCCurrentDensity",
+   0.29,
+   "via"
+  ],
+  [
+   "avgDCCurrentDensity",
+   2.8,
+   "met2"
+  ],
+  [
+   "rmsACCurrentDensity",
+   6.1,
+   "met2"
+  ],
+  [
+   "avgDCCurrentDensity",
+   0.48,
+   "via2"
+  ],
+  [
+   "avgDCCurrentDensity",
+   6.8,
+   "met3"
+  ],
+  [
+   "rmsACCurrentDensity",
+   14.9,
+   "met3"
+  ],
+  [
+   "avgDCCurrentDensity",
+   0.48,
+   "via3"
+  ],
+  [
+   "avgDCCurrentDensity",
+   6.8,
+   "met4"
+  ],
+  [
+   "rmsACCurrentDensity",
+   14.9,
+   "met4"
+  ],
+  [
+   "avgDCCurrentDensity",
+   2.49,
+   "via4"
+  ],
+  [
+   "avgDCCurrentDensity",
+   10.17,
+   "met5"
+  ],
+  [
+   "rmsACCurrentDensity",
+   22.34,
+   "met5"
+  ]
+ ],
+ "electrical": [
+  [
+   "thickness",
+   0.1,
+   "li1"
+  ],
+  [
+   "edgeCapacitance",
+   4.0697e-05,
+   "li1"
+  ],
+  [
+   "areaCapacitance",
+   3.69866e-05,
+   "li1"
+  ],
+  [
+   "sheetResistance",
+   12.8,
+   "li1"
+  ],
+  [
+   "contactRes",
+   9.3,
+   "mcon"
+  ],
+  [
+   "thickness",
+   0.35,
+   "met1"
+  ],
+  [
+   "edgeCapacitance",
+   4.0567e-05,
+   "met1"
+  ],
+  [
+   "areaCapacitance",
+   2.57784e-05,
+   "met1"
+  ],
+  [
+   "sheetResistance",
+   0.125,
+   "met1"
+  ],
+  [
+   "contactRes",
+   4.5,
+   "via"
+  ],
+  [
+   "thickness",
+   0.35,
+   "met2"
+  ],
+  [
+   "edgeCapacitance",
+   3.7759e-05,
+   "met2"
+  ],
+  [
+   "areaCapacitance",
+   1.69423e-05,
+   "met2"
+  ],
+  [
+   "sheetResistance",
+   0.125,
+   "met2"
+  ],
+  [
+   "contactRes",
+   3.41,
+   "via2"
+  ],
+  [
+   "thickness",
+   0.8,
+   "met3"
+  ],
+  [
+   "edgeCapacitance",
+   4.0989e-05,
+   "met3"
+  ],
+  [
+   "areaCapacitance",
+   1.23729e-05,
+   "met3"
+  ],
+  [
+   "sheetResistance",
+   0.047,
+   "met3"
+  ],
+  [
+   "contactRes",
+   3.41,
+   "via3"
+  ],
+  [
+   "thickness",
+   0.8,
+   "met4"
+  ],
+  [
+   "edgeCapacitance",
+   3.6676e-05,
+   "met4"
+  ],
+  [
+   "areaCapacitance",
+   8.41537e-06,
+   "met4"
+  ],
+  [
+   "sheetResistance",
+   0.047,
+   "met4"
+  ],
+  [
+   "contactRes",
+   0.38,
+   "via4"
+  ],
+  [
+   "thickness",
+   1.2,
+   "met5"
+  ],
+  [
+   "edgeCapacitance",
+   3.8851e-05,
+   "met5"
+  ],
+  [
+   "areaCapacitance",
+   6.32063e-06,
+   "met5"
+  ],
+  [
+   "sheetResistance",
+   0.0285,
+   "met5"
+  ]
+ ],
+ "corner": "nom",
+ "corners": {
+  "nom": {
+   "electrical": [
+    [
+     "thickness",
+     0.1,
+     "li1"
+    ],
+    [
+     "edgeCapacitance",
+     4.0697e-05,
+     "li1"
+    ],
+    [
+     "areaCapacitance",
+     3.69866e-05,
+     "li1"
+    ],
+    [
+     "sheetResistance",
+     12.8,
+     "li1"
+    ],
+    [
+     "contactRes",
+     9.3,
+     "mcon"
+    ],
+    [
+     "thickness",
+     0.35,
+     "met1"
+    ],
+    [
+     "edgeCapacitance",
+     4.0567e-05,
+     "met1"
+    ],
+    [
+     "areaCapacitance",
+     2.57784e-05,
+     "met1"
+    ],
+    [
+     "sheetResistance",
+     0.125,
+     "met1"
+    ],
+    [
+     "contactRes",
+     4.5,
+     "via"
+    ],
+    [
+     "thickness",
+     0.35,
+     "met2"
+    ],
+    [
+     "edgeCapacitance",
+     3.7759e-05,
+     "met2"
+    ],
+    [
+     "areaCapacitance",
+     1.69423e-05,
+     "met2"
+    ],
+    [
+     "sheetResistance",
+     0.125,
+     "met2"
+    ],
+    [
+     "contactRes",
+     3.41,
+     "via2"
+    ],
+    [
+     "thickness",
+     0.8,
+     "met3"
+    ],
+    [
+     "edgeCapacitance",
+     4.0989e-05,
+     "met3"
+    ],
+    [
+     "areaCapacitance",
+     1.23729e-05,
+     "met3"
+    ],
+    [
+     "sheetResistance",
+     0.047,
+     "met3"
+    ],
+    [
+     "contactRes",
+     3.41,
+     "via3"
+    ],
+    [
+     "thickness",
+     0.8,
+     "met4"
+    ],
+    [
+     "edgeCapacitance",
+     3.6676e-05,
+     "met4"
+    ],
+    [
+     "areaCapacitance",
+     8.41537e-06,
+     "met4"
+    ],
+    [
+     "sheetResistance",
+     0.047,
+     "met4"
+    ],
+    [
+     "contactRes",
+     0.38,
+     "via4"
+    ],
+    [
+     "thickness",
+     1.2,
+     "met5"
+    ],
+    [
+     "edgeCapacitance",
+     3.8851e-05,
+     "met5"
+    ],
+    [
+     "areaCapacitance",
+     6.32063e-06,
+     "met5"
+    ],
+    [
+     "sheetResistance",
+     0.0285,
+     "met5"
+    ]
+   ],
+   "currentDensity": [
+    [
+     "avgDCCurrentDensity",
+     0.36,
+     "mcon"
+    ],
+    [
+     "avgDCCurrentDensity",
+     2.8,
+     "met1"
+    ],
+    [
+     "rmsACCurrentDensity",
+     6.1,
+     "met1"
+    ],
+    [
+     "avgDCCurrentDensity",
+     0.29,
+     "via"
+    ],
+    [
+     "avgDCCurrentDensity",
+     2.8,
+     "met2"
+    ],
+    [
+     "rmsACCurrentDensity",
+     6.1,
+     "met2"
+    ],
+    [
+     "avgDCCurrentDensity",
+     0.48,
+     "via2"
+    ],
+    [
+     "avgDCCurrentDensity",
+     6.8,
+     "met3"
+    ],
+    [
+     "rmsACCurrentDensity",
+     14.9,
+     "met3"
+    ],
+    [
+     "avgDCCurrentDensity",
+     0.48,
+     "via3"
+    ],
+    [
+     "avgDCCurrentDensity",
+     6.8,
+     "met4"
+    ],
+    [
+     "rmsACCurrentDensity",
+     14.9,
+     "met4"
+    ],
+    [
+     "avgDCCurrentDensity",
+     2.49,
+     "via4"
+    ],
+    [
+     "avgDCCurrentDensity",
+     10.17,
+     "met5"
+    ],
+    [
+     "rmsACCurrentDensity",
+     22.34,
+     "met5"
+    ]
+   ]
+  },
+  "min": {
+   "electrical": [
+    [
+     "thickness",
+     0.1,
+     "li1"
+    ],
+    [
+     "edgeCapacitance",
+     4.0697e-05,
+     "li1"
+    ],
+    [
+     "areaCapacitance",
+     3.69866e-05,
+     "li1"
+    ],
+    [
+     "sheetResistance",
+     9.2,
+     "li1"
+    ],
+    [
+     "contactRes",
+     1.6,
+     "mcon"
+    ],
+    [
+     "thickness",
+     0.35,
+     "met1"
+    ],
+    [
+     "edgeCapacitance",
+     4.0567e-05,
+     "met1"
+    ],
+    [
+     "areaCapacitance",
+     2.57784e-05,
+     "met1"
+    ],
+    [
+     "sheetResistance",
+     0.105,
+     "met1"
+    ],
+    [
+     "contactRes",
+     2.0,
+     "via"
+    ],
+    [
+     "thickness",
+     0.35,
+     "met2"
+    ],
+    [
+     "edgeCapacitance",
+     3.7759e-05,
+     "met2"
+    ],
+    [
+     "areaCapacitance",
+     1.69423e-05,
+     "met2"
+    ],
+    [
+     "sheetResistance",
+     0.105,
+     "met2"
+    ],
+    [
+     "contactRes",
+     0.5,
+     "via2"
+    ],
+    [
+     "thickness",
+     0.8,
+     "met3"
+    ],
+    [
+     "edgeCapacitance",
+     4.0989e-05,
+     "met3"
+    ],
+    [
+     "areaCapacitance",
+     1.23729e-05,
+     "met3"
+    ],
+    [
+     "sheetResistance",
+     0.038,
+     "met3"
+    ],
+    [
+     "contactRes",
+     0.5,
+     "via3"
+    ],
+    [
+     "thickness",
+     0.8,
+     "met4"
+    ],
+    [
+     "edgeCapacitance",
+     3.6676e-05,
+     "met4"
+    ],
+    [
+     "areaCapacitance",
+     8.41537e-06,
+     "met4"
+    ],
+    [
+     "sheetResistance",
+     0.038,
+     "met4"
+    ],
+    [
+     "contactRes",
+     0.012,
+     "via4"
+    ],
+    [
+     "thickness",
+     1.2,
+     "met5"
+    ],
+    [
+     "edgeCapacitance",
+     3.8851e-05,
+     "met5"
+    ],
+    [
+     "areaCapacitance",
+     6.32063e-06,
+     "met5"
+    ],
+    [
+     "sheetResistance",
+     0.0212,
+     "met5"
+    ]
+   ],
+   "currentDensity": [
+    [
+     "avgDCCurrentDensity",
+     0.36,
+     "mcon"
+    ],
+    [
+     "avgDCCurrentDensity",
+     2.8,
+     "met1"
+    ],
+    [
+     "rmsACCurrentDensity",
+     6.1,
+     "met1"
+    ],
+    [
+     "avgDCCurrentDensity",
+     0.29,
+     "via"
+    ],
+    [
+     "avgDCCurrentDensity",
+     2.8,
+     "met2"
+    ],
+    [
+     "rmsACCurrentDensity",
+     6.1,
+     "met2"
+    ],
+    [
+     "avgDCCurrentDensity",
+     0.48,
+     "via2"
+    ],
+    [
+     "avgDCCurrentDensity",
+     6.8,
+     "met3"
+    ],
+    [
+     "rmsACCurrentDensity",
+     14.9,
+     "met3"
+    ],
+    [
+     "avgDCCurrentDensity",
+     0.48,
+     "via3"
+    ],
+    [
+     "avgDCCurrentDensity",
+     6.8,
+     "met4"
+    ],
+    [
+     "rmsACCurrentDensity",
+     14.9,
+     "met4"
+    ],
+    [
+     "avgDCCurrentDensity",
+     2.49,
+     "via4"
+    ],
+    [
+     "avgDCCurrentDensity",
+     10.17,
+     "met5"
+    ],
+    [
+     "rmsACCurrentDensity",
+     22.34,
+     "met5"
+    ]
+   ]
+  },
+  "max": {
+   "electrical": [
+    [
+     "thickness",
+     0.1,
+     "li1"
+    ],
+    [
+     "edgeCapacitance",
+     4.0697e-05,
+     "li1"
+    ],
+    [
+     "areaCapacitance",
+     3.69866e-05,
+     "li1"
+    ],
+    [
+     "sheetResistance",
+     17.0,
+     "li1"
+    ],
+    [
+     "contactRes",
+     23.0,
+     "mcon"
+    ],
+    [
+     "thickness",
+     0.35,
+     "met1"
+    ],
+    [
+     "edgeCapacitance",
+     4.0567e-05,
+     "met1"
+    ],
+    [
+     "areaCapacitance",
+     2.57784e-05,
+     "met1"
+    ],
+    [
+     "sheetResistance",
+     0.145,
+     "met1"
+    ],
+    [
+     "contactRes",
+     15.0,
+     "via"
+    ],
+    [
+     "thickness",
+     0.35,
+     "met2"
+    ],
+    [
+     "edgeCapacitance",
+     3.7759e-05,
+     "met2"
+    ],
+    [
+     "areaCapacitance",
+     1.69423e-05,
+     "met2"
+    ],
+    [
+     "sheetResistance",
+     0.145,
+     "met2"
+    ],
+    [
+     "contactRes",
+     8.0,
+     "via2"
+    ],
+    [
+     "thickness",
+     0.8,
+     "met3"
+    ],
+    [
+     "edgeCapacitance",
+     4.0989e-05,
+     "met3"
+    ],
+    [
+     "areaCapacitance",
+     1.23729e-05,
+     "met3"
+    ],
+    [
+     "sheetResistance",
+     0.056,
+     "met3"
+    ],
+    [
+     "contactRes",
+     8.0,
+     "via3"
+    ],
+    [
+     "thickness",
+     0.8,
+     "met4"
+    ],
+    [
+     "edgeCapacitance",
+     3.6676e-05,
+     "met4"
+    ],
+    [
+     "areaCapacitance",
+     8.41537e-06,
+     "met4"
+    ],
+    [
+     "sheetResistance",
+     0.056,
+     "met4"
+    ],
+    [
+     "contactRes",
+     0.891,
+     "via4"
+    ],
+    [
+     "thickness",
+     1.2,
+     "met5"
+    ],
+    [
+     "edgeCapacitance",
+     3.8851e-05,
+     "met5"
+    ],
+    [
+     "areaCapacitance",
+     6.32063e-06,
+     "met5"
+    ],
+    [
+     "sheetResistance",
+     0.0358,
+     "met5"
+    ]
+   ],
+   "currentDensity": [
+    [
+     "avgDCCurrentDensity",
+     0.36,
+     "mcon"
+    ],
+    [
+     "avgDCCurrentDensity",
+     2.8,
+     "met1"
+    ],
+    [
+     "rmsACCurrentDensity",
+     6.1,
+     "met1"
+    ],
+    [
+     "avgDCCurrentDensity",
+     0.29,
+     "via"
+    ],
+    [
+     "avgDCCurrentDensity",
+     2.8,
+     "met2"
+    ],
+    [
+     "rmsACCurrentDensity",
+     6.1,
+     "met2"
+    ],
+    [
+     "avgDCCurrentDensity",
+     0.48,
+     "via2"
+    ],
+    [
+     "avgDCCurrentDensity",
+     6.8,
+     "met3"
+    ],
+    [
+     "rmsACCurrentDensity",
+     14.9,
+     "met3"
+    ],
+    [
+     "avgDCCurrentDensity",
+     0.48,
+     "via3"
+    ],
+    [
+     "avgDCCurrentDensity",
+     6.8,
+     "met4"
+    ],
+    [
+     "rmsACCurrentDensity",
+     14.9,
+     "met4"
+    ],
+    [
+     "avgDCCurrentDensity",
+     2.49,
+     "via4"
+    ],
+    [
+     "avgDCCurrentDensity",
+     10.17,
+     "met5"
+    ],
+    [
+     "rmsACCurrentDensity",
+     22.34,
+     "met5"
+    ]
+   ]
+  }
+ },
+ "viaSpecs": [],
+ "layers": [
+  {
+   "objType": "physicalLayer",
+   "name": "prBoundary",
+   "number": 235,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "boundary"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "boundary_235_0",
+   "number": 235,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "boundary_235_250",
+   "number": 235,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "boundary_235_252",
+   "number": 235,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "boundary_236_0",
+   "number": 236,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "pwell",
+   "number": 64,
+   "gsFunction": "pwell",
+   "gsMaskNumber": 2,
+   "gsPurposes": [
+    "drawing",
+    "pin",
+    "label",
+    "res",
+    "cut"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "pwelliso",
+   "number": 44,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "pin",
+    "label"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "nwell",
+   "number": 64,
+   "gsFunction": "nwell",
+   "gsMaskNumber": 1,
+   "gsPurposes": [
+    "drawing",
+    "net",
+    "pin",
+    "label"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "dnwell",
+   "number": 64,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "vhvi",
+   "number": 74,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "diff",
+   "number": 65,
+   "gsFunction": "diff",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "res",
+    "cut",
+    "pin",
+    "label",
+    "net",
+    "boundary",
+    "hv"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "tap",
+   "number": 65,
+   "gsFunction": "diff",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "pin",
+    "net",
+    "boundary",
+    "label"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "psdm",
+   "number": 94,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "nsdm",
+   "number": 93,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "poly",
+   "number": 66,
+   "gsFunction": "poly",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "pin",
+    "res",
+    "cut",
+    "gate",
+    "label",
+    "boundary",
+    "probe",
+    "short",
+    "net",
+    "model",
+    "fill"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "ldntm",
+   "number": 11,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "lvtn",
+   "number": 125,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "hvtp",
+   "number": 78,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "hvtr",
+   "number": 18,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "tunm",
+   "number": 80,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "licon1",
+   "number": 66,
+   "gsFunction": "cut",
+   "gsMaskNumber": 3,
+   "gsPurposes": [
+    "drawing",
+    "boundary",
+    "pin",
+    "net"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "npc",
+   "number": 95,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "li1",
+   "number": 67,
+   "gsFunction": "metal",
+   "gsMaskNumber": 4,
+   "gsPurposes": [
+    "drawing",
+    "pin",
+    "res",
+    "cut",
+    "label",
+    "net",
+    "boundary",
+    "blockage",
+    "short",
+    "probe"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "mcon",
+   "number": 67,
+   "gsFunction": "cut",
+   "gsMaskNumber": 5,
+   "gsPurposes": [
+    "drawing",
+    "boundary",
+    "pin",
+    "net"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "met1",
+   "number": 68,
+   "gsFunction": "metal",
+   "gsMaskNumber": 6,
+   "gsPurposes": [
+    "drawing",
+    "res",
+    "cut",
+    "pin",
+    "label",
+    "net",
+    "boundary",
+    "blockage",
+    "short",
+    "probe",
+    "option1",
+    "option2",
+    "option3",
+    "option4",
+    "option5",
+    "option6",
+    "option7",
+    "option8",
+    "psa1",
+    "psa2",
+    "psa3",
+    "psa4",
+    "psa5",
+    "psa6"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "via",
+   "number": 68,
+   "gsFunction": "cut",
+   "gsMaskNumber": 7,
+   "gsPurposes": [
+    "drawing",
+    "boundary",
+    "net",
+    "pin"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "met2",
+   "number": 69,
+   "gsFunction": "metal",
+   "gsMaskNumber": 8,
+   "gsPurposes": [
+    "drawing",
+    "res",
+    "cut",
+    "pin",
+    "label",
+    "net",
+    "boundary",
+    "blockage",
+    "short",
+    "probe",
+    "option1",
+    "option2",
+    "option3",
+    "option4",
+    "option5",
+    "option6",
+    "option7",
+    "option8",
+    "psa1",
+    "psa2",
+    "psa3",
+    "psa4",
+    "psa5",
+    "psa6",
+    "fuse"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "via2",
+   "number": 69,
+   "gsFunction": "cut",
+   "gsMaskNumber": 9,
+   "gsPurposes": [
+    "drawing",
+    "boundary",
+    "pin",
+    "net"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "met3",
+   "number": 70,
+   "gsFunction": "metal",
+   "gsMaskNumber": 10,
+   "gsPurposes": [
+    "drawing",
+    "res",
+    "cut",
+    "pin",
+    "label",
+    "net",
+    "boundary",
+    "blockage",
+    "short",
+    "fuse",
+    "probe",
+    "option1",
+    "option2",
+    "option3",
+    "option4",
+    "option5",
+    "option6",
+    "option7",
+    "option8",
+    "psa1",
+    "psa2",
+    "psa3",
+    "psa4",
+    "psa5",
+    "psa6"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "via3",
+   "number": 70,
+   "gsFunction": "cut",
+   "gsMaskNumber": 11,
+   "gsPurposes": [
+    "drawing",
+    "boundary",
+    "pin",
+    "net"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "met4",
+   "number": 71,
+   "gsFunction": "metal",
+   "gsMaskNumber": 12,
+   "gsPurposes": [
+    "drawing",
+    "res",
+    "cut",
+    "pin",
+    "label",
+    "net",
+    "boundary",
+    "blockage",
+    "short",
+    "fuse",
+    "probe",
+    "option1",
+    "option2",
+    "option3",
+    "option4",
+    "option5",
+    "option6",
+    "option7",
+    "option8",
+    "psa1",
+    "psa2",
+    "psa3",
+    "psa4",
+    "psa5",
+    "psa6"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "via4",
+   "number": 71,
+   "gsFunction": "cut",
+   "gsMaskNumber": 13,
+   "gsPurposes": [
+    "drawing",
+    "boundary",
+    "pin",
+    "net"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "met5",
+   "number": 72,
+   "gsFunction": "metal",
+   "gsMaskNumber": 14,
+   "gsPurposes": [
+    "drawing",
+    "res",
+    "cut",
+    "pin",
+    "label",
+    "net",
+    "boundary",
+    "blockage",
+    "short",
+    "fuse",
+    "probe",
+    "option1",
+    "option2",
+    "option3",
+    "option4",
+    "option5",
+    "option6",
+    "option7",
+    "option8",
+    "psa1",
+    "psa2",
+    "psa3",
+    "psa4",
+    "psa5",
+    "psa6"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "nsm",
+   "number": 61,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "pad",
+   "number": 76,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "label",
+    "pin"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "pnp",
+   "number": 82,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "label"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "npn",
+   "number": 82,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "label"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "rpm",
+   "number": 86,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "hvi",
+   "number": 75,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "capacitor",
+   "number": 82,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "ncm",
+   "number": 92,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "cncm",
+   "number": 96,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "pmm",
+   "number": 85,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "pmm2",
+   "number": 77,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "rdl",
+   "number": 74,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "pin",
+    "label",
+    "res",
+    "cut",
+    "short",
+    "option1",
+    "option2",
+    "option3",
+    "option4",
+    "option5",
+    "option6",
+    "option7",
+    "option8",
+    "psa1",
+    "psa2",
+    "psa3",
+    "psa4",
+    "psa5",
+    "psa6"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "ubm",
+   "number": 127,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "bump",
+   "number": 127,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "inductor",
+   "number": 82,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "label",
+    "term1",
+    "term2",
+    "term3"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "capm",
+   "number": 89,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "capm2",
+   "number": 97,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "cfom",
+   "number": 22,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask",
+    "maskAdd",
+    "maskDrop",
+    "fill",
+    "waffleDrop"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "fom",
+   "number": 22,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "dummy"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "cnwm",
+   "number": 109,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask",
+    "maskAdd",
+    "maskDrop"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "cdnm",
+   "number": 110,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask",
+    "maskAdd",
+    "maskDrop"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "clvtnm",
+   "number": 25,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask",
+    "maskAdd",
+    "maskDrop"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "chvtpm",
+   "number": 88,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask",
+    "maskAdd",
+    "maskDrop"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "chvtrm",
+   "number": 98,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask",
+    "maskAdd",
+    "maskDrop"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "ctunm",
+   "number": 96,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask",
+    "maskAdd",
+    "maskDrop"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "conom",
+   "number": 87,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask",
+    "maskAdd",
+    "maskDrop"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "cnsdm",
+   "number": 29,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask",
+    "maskAdd",
+    "maskDrop"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "cpsdm",
+   "number": 31,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask",
+    "maskAdd",
+    "maskDrop"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "cntm",
+   "number": 26,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask",
+    "maskAdd",
+    "maskDrop"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "hvntm",
+   "number": 125,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "chvntm",
+   "number": 38,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask",
+    "maskAdd",
+    "maskDrop"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "cldntm",
+   "number": 11,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "clvom",
+   "number": 45,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask",
+    "maskAdd",
+    "maskDrop"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "cp1m",
+   "number": 33,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask",
+    "maskAdd",
+    "maskDrop",
+    "fill",
+    "waffleDrop"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "cli1m",
+   "number": 115,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask",
+    "maskAdd",
+    "maskDrop",
+    "fill"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "clicm1",
+   "number": 106,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask",
+    "maskAdd",
+    "maskDrop"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "cmm1",
+   "number": 62,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask",
+    "maskAdd",
+    "maskDrop",
+    "fill",
+    "waffleDrop"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "cviam",
+   "number": 105,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask",
+    "maskAdd",
+    "maskDrop"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "cmm2",
+   "number": 105,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask",
+    "maskAdd",
+    "maskDrop",
+    "fill",
+    "waffleDrop"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "cviam2",
+   "number": 108,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask",
+    "maskAdd",
+    "maskDrop"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "cmm3",
+   "number": 107,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask",
+    "maskAdd",
+    "maskDrop",
+    "fill",
+    "waffleDrop"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "cnpc",
+   "number": 44,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask",
+    "maskAdd",
+    "maskDrop"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "cviam3",
+   "number": 112,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask",
+    "maskAdd",
+    "maskDrop"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "cnsm",
+   "number": 22,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "mask"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "cpdm",
+   "number": 104,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask",
+    "maskAdd",
+    "maskDrop"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "cpmm",
+   "number": 91,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "cpbo",
+   "number": 99,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "mask"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "cmm4",
+   "number": 51,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "mask",
+    "maskAdd",
+    "maskDrop",
+    "fill",
+    "waffleDrop"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "cviam4",
+   "number": 117,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask",
+    "maskAdd",
+    "maskDrop"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "cmm5",
+   "number": 59,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "mask",
+    "fill",
+    "waffleDrop"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "target",
+   "number": 76,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "cctm1",
+   "number": 101,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask",
+    "maskAdd",
+    "maskDrop"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "crpm",
+   "number": 53,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "mask",
+    "maskAdd",
+    "maskDrop"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "ccu1m",
+   "number": 93,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "mask"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "cpmm2",
+   "number": 94,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "mask"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "cubm",
+   "number": 100,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "mask"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "cbump",
+   "number": 101,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "mask"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "overlap",
+   "number": 90,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing",
+    "boundary"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "areaid",
+   "number": 81,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "lowTapDensity",
+    "notCritSide",
+    "injection",
+    "rfdiode",
+    "seal",
+    "core",
+    "frame",
+    "esd",
+    "dieCut",
+    "moduleCut",
+    "frameRect",
+    "substrateCut",
+    "diode",
+    "standardc",
+    "deadZon",
+    "critCorner",
+    "critSid",
+    "opcDrop",
+    "waffleWindow",
+    "extendedDrain",
+    "lvNative",
+    "photo",
+    "etest",
+    "hvnwell",
+    "rdlprobepad",
+    "sigPadDiff",
+    "sigPadWell",
+    "sigPadMetNtr",
+    "analog",
+    "lvt",
+    "zr",
+    "rd",
+    "en20",
+    "sd",
+    "it"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "prune",
+   "number": 84,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "padCenter",
+   "number": 81,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "blanking",
+   "number": 124,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "urpm",
+   "number": 79,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "text",
+   "number": 83,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "r1c",
+   "number": 201,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "v20",
+   "number": 74,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "uhv",
+   "number": 110,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "mos1",
+    "mos2",
+    "mos3"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "sub",
+   "number": 122,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "label"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "pwde",
+   "number": 124,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "natfet",
+   "number": 124,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "pwbm",
+   "number": 19,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  },
+  {
+   "objType": "physicalLayer",
+   "name": "thkox",
+   "number": 75,
+   "gsFunction": "",
+   "gsMaskNumber": 0,
+   "gsPurposes": [
+    "drawing"
+   ]
+  }
+ ],
+ "derivedLayers": [
+  {
+   "objType": "derivedLayer",
+   "number": 10001,
+   "name": "gate",
+   "layer1": "poly",
+   "layer2": "diff",
+   "op": "and",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10002,
+   "name": "poly_not_diff",
+   "layer1": "poly",
+   "layer2": "diff",
+   "op": "not",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10003,
+   "name": "diff_or_tap",
+   "layer1": "diff",
+   "layer2": "tap",
+   "op": "or",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10004,
+   "name": "diff_and_nsdm",
+   "layer1": "diff",
+   "layer2": "nsdm",
+   "op": "and",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10005,
+   "name": "diff_and_psdm",
+   "layer1": "diff",
+   "layer2": "psdm",
+   "op": "and",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10006,
+   "name": "tap_and_nsdm",
+   "layer1": "tap",
+   "layer2": "nsdm",
+   "op": "and",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10007,
+   "name": "tap_and_psdm",
+   "layer1": "tap",
+   "layer2": "psdm",
+   "op": "and",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10008,
+   "name": "gate_and_psdm",
+   "layer1": "gate",
+   "layer2": "psdm",
+   "op": "and",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10009,
+   "name": "diff_and_nwell",
+   "layer1": "diff",
+   "layer2": "nwell",
+   "op": "and",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10010,
+   "name": "diff_not_nwell",
+   "layer1": "diff",
+   "layer2": "nwell",
+   "op": "not",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10011,
+   "name": "lvtn_and_diff",
+   "layer1": "lvtn",
+   "layer2": "diff",
+   "op": "and",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10012,
+   "name": "nsdm_or_psdm",
+   "layer1": "nsdm",
+   "layer2": "psdm",
+   "op": "or",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10013,
+   "name": "nsdm_and_diff_or_tap",
+   "layer1": "nsdm",
+   "layer2": "diff_or_tap",
+   "op": "and",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10014,
+   "name": "psdm_and_diff_or_tap",
+   "layer1": "psdm",
+   "layer2": "diff_or_tap",
+   "op": "and",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10015,
+   "name": "licon1_and_diff_or_tap",
+   "layer1": "licon1",
+   "layer2": "diff_or_tap",
+   "op": "and",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10016,
+   "name": "licon1_and_poly",
+   "layer1": "licon1",
+   "layer2": "poly",
+   "op": "and",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10017,
+   "name": "rpm_or_urpm",
+   "layer1": "rpm",
+   "layer2": "urpm",
+   "op": "or",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10018,
+   "name": "poly_and_rpm_or_urpm",
+   "layer1": "poly",
+   "layer2": "rpm_or_urpm",
+   "op": "and",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10019,
+   "name": "hvi_and_nwell",
+   "layer1": "hvi",
+   "layer2": "nwell",
+   "op": "and",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10020,
+   "name": "diff_and_hvi",
+   "layer1": "diff",
+   "layer2": "hvi",
+   "op": "and",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10021,
+   "name": "diff_and_hvi_and_nsdm",
+   "layer1": "diff_and_hvi",
+   "layer2": "nsdm",
+   "op": "and",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10022,
+   "name": "diff_and_hvi_and_psdm",
+   "layer1": "diff_and_hvi",
+   "layer2": "psdm",
+   "op": "and",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10023,
+   "name": "diff_and_hvi_not_nwell",
+   "layer1": "diff_and_hvi",
+   "layer2": "nwell",
+   "op": "not",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10024,
+   "name": "diff_and_nwell_and_hvi",
+   "layer1": "diff_and_nwell",
+   "layer2": "hvi",
+   "op": "and",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10025,
+   "name": "diff_not_nwell_not_hvi",
+   "layer1": "diff_not_nwell",
+   "layer2": "hvi",
+   "op": "not",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10026,
+   "name": "diff_and_nwell_not_hvi",
+   "layer1": "diff_and_nwell",
+   "layer2": "hvi",
+   "op": "not",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10027,
+   "name": "tap_not_nwell",
+   "layer1": "tap",
+   "layer2": "nwell",
+   "op": "not",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10028,
+   "name": "tap_not_nwell_not_hvi",
+   "layer1": "tap_not_nwell",
+   "layer2": "hvi",
+   "op": "not",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10029,
+   "name": "v20_or_vhvi",
+   "layer1": "v20",
+   "layer2": "vhvi",
+   "op": "or",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10030,
+   "name": "dnwell_not_v20_or_vhvi",
+   "layer1": "dnwell",
+   "layer2": "v20_or_vhvi",
+   "op": "not",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10031,
+   "name": "pwde_and_v20_or_vhvi",
+   "layer1": "pwde",
+   "layer2": "v20_or_vhvi",
+   "op": "and",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10032,
+   "name": "capm_and_met3",
+   "layer1": "capm",
+   "layer2": "met3",
+   "op": "and",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10033,
+   "name": "capm_and_met3_sized_0p14",
+   "layer1": "capm_and_met3",
+   "layer2": "",
+   "op": "sized",
+   "params": [
+    [
+     "by",
+     0.14
+    ]
+   ]
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10034,
+   "name": "derived_not_interacting",
+   "layer1": "met3",
+   "layer2": "capm_and_met3_sized_0p14",
+   "op": "not_interacting",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10035,
+   "name": "met3_not_interacting_capm",
+   "layer1": "met3",
+   "layer2": "capm",
+   "op": "not_interacting",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10036,
+   "name": "met4_interacting_capm2",
+   "layer1": "met4",
+   "layer2": "capm2",
+   "op": "interacting",
+   "params": null
+  },
+  {
+   "objType": "derivedLayer",
+   "number": 10037,
+   "name": "met4_not_interacting_capm2",
+   "layer1": "met4",
+   "layer2": "capm2",
+   "op": "not_interacting",
+   "params": null
+  }
+ ],
+ "vias": [
+  {
+   "objType": "stdViaDef",
+   "name": "L1M1_PR",
+   "layer1": "li1",
+   "layer2": "met1",
+   "resistancePerCut": null,
+   "implant1": null,
+   "implant2": null,
+   "wellOrSubstrate": null,
+   "params": [
+    "mcon",
+    0.17,
+    0.17,
+    1,
+    1,
+    [
+     0.19,
+     0.19
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.06,
+     0.03
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    null,
+    null
+   ]
+  },
+  {
+   "objType": "stdViaDef",
+   "name": "L1M1_PR_R",
+   "layer1": "li1",
+   "layer2": "met1",
+   "resistancePerCut": null,
+   "implant1": null,
+   "implant2": null,
+   "wellOrSubstrate": null,
+   "params": [
+    "mcon",
+    0.17,
+    0.17,
+    1,
+    1,
+    [
+     0.19,
+     0.19
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.03,
+     0.06
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    null,
+    null
+   ]
+  },
+  {
+   "objType": "stdViaDef",
+   "name": "L1M1_PR_M",
+   "layer1": "li1",
+   "layer2": "met1",
+   "resistancePerCut": null,
+   "implant1": null,
+   "implant2": null,
+   "wellOrSubstrate": null,
+   "params": [
+    "mcon",
+    0.17,
+    0.17,
+    1,
+    1,
+    [
+     0.19,
+     0.19
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.03,
+     0.06
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    null,
+    null
+   ]
+  },
+  {
+   "objType": "stdViaDef",
+   "name": "L1M1_PR_MR",
+   "layer1": "li1",
+   "layer2": "met1",
+   "resistancePerCut": null,
+   "implant1": null,
+   "implant2": null,
+   "wellOrSubstrate": null,
+   "params": [
+    "mcon",
+    0.17,
+    0.17,
+    1,
+    1,
+    [
+     0.19,
+     0.19
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.06,
+     0.03
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    null,
+    null
+   ]
+  },
+  {
+   "objType": "stdViaDef",
+   "name": "L1M1_PR_C",
+   "layer1": "li1",
+   "layer2": "met1",
+   "resistancePerCut": null,
+   "implant1": null,
+   "implant2": null,
+   "wellOrSubstrate": null,
+   "params": [
+    "mcon",
+    0.17,
+    0.17,
+    1,
+    1,
+    [
+     0.19,
+     0.19
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.06,
+     0.06
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    null,
+    null
+   ]
+  },
+  {
+   "objType": "stdViaDef",
+   "name": "M1M2_PR",
+   "layer1": "met1",
+   "layer2": "met2",
+   "resistancePerCut": null,
+   "implant1": null,
+   "implant2": null,
+   "wellOrSubstrate": null,
+   "params": [
+    "via",
+    0.15,
+    0.15,
+    1,
+    1,
+    [
+     0.17,
+     0.17
+    ],
+    [
+     0.085,
+     0.055
+    ],
+    [
+     0.055,
+     0.085
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    null,
+    null
+   ]
+  },
+  {
+   "objType": "stdViaDef",
+   "name": "M1M2_PR_R",
+   "layer1": "met1",
+   "layer2": "met2",
+   "resistancePerCut": null,
+   "implant1": null,
+   "implant2": null,
+   "wellOrSubstrate": null,
+   "params": [
+    "via",
+    0.15,
+    0.15,
+    1,
+    1,
+    [
+     0.17,
+     0.17
+    ],
+    [
+     0.055,
+     0.085
+    ],
+    [
+     0.085,
+     0.055
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    null,
+    null
+   ]
+  },
+  {
+   "objType": "stdViaDef",
+   "name": "M1M2_PR_M",
+   "layer1": "met1",
+   "layer2": "met2",
+   "resistancePerCut": null,
+   "implant1": null,
+   "implant2": null,
+   "wellOrSubstrate": null,
+   "params": [
+    "via",
+    0.15,
+    0.15,
+    1,
+    1,
+    [
+     0.17,
+     0.17
+    ],
+    [
+     0.085,
+     0.055
+    ],
+    [
+     0.085,
+     0.055
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    null,
+    null
+   ]
+  },
+  {
+   "objType": "stdViaDef",
+   "name": "M1M2_PR_MR",
+   "layer1": "met1",
+   "layer2": "met2",
+   "resistancePerCut": null,
+   "implant1": null,
+   "implant2": null,
+   "wellOrSubstrate": null,
+   "params": [
+    "via",
+    0.15,
+    0.15,
+    1,
+    1,
+    [
+     0.17,
+     0.17
+    ],
+    [
+     0.055,
+     0.085
+    ],
+    [
+     0.055,
+     0.085
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    null,
+    null
+   ]
+  },
+  {
+   "objType": "stdViaDef",
+   "name": "M1M2_PR_C",
+   "layer1": "met1",
+   "layer2": "met2",
+   "resistancePerCut": null,
+   "implant1": null,
+   "implant2": null,
+   "wellOrSubstrate": null,
+   "params": [
+    "via",
+    0.15,
+    0.15,
+    1,
+    1,
+    [
+     0.17,
+     0.17
+    ],
+    [
+     0.085,
+     0.085
+    ],
+    [
+     0.085,
+     0.085
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    null,
+    null
+   ]
+  },
+  {
+   "objType": "stdViaDef",
+   "name": "M2M3_PR",
+   "layer1": "met2",
+   "layer2": "met3",
+   "resistancePerCut": null,
+   "implant1": null,
+   "implant2": null,
+   "wellOrSubstrate": null,
+   "params": [
+    "via2",
+    0.2,
+    0.2,
+    1,
+    1,
+    [
+     0.2,
+     0.2
+    ],
+    [
+     0.04,
+     0.085
+    ],
+    [
+     0.065,
+     0.065
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    null,
+    null
+   ]
+  },
+  {
+   "objType": "stdViaDef",
+   "name": "M2M3_PR_R",
+   "layer1": "met2",
+   "layer2": "met3",
+   "resistancePerCut": null,
+   "implant1": null,
+   "implant2": null,
+   "wellOrSubstrate": null,
+   "params": [
+    "via2",
+    0.2,
+    0.2,
+    1,
+    1,
+    [
+     0.2,
+     0.2
+    ],
+    [
+     0.085,
+     0.04
+    ],
+    [
+     0.065,
+     0.065
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    null,
+    null
+   ]
+  },
+  {
+   "objType": "stdViaDef",
+   "name": "M2M3_PR_M",
+   "layer1": "met2",
+   "layer2": "met3",
+   "resistancePerCut": null,
+   "implant1": null,
+   "implant2": null,
+   "wellOrSubstrate": null,
+   "params": [
+    "via2",
+    0.2,
+    0.2,
+    1,
+    1,
+    [
+     0.2,
+     0.2
+    ],
+    [
+     0.04,
+     0.085
+    ],
+    [
+     0.065,
+     0.065
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    null,
+    null
+   ]
+  },
+  {
+   "objType": "stdViaDef",
+   "name": "M2M3_PR_MR",
+   "layer1": "met2",
+   "layer2": "met3",
+   "resistancePerCut": null,
+   "implant1": null,
+   "implant2": null,
+   "wellOrSubstrate": null,
+   "params": [
+    "via2",
+    0.2,
+    0.2,
+    1,
+    1,
+    [
+     0.2,
+     0.2
+    ],
+    [
+     0.085,
+     0.04
+    ],
+    [
+     0.065,
+     0.065
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    null,
+    null
+   ]
+  },
+  {
+   "objType": "stdViaDef",
+   "name": "M2M3_PR_C",
+   "layer1": "met2",
+   "layer2": "met3",
+   "resistancePerCut": null,
+   "implant1": null,
+   "implant2": null,
+   "wellOrSubstrate": null,
+   "params": [
+    "via2",
+    0.2,
+    0.2,
+    1,
+    1,
+    [
+     0.2,
+     0.2
+    ],
+    [
+     0.085,
+     0.085
+    ],
+    [
+     0.065,
+     0.065
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    null,
+    null
+   ]
+  },
+  {
+   "objType": "stdViaDef",
+   "name": "M3M4_PR",
+   "layer1": "met3",
+   "layer2": "met4",
+   "resistancePerCut": null,
+   "implant1": null,
+   "implant2": null,
+   "wellOrSubstrate": null,
+   "params": [
+    "via3",
+    0.2,
+    0.2,
+    1,
+    1,
+    [
+     0.2,
+     0.2
+    ],
+    [
+     0.09,
+     0.06
+    ],
+    [
+     0.065,
+     0.065
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    null,
+    null
+   ]
+  },
+  {
+   "objType": "stdViaDef",
+   "name": "M3M4_PR_R",
+   "layer1": "met3",
+   "layer2": "met4",
+   "resistancePerCut": null,
+   "implant1": null,
+   "implant2": null,
+   "wellOrSubstrate": null,
+   "params": [
+    "via3",
+    0.2,
+    0.2,
+    1,
+    1,
+    [
+     0.2,
+     0.2
+    ],
+    [
+     0.06,
+     0.09
+    ],
+    [
+     0.065,
+     0.065
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    null,
+    null
+   ]
+  },
+  {
+   "objType": "stdViaDef",
+   "name": "M3M4_PR_M",
+   "layer1": "met3",
+   "layer2": "met4",
+   "resistancePerCut": null,
+   "implant1": null,
+   "implant2": null,
+   "wellOrSubstrate": null,
+   "params": [
+    "via3",
+    0.2,
+    0.2,
+    1,
+    1,
+    [
+     0.2,
+     0.2
+    ],
+    [
+     0.09,
+     0.06
+    ],
+    [
+     0.065,
+     0.065
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    null,
+    null
+   ]
+  },
+  {
+   "objType": "stdViaDef",
+   "name": "M3M4_PR_MR",
+   "layer1": "met3",
+   "layer2": "met4",
+   "resistancePerCut": null,
+   "implant1": null,
+   "implant2": null,
+   "wellOrSubstrate": null,
+   "params": [
+    "via3",
+    0.2,
+    0.2,
+    1,
+    1,
+    [
+     0.2,
+     0.2
+    ],
+    [
+     0.06,
+     0.09
+    ],
+    [
+     0.065,
+     0.065
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    null,
+    null
+   ]
+  },
+  {
+   "objType": "stdViaDef",
+   "name": "M3M4_PR_C",
+   "layer1": "met3",
+   "layer2": "met4",
+   "resistancePerCut": null,
+   "implant1": null,
+   "implant2": null,
+   "wellOrSubstrate": null,
+   "params": [
+    "via3",
+    0.2,
+    0.2,
+    1,
+    1,
+    [
+     0.2,
+     0.2
+    ],
+    [
+     0.09,
+     0.09
+    ],
+    [
+     0.065,
+     0.065
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    null,
+    null
+   ]
+  },
+  {
+   "objType": "stdViaDef",
+   "name": "M4M5_PR",
+   "layer1": "met4",
+   "layer2": "met5",
+   "resistancePerCut": null,
+   "implant1": null,
+   "implant2": null,
+   "wellOrSubstrate": null,
+   "params": [
+    "via4",
+    0.8,
+    0.8,
+    1,
+    1,
+    [
+     0.8,
+     0.8
+    ],
+    [
+     0.19,
+     0.19
+    ],
+    [
+     0.31,
+     0.31
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    null,
+    null
+   ]
+  },
+  {
+   "objType": "stdViaDef",
+   "name": "M4M5_PR_R",
+   "layer1": "met4",
+   "layer2": "met5",
+   "resistancePerCut": null,
+   "implant1": null,
+   "implant2": null,
+   "wellOrSubstrate": null,
+   "params": [
+    "via4",
+    0.8,
+    0.8,
+    1,
+    1,
+    [
+     0.8,
+     0.8
+    ],
+    [
+     0.19,
+     0.19
+    ],
+    [
+     0.31,
+     0.31
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    null,
+    null
+   ]
+  },
+  {
+   "objType": "stdViaDef",
+   "name": "M4M5_PR_M",
+   "layer1": "met4",
+   "layer2": "met5",
+   "resistancePerCut": null,
+   "implant1": null,
+   "implant2": null,
+   "wellOrSubstrate": null,
+   "params": [
+    "via4",
+    0.8,
+    0.8,
+    1,
+    1,
+    [
+     0.8,
+     0.8
+    ],
+    [
+     0.19,
+     0.19
+    ],
+    [
+     0.31,
+     0.31
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    null,
+    null
+   ]
+  },
+  {
+   "objType": "stdViaDef",
+   "name": "M4M5_PR_MR",
+   "layer1": "met4",
+   "layer2": "met5",
+   "resistancePerCut": null,
+   "implant1": null,
+   "implant2": null,
+   "wellOrSubstrate": null,
+   "params": [
+    "via4",
+    0.8,
+    0.8,
+    1,
+    1,
+    [
+     0.8,
+     0.8
+    ],
+    [
+     0.19,
+     0.19
+    ],
+    [
+     0.31,
+     0.31
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    null,
+    null
+   ]
+  },
+  {
+   "objType": "stdViaDef",
+   "name": "M4M5_PR_C",
+   "layer1": "met4",
+   "layer2": "met5",
+   "resistancePerCut": null,
+   "implant1": null,
+   "implant2": null,
+   "wellOrSubstrate": null,
+   "params": [
+    "via4",
+    0.8,
+    0.8,
+    1,
+    1,
+    [
+     0.8,
+     0.8
+    ],
+    [
+     0.19,
+     0.19
+    ],
+    [
+     0.31,
+     0.31
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    null,
+    null
+   ]
+  }
+ ],
+ "constraintGroups": [
+  {
+   "name": "foundry",
+   "defName": "foundry",
+   "constraints": [
+    {
+     "objType": "layerConstraint",
+     "name": "R4",
+     "defName": "minWidth",
+     "layers": [
+      "li1"
+     ],
+     "value": 0.17,
+     "params": null,
+     "hard": true,
+     "ID": "li.1",
+     "description": "LEF line 71"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R5",
+     "defName": "minSpacing",
+     "layers": [
+      "li1"
+     ],
+     "value": [
+      [
+       [
+        "width",
+        "length"
+       ],
+       0.17
+      ],
+      [
+       [
+        0.0,
+        0.0
+       ],
+       0.17
+      ]
+     ],
+     "params": null,
+     "hard": true,
+     "ID": "li.3",
+     "description": "LEF line 73"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R6",
+     "defName": "minArea",
+     "layers": [
+      "li1"
+     ],
+     "value": 0.0561,
+     "params": null,
+     "hard": true,
+     "ID": "li.6",
+     "description": "LEF line 76"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R7",
+     "defName": "minWidth",
+     "layers": [
+      "mcon"
+     ],
+     "value": 0.17,
+     "params": null,
+     "hard": true,
+     "ID": "ct.1",
+     "description": "LEF line 89"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R8",
+     "defName": "minSpacing",
+     "layers": [
+      "mcon"
+     ],
+     "value": 0.19,
+     "params": null,
+     "hard": true,
+     "ID": "ct.2",
+     "description": "LEF line 90"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R9",
+     "defName": "minOppExtension",
+     "layers": [
+      "li1",
+      "mcon"
+     ],
+     "value": [
+      0.0,
+      0.0
+     ],
+     "params": null,
+     "hard": true,
+     "ID": "ct.4",
+     "description": "LEF line 91"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R10",
+     "defName": "minOppExtension",
+     "layers": [
+      "met1",
+      "mcon"
+     ],
+     "value": [
+      0.03,
+      0.06
+     ],
+     "params": null,
+     "hard": true,
+     "ID": "m1.4,m1.5",
+     "description": "LEF line 92"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R15",
+     "defName": "minWidth",
+     "layers": [
+      "met1"
+     ],
+     "value": 0.14,
+     "params": null,
+     "hard": true,
+     "ID": "m1.1",
+     "description": "LEF line 107"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R16",
+     "defName": "minSpacing",
+     "layers": [
+      "met1"
+     ],
+     "value": [
+      [
+       [
+        "width",
+        "length"
+       ],
+       0.14
+      ],
+      [
+       [
+        0.0,
+        0.0
+       ],
+       0.14,
+       [
+        3.001,
+        0.0
+       ],
+       0.28
+      ]
+     ],
+     "params": null,
+     "hard": true,
+     "ID": "m1.2,m1.3ab",
+     "description": "LEF line 110"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R17",
+     "defName": "minArea",
+     "layers": [
+      "met1"
+     ],
+     "value": 0.083,
+     "params": null,
+     "hard": true,
+     "ID": "m1.6",
+     "description": "LEF line 114"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R18",
+     "defName": "minHoleArea",
+     "layers": [
+      "met1"
+     ],
+     "value": 0.14,
+     "params": null,
+     "hard": true,
+     "ID": "m1.7",
+     "description": "LEF line 116"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R19",
+     "defName": "maxDensity",
+     "layers": [
+      "met1"
+     ],
+     "value": [
+      [
+       [
+        "step"
+       ],
+       null
+      ],
+      [
+       700.0,
+       70.0
+      ]
+     ],
+     "params": [
+      [
+       "step",
+       70.0
+      ]
+     ],
+     "hard": true,
+     "ID": null,
+     "description": "LEF line 125"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R20",
+     "defName": "minWidth",
+     "layers": [
+      "via"
+     ],
+     "value": 0.15,
+     "params": null,
+     "hard": true,
+     "ID": "via.1a",
+     "description": "LEF line 134"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R21",
+     "defName": "minSpacing",
+     "layers": [
+      "via"
+     ],
+     "value": 0.17,
+     "params": null,
+     "hard": true,
+     "ID": "via.2",
+     "description": "LEF line 135"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R22",
+     "defName": "minOppExtension",
+     "layers": [
+      "met1",
+      "via"
+     ],
+     "value": [
+      0.055,
+      0.085
+     ],
+     "params": null,
+     "hard": true,
+     "ID": "via.4a,via.5a,via1.5a",
+     "description": "LEF line 136 (the LEF names it 'Via 4a / Via 5a')"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R23",
+     "defName": "minOppExtension",
+     "layers": [
+      "met2",
+      "via"
+     ],
+     "value": [
+      0.055,
+      0.085
+     ],
+     "params": null,
+     "hard": true,
+     "ID": "m2.4,m2.5",
+     "description": "LEF line 137"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R28",
+     "defName": "minWidth",
+     "layers": [
+      "met2"
+     ],
+     "value": 0.14,
+     "params": null,
+     "hard": true,
+     "ID": "m2.1",
+     "description": "LEF line 151"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R29",
+     "defName": "minSpacing",
+     "layers": [
+      "met2"
+     ],
+     "value": [
+      [
+       [
+        "width",
+        "length"
+       ],
+       0.14
+      ],
+      [
+       [
+        0.0,
+        0.0
+       ],
+       0.14,
+       [
+        3.001,
+        0.0
+       ],
+       0.28
+      ]
+     ],
+     "params": null,
+     "hard": true,
+     "ID": "m2.2,m2.3ab",
+     "description": "LEF line 154"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R30",
+     "defName": "minArea",
+     "layers": [
+      "met2"
+     ],
+     "value": 0.0676,
+     "params": null,
+     "hard": true,
+     "ID": "m2.6",
+     "description": "LEF line 158"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R31",
+     "defName": "minHoleArea",
+     "layers": [
+      "met2"
+     ],
+     "value": 0.14,
+     "params": null,
+     "hard": true,
+     "ID": "m2.7",
+     "description": "LEF line 160"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R32",
+     "defName": "maxDensity",
+     "layers": [
+      "met2"
+     ],
+     "value": [
+      [
+       [
+        "step"
+       ],
+       null
+      ],
+      [
+       700.0,
+       70.0
+      ]
+     ],
+     "params": [
+      [
+       "step",
+       70.0
+      ]
+     ],
+     "hard": true,
+     "ID": null,
+     "description": "LEF line 171"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R33",
+     "defName": "minWidth",
+     "layers": [
+      "via2"
+     ],
+     "value": 0.2,
+     "params": null,
+     "hard": true,
+     "ID": "via2.1a",
+     "description": "LEF line 179 (the LEF names it 'Via2 1')"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R34",
+     "defName": "minSpacing",
+     "layers": [
+      "via2"
+     ],
+     "value": 0.2,
+     "params": null,
+     "hard": true,
+     "ID": "via2.2",
+     "description": "LEF line 180"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R35",
+     "defName": "minOppExtension",
+     "layers": [
+      "met2",
+      "via2"
+     ],
+     "value": [
+      0.04,
+      0.085
+     ],
+     "params": null,
+     "hard": true,
+     "ID": "via2.4,via2.5",
+     "description": "LEF line 181 (the LEF names it 'Via2 4')"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R36",
+     "defName": "minOppExtension",
+     "layers": [
+      "met3",
+      "via2"
+     ],
+     "value": [
+      0.065,
+      0.065
+     ],
+     "params": null,
+     "hard": true,
+     "ID": "m3.4",
+     "description": "LEF line 182"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R41",
+     "defName": "minWidth",
+     "layers": [
+      "met3"
+     ],
+     "value": 0.3,
+     "params": null,
+     "hard": true,
+     "ID": "m3.1",
+     "description": "LEF line 195"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R42",
+     "defName": "minSpacing",
+     "layers": [
+      "met3"
+     ],
+     "value": [
+      [
+       [
+        "width",
+        "length"
+       ],
+       0.3
+      ],
+      [
+       [
+        0.0,
+        0.0
+       ],
+       0.3,
+       [
+        3.001,
+        0.0
+       ],
+       0.4
+      ]
+     ],
+     "params": null,
+     "hard": true,
+     "ID": "m3.2,m3.3cd,m3.3ab",
+     "description": "LEF line 197"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R43",
+     "defName": "minArea",
+     "layers": [
+      "met3"
+     ],
+     "value": 0.24,
+     "params": null,
+     "hard": true,
+     "ID": "m3.6",
+     "description": "LEF line 201"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R44",
+     "defName": "maxDensity",
+     "layers": [
+      "met3"
+     ],
+     "value": [
+      [
+       [
+        "step"
+       ],
+       null
+      ],
+      [
+       700.0,
+       70.0
+      ]
+     ],
+     "params": [
+      [
+       "step",
+       70.0
+      ]
+     ],
+     "hard": true,
+     "ID": null,
+     "description": "LEF line 213"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R45",
+     "defName": "minWidth",
+     "layers": [
+      "via3"
+     ],
+     "value": 0.2,
+     "params": null,
+     "hard": true,
+     "ID": "via3.1,via3.1a",
+     "description": "LEF line 220 (the LEF names it 'Via3 1')"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R46",
+     "defName": "minSpacing",
+     "layers": [
+      "via3"
+     ],
+     "value": 0.2,
+     "params": null,
+     "hard": true,
+     "ID": "via3.2",
+     "description": "LEF line 221"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R47",
+     "defName": "minOppExtension",
+     "layers": [
+      "met3",
+      "via3"
+     ],
+     "value": [
+      0.06,
+      0.09
+     ],
+     "params": null,
+     "hard": true,
+     "ID": "via3.4,via3.5",
+     "description": "LEF line 222"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R48",
+     "defName": "minOppExtension",
+     "layers": [
+      "met4",
+      "via3"
+     ],
+     "value": [
+      0.065,
+      0.065
+     ],
+     "params": null,
+     "hard": true,
+     "ID": "m4.3",
+     "description": "LEF line 223"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R53",
+     "defName": "minWidth",
+     "layers": [
+      "met4"
+     ],
+     "value": 0.3,
+     "params": null,
+     "hard": true,
+     "ID": "m4.1",
+     "description": "LEF line 236"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R54",
+     "defName": "minSpacing",
+     "layers": [
+      "met4"
+     ],
+     "value": [
+      [
+       [
+        "width",
+        "length"
+       ],
+       0.3
+      ],
+      [
+       [
+        0.0,
+        0.0
+       ],
+       0.3,
+       [
+        3.001,
+        0.0
+       ],
+       0.4
+      ]
+     ],
+     "params": null,
+     "hard": true,
+     "ID": "m4.2,m4.5ab",
+     "description": "LEF line 238"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R55",
+     "defName": "minArea",
+     "layers": [
+      "met4"
+     ],
+     "value": 0.24,
+     "params": null,
+     "hard": true,
+     "ID": "m4.4a,m4.4",
+     "description": "LEF line 242 (the LEF names it 'Met4 4a')"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R56",
+     "defName": "maxDensity",
+     "layers": [
+      "met4"
+     ],
+     "value": [
+      [
+       [
+        "step"
+       ],
+       null
+      ],
+      [
+       700.0,
+       70.0
+      ]
+     ],
+     "params": [
+      [
+       "step",
+       70.0
+      ]
+     ],
+     "hard": true,
+     "ID": null,
+     "description": "LEF line 255"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R57",
+     "defName": "minWidth",
+     "layers": [
+      "via4"
+     ],
+     "value": 0.8,
+     "params": null,
+     "hard": true,
+     "ID": "via4.1,via4.1a",
+     "description": "LEF line 263 (the LEF names it 'Via4 1')"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R58",
+     "defName": "minSpacing",
+     "layers": [
+      "via4"
+     ],
+     "value": 0.8,
+     "params": null,
+     "hard": true,
+     "ID": "via4.2",
+     "description": "LEF line 264"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R59",
+     "defName": "minOppExtension",
+     "layers": [
+      "met4",
+      "via4"
+     ],
+     "value": [
+      0.19,
+      0.19
+     ],
+     "params": null,
+     "hard": true,
+     "ID": "via4.4",
+     "description": "LEF line 265"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R60",
+     "defName": "minOppExtension",
+     "layers": [
+      "met5",
+      "via4"
+     ],
+     "value": [
+      0.31,
+      0.31
+     ],
+     "params": null,
+     "hard": true,
+     "ID": "m5.3",
+     "description": "LEF line 266"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R65",
+     "defName": "minWidth",
+     "layers": [
+      "met5"
+     ],
+     "value": 1.6,
+     "params": null,
+     "hard": true,
+     "ID": "m5.1",
+     "description": "LEF line 279"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R66",
+     "defName": "minSpacing",
+     "layers": [
+      "met5"
+     ],
+     "value": [
+      [
+       [
+        "width",
+        "length"
+       ],
+       1.6
+      ],
+      [
+       [
+        0.0,
+        0.0
+       ],
+       1.6
+      ]
+     ],
+     "params": null,
+     "hard": true,
+     "ID": "m5.2",
+     "description": "LEF line 281"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R67",
+     "defName": "minArea",
+     "layers": [
+      "met5"
+     ],
+     "value": 4.0,
+     "params": null,
+     "hard": true,
+     "ID": "m5.4",
+     "description": "LEF line 284"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R68",
+     "defName": "minWidth",
+     "layers": [
+      "dnwell"
+     ],
+     "value": 3.0,
+     "params": [
+      [
+       "check",
+       "width"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "dnwell.1",
+     "description": "sky130A_mr.drc:289; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R69",
+     "defName": "minSpacing",
+     "layers": [
+      "dnwell_not_v20_or_vhvi"
+     ],
+     "value": 6.3,
+     "params": [
+      [
+       "check",
+       "space"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "dnwell.2",
+     "description": "sky130A_mr.drc:296; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R70",
+     "defName": "minWidth",
+     "layers": [
+      "nwell"
+     ],
+     "value": 0.84,
+     "params": [
+      [
+       "check",
+       "width"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "nwell.1",
+     "description": "sky130A_mr.drc:315; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R71",
+     "defName": "minSpacing",
+     "layers": [
+      "nwell"
+     ],
+     "value": 1.27,
+     "params": [
+      [
+       "check",
+       "space"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "nwell.2a",
+     "description": "sky130A_mr.drc:319; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R72",
+     "defName": "minWidth",
+     "layers": [
+      "hvtp"
+     ],
+     "value": 0.38,
+     "params": [
+      [
+       "check",
+       "width"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "hvtp.1",
+     "description": "sky130A_mr.drc:337; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R73",
+     "defName": "minSpacing",
+     "layers": [
+      "hvtp"
+     ],
+     "value": 0.38,
+     "params": [
+      [
+       "check",
+       "space"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "hvtp.2",
+     "description": "sky130A_mr.drc:341; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R74",
+     "defName": "minWidth",
+     "layers": [
+      "pwde"
+     ],
+     "value": 0.84,
+     "params": [
+      [
+       "check",
+       "width"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "pwde.1",
+     "description": "sky130A_mr.drc:349; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R75",
+     "defName": "minSpacing",
+     "layers": [
+      "pwde_and_v20_or_vhvi"
+     ],
+     "value": 1.27,
+     "params": [
+      [
+       "check",
+       "space"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "pwde.2",
+     "description": "sky130A_mr.drc:356; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R76",
+     "defName": "minWidth",
+     "layers": [
+      "hvtr"
+     ],
+     "value": 0.38,
+     "params": [
+      [
+       "check",
+       "width"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "hvtr.1",
+     "description": "sky130A_mr.drc:361; proven"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R77",
+     "defName": "minSpacing",
+     "layers": [
+      "hvtr",
+      "hvtp"
+     ],
+     "value": 0.38,
+     "params": [
+      [
+       "check",
+       "separation"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "hvtr.2",
+     "description": "sky130A_mr.drc:365; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R78",
+     "defName": "minWidth",
+     "layers": [
+      "lvtn"
+     ],
+     "value": 0.38,
+     "params": [
+      [
+       "check",
+       "width"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "lvtn.1a",
+     "description": "sky130A_mr.drc:374; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R79",
+     "defName": "minSpacing",
+     "layers": [
+      "lvtn"
+     ],
+     "value": 0.38,
+     "params": [
+      [
+       "check",
+       "space"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "lvtn.2",
+     "description": "sky130A_mr.drc:378; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R80",
+     "defName": "minWidth",
+     "layers": [
+      "ncm"
+     ],
+     "value": 0.38,
+     "params": [
+      [
+       "check",
+       "width"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "ncm.1",
+     "description": "sky130A_mr.drc:392; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R81",
+     "defName": "minSpacing",
+     "layers": [
+      "ncm"
+     ],
+     "value": 0.38,
+     "params": [
+      [
+       "check",
+       "space"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "ncm.2a",
+     "description": "sky130A_mr.drc:393; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R82",
+     "defName": "minWidth",
+     "layers": [
+      "diff"
+     ],
+     "value": 0.15,
+     "params": [
+      [
+       "check",
+       "width"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "difftap.1_a",
+     "description": "sky130A_mr.drc:415; proven; taken as absent: areaid core (81/2)"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R83",
+     "defName": "minWidth",
+     "layers": [
+      "tap"
+     ],
+     "value": 0.15,
+     "params": [
+      [
+       "check",
+       "width"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "difftap.1_c",
+     "description": "sky130A_mr.drc:442; proven; taken as absent: areaid core (81/2)"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R84",
+     "defName": "minSpacing",
+     "layers": [
+      "diff_or_tap"
+     ],
+     "value": 0.27,
+     "params": [
+      [
+       "check",
+       "space"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "difftap.3",
+     "description": "sky130A_mr.drc:445; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R85",
+     "defName": "minWidth",
+     "layers": [
+      "tunm"
+     ],
+     "value": 0.41,
+     "params": [
+      [
+       "check",
+       "width"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "tunm.1",
+     "description": "sky130A_mr.drc:452; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R86",
+     "defName": "minSpacing",
+     "layers": [
+      "tunm"
+     ],
+     "value": 0.5,
+     "params": [
+      [
+       "check",
+       "space"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "tunm.2",
+     "description": "sky130A_mr.drc:456; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R87",
+     "defName": "minWidth",
+     "layers": [
+      "thkox"
+     ],
+     "value": 0.6,
+     "params": [
+      [
+       "check",
+       "width"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "thkox.1",
+     "description": "sky130A_mr.drc:469; proven; taken as absent: areaid core (81/2)"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R88",
+     "defName": "minSpacing",
+     "layers": [
+      "thkox"
+     ],
+     "value": 0.7,
+     "params": [
+      [
+       "check",
+       "space"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "thkox.2",
+     "description": "sky130A_mr.drc:473; proven; taken as absent: areaid core (81/2)"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R89",
+     "defName": "minWidth",
+     "layers": [
+      "poly"
+     ],
+     "value": 0.15,
+     "params": [
+      [
+       "check",
+       "width"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "poly.1a",
+     "description": "sky130A_mr.drc:487; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R90",
+     "defName": "minSpacing",
+     "layers": [
+      "poly"
+     ],
+     "value": 0.21,
+     "params": [
+      [
+       "check",
+       "space"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "poly.2",
+     "description": "sky130A_mr.drc:494; proven; taken as absent: areaid core (81/2)"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R91",
+     "defName": "minWidth",
+     "layers": [
+      "rpm"
+     ],
+     "value": 1.27,
+     "params": [
+      [
+       "check",
+       "width"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "rpm.1a",
+     "description": "sky130A_mr.drc:517; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R92",
+     "defName": "minSpacing",
+     "layers": [
+      "rpm"
+     ],
+     "value": 0.84,
+     "params": [
+      [
+       "check",
+       "space"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "rpm.2",
+     "description": "sky130A_mr.drc:521; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R93",
+     "defName": "minWidth",
+     "layers": [
+      "rdl"
+     ],
+     "value": 10.0,
+     "params": [
+      [
+       "check",
+       "width"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "rdl.1",
+     "description": "sky130A_mr.drc:529; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R94",
+     "defName": "minSpacing",
+     "layers": [
+      "rdl"
+     ],
+     "value": 10.0,
+     "params": [
+      [
+       "check",
+       "space"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "rdl.2",
+     "description": "sky130A_mr.drc:530; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R95",
+     "defName": "minWidth",
+     "layers": [
+      "urpm"
+     ],
+     "value": 1.27,
+     "params": [
+      [
+       "check",
+       "width"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "urpm.1a",
+     "description": "sky130A_mr.drc:536; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R96",
+     "defName": "minSpacing",
+     "layers": [
+      "urpm"
+     ],
+     "value": 0.84,
+     "params": [
+      [
+       "check",
+       "space"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "urpm.2",
+     "description": "sky130A_mr.drc:540; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R97",
+     "defName": "minWidth",
+     "layers": [
+      "npc"
+     ],
+     "value": 0.27,
+     "params": [
+      [
+       "check",
+       "width"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "npc.1",
+     "description": "sky130A_mr.drc:548; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R98",
+     "defName": "minSpacing",
+     "layers": [
+      "npc"
+     ],
+     "value": 0.27,
+     "params": [
+      [
+       "check",
+       "space"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "npc.2",
+     "description": "sky130A_mr.drc:549; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R99",
+     "defName": "minSpacing",
+     "layers": [
+      "nsdm"
+     ],
+     "value": 0.38,
+     "params": [
+      [
+       "check",
+       "space"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "nsdm.1",
+     "description": "sky130A_mr.drc:602; proven; taken as absent: areaid core (81/2)"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R100",
+     "defName": "minWidth",
+     "layers": [
+      "nsdm"
+     ],
+     "value": 0.38,
+     "params": [
+      [
+       "check",
+       "width"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "nsdm.2",
+     "description": "sky130A_mr.drc:606; proven; taken as absent: areaid core (81/2)"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R101",
+     "defName": "minSpacing",
+     "layers": [
+      "psdm"
+     ],
+     "value": 0.38,
+     "params": [
+      [
+       "check",
+       "space"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "psdm.1",
+     "description": "sky130A_mr.drc:691; proven; taken as absent: areaid core (81/2)"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R102",
+     "defName": "minWidth",
+     "layers": [
+      "psdm"
+     ],
+     "value": 0.38,
+     "params": [
+      [
+       "check",
+       "width"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "psdm.2",
+     "description": "sky130A_mr.drc:695; proven; taken as absent: areaid core (81/2)"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R103",
+     "defName": "minSpacing",
+     "layers": [
+      "licon1"
+     ],
+     "value": 0.17,
+     "params": [
+      [
+       "check",
+       "space"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "MR_licon.SP.1",
+     "description": "sky130A_mr.drc:749; proven; taken as absent: areaid core (81/2), poly res (66/13)"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R104",
+     "defName": "minSpacing",
+     "layers": [
+      "licon1_and_diff_or_tap",
+      "npc"
+     ],
+     "value": 0.09,
+     "params": [
+      [
+       "check",
+       "separation"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "licon.13",
+     "description": "sky130A_mr.drc:761; proven; taken as absent: areaid core (81/2)"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R105",
+     "defName": "minSpacing",
+     "layers": [
+      "nsm"
+     ],
+     "value": 4.0,
+     "params": [
+      [
+       "check",
+       "space"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "nsm.1",
+     "description": "sky130A_mr.drc:796; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R106",
+     "defName": "minWidth",
+     "layers": [
+      "nsm"
+     ],
+     "value": 3.0,
+     "params": [
+      [
+       "check",
+       "width"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "nsm.2",
+     "description": "sky130A_mr.drc:797; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R107",
+     "defName": "minWidth",
+     "layers": [
+      "capm"
+     ],
+     "value": 1.0,
+     "params": [
+      [
+       "check",
+       "width"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "capm.1",
+     "description": "sky130A_mr.drc:802; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R108",
+     "defName": "minSpacing",
+     "layers": [
+      "capm"
+     ],
+     "value": 0.84,
+     "params": [
+      [
+       "check",
+       "space"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "capm.2a",
+     "description": "sky130A_mr.drc:806; proven"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R109",
+     "defName": "minSpacing",
+     "layers": [
+      "derived_not_interacting",
+      "capm_and_met3_sized_0p14"
+     ],
+     "value": 1.2,
+     "params": [
+      [
+       "check",
+       "separation"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "capm.2b_a",
+     "description": "sky130A_mr.drc:820; proven"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R110",
+     "defName": "minExtensionDistance",
+     "layers": [
+      "met3",
+      "capm"
+     ],
+     "value": 0.14,
+     "params": [
+      [
+       "check",
+       "enclosing"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "capm.3",
+     "description": "sky130A_mr.drc:825; proven"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R111",
+     "defName": "minExtensionDistance",
+     "layers": [
+      "capm",
+      "via3"
+     ],
+     "value": 0.14,
+     "params": [
+      [
+       "check",
+       "enclosing"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "capm.4",
+     "description": "sky130A_mr.drc:829; proven"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R112",
+     "defName": "minSpacing",
+     "layers": [
+      "capm",
+      "via3"
+     ],
+     "value": 0.14,
+     "params": [
+      [
+       "check",
+       "separation"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "capm.5",
+     "description": "sky130A_mr.drc:833; proven"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R113",
+     "defName": "minSpacing",
+     "layers": [
+      "met3_not_interacting_capm",
+      "capm"
+     ],
+     "value": 0.5,
+     "params": [
+      [
+       "check",
+       "separation"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "capm.11",
+     "description": "sky130A_mr.drc:837; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R114",
+     "defName": "minWidth",
+     "layers": [
+      "capm2"
+     ],
+     "value": 1.0,
+     "params": [
+      [
+       "check",
+       "width"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "cap2m.1",
+     "description": "sky130A_mr.drc:845; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R115",
+     "defName": "minSpacing",
+     "layers": [
+      "capm2"
+     ],
+     "value": 0.84,
+     "params": [
+      [
+       "check",
+       "space"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "cap2m.2a",
+     "description": "sky130A_mr.drc:849; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R116",
+     "defName": "minSpacing",
+     "layers": [
+      "met4_interacting_capm2"
+     ],
+     "value": 1.2,
+     "params": [
+      [
+       "check",
+       "isolated"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "cap2m.2b,cap2m.2b_a",
+     "description": "sky130A_mr.drc:856; proven, sky130A_mr.drc:857"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R117",
+     "defName": "minExtensionDistance",
+     "layers": [
+      "met4",
+      "capm2"
+     ],
+     "value": 0.14,
+     "params": [
+      [
+       "check",
+       "enclosing"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "cap2m.3_a",
+     "description": "sky130A_mr.drc:865; proven"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R118",
+     "defName": "minExtensionDistance",
+     "layers": [
+      "capm2",
+      "via4"
+     ],
+     "value": 0.2,
+     "params": [
+      [
+       "check",
+       "enclosing"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "cap2m.4",
+     "description": "sky130A_mr.drc:869; proven"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R119",
+     "defName": "minSpacing",
+     "layers": [
+      "capm2",
+      "via4"
+     ],
+     "value": 0.2,
+     "params": [
+      [
+       "check",
+       "separation"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "cap2m.5",
+     "description": "sky130A_mr.drc:873; proven"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R120",
+     "defName": "minSpacing",
+     "layers": [
+      "met4_not_interacting_capm2",
+      "capm2"
+     ],
+     "value": 0.5,
+     "params": [
+      [
+       "check",
+       "separation"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "cap2m.11",
+     "description": "sky130A_mr.drc:877; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R121",
+     "defName": "minHoleArea",
+     "layers": [
+      "met3"
+     ],
+     "value": 0.2,
+     "params": [],
+     "hard": true,
+     "ID": "m3.7",
+     "description": "sky130A_mr.drc:1285; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R122",
+     "defName": "minHoleArea",
+     "layers": [
+      "met4"
+     ],
+     "value": 0.2,
+     "params": [],
+     "hard": true,
+     "ID": "m4.7",
+     "description": "sky130A_mr.drc:1372; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R123",
+     "defName": "minHoleArea",
+     "layers": [
+      "met5"
+     ],
+     "value": 0.14,
+     "params": [],
+     "hard": true,
+     "ID": "m5.7",
+     "description": "sky130A_mr.drc:1446; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R124",
+     "defName": "minSpacing",
+     "layers": [
+      "pad"
+     ],
+     "value": 1.27,
+     "params": [
+      [
+       "check",
+       "space"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "pad.2",
+     "description": "sky130A_mr.drc:1451; proven"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R125",
+     "defName": "minWidth",
+     "layers": [
+      "hvi"
+     ],
+     "value": 0.6,
+     "params": [
+      [
+       "check",
+       "width"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "hvi.1",
+     "description": "sky130A_mr.drc:1471; proven; taken as absent: areaid core (81/2)"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R126",
+     "defName": "minSpacing",
+     "layers": [
+      "hvi"
+     ],
+     "value": 0.7,
+     "params": [
+      [
+       "check",
+       "space"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "hvi.2a",
+     "description": "sky130A_mr.drc:1475; proven; taken as absent: areaid core (81/2)"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R127",
+     "defName": "minWidth",
+     "layers": [
+      "hvntm"
+     ],
+     "value": 0.7,
+     "params": [
+      [
+       "check",
+       "width"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "hvntm.1",
+     "description": "sky130A_mr.drc:1484; proven; taken as absent: areaid core (81/2)"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R128",
+     "defName": "minSpacing",
+     "layers": [
+      "hvntm"
+     ],
+     "value": 0.7,
+     "params": [
+      [
+       "check",
+       "space"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "hvntm.2",
+     "description": "sky130A_mr.drc:1488; proven; taken as absent: areaid core (81/2)"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R129",
+     "defName": "minExtensionDistance",
+     "layers": [
+      "nwell",
+      "dnwell"
+     ],
+     "value": 0.4,
+     "params": null,
+     "hard": true,
+     "ID": "nwell.5",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R130",
+     "defName": "minExtensionDistance",
+     "layers": [
+      "dnwell",
+      "nwell"
+     ],
+     "value": 1.03,
+     "params": null,
+     "hard": true,
+     "ID": "nwell.6",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R131",
+     "defName": "minSpacing",
+     "layers": [
+      "dnwell",
+      "nwell"
+     ],
+     "value": 4.5,
+     "params": null,
+     "hard": true,
+     "ID": "nwell.7",
+     "description": "toml"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R132",
+     "defName": "minArea",
+     "layers": [
+      "hvtp"
+     ],
+     "value": 0.265,
+     "params": null,
+     "hard": true,
+     "ID": "hvtp.5",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R133",
+     "defName": "minExtensionDistance",
+     "layers": [
+      "hvtp",
+      "gate_and_psdm"
+     ],
+     "value": 0.18,
+     "params": null,
+     "hard": true,
+     "ID": "hvtp.3",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R134",
+     "defName": "minSpacing",
+     "layers": [
+      "hvtp",
+      "gate_and_psdm"
+     ],
+     "value": 0.18,
+     "params": null,
+     "hard": true,
+     "ID": "hvtp.4",
+     "description": "toml"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R135",
+     "defName": "minArea",
+     "layers": [
+      "lvtn"
+     ],
+     "value": 0.265,
+     "params": null,
+     "hard": true,
+     "ID": "lvtn.13",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R136",
+     "defName": "minSpacing",
+     "layers": [
+      "lvtn",
+      "gate"
+     ],
+     "value": 0.18,
+     "params": null,
+     "hard": true,
+     "ID": "lvtn.3a",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R137",
+     "defName": "minExtensionDistance",
+     "layers": [
+      "lvtn",
+      "gate"
+     ],
+     "value": 0.18,
+     "params": null,
+     "hard": true,
+     "ID": "lvtn.4b",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R138",
+     "defName": "minSpacing",
+     "layers": [
+      "lvtn",
+      "hvtp"
+     ],
+     "value": 0.38,
+     "params": null,
+     "hard": true,
+     "ID": "lvtn.9",
+     "description": "toml"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R139",
+     "defName": "minArea",
+     "layers": [
+      "ncm"
+     ],
+     "value": 0.265,
+     "params": null,
+     "hard": true,
+     "ID": "ncm.7",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R140",
+     "defName": "minExtensionDistance",
+     "layers": [
+      "ncm",
+      "diff_and_nwell"
+     ],
+     "value": 0.18,
+     "params": null,
+     "hard": true,
+     "ID": "ncm.3",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R141",
+     "defName": "minSpacing",
+     "layers": [
+      "ncm",
+      "lvtn_and_diff"
+     ],
+     "value": 0.23,
+     "params": null,
+     "hard": true,
+     "ID": "ncm.5",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R142",
+     "defName": "minSpacing",
+     "layers": [
+      "ncm",
+      "diff_not_nwell"
+     ],
+     "value": 0.2,
+     "params": null,
+     "hard": true,
+     "ID": "ncm.6",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R143",
+     "defName": "minSpacing",
+     "layers": [
+      "diff",
+      "tap"
+     ],
+     "value": 0.13,
+     "params": [
+      [
+       "abutting",
+       "allowed"
+      ]
+     ],
+     "hard": true,
+     "ID": "difftap.7",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R144",
+     "defName": "minExtensionDistance",
+     "layers": [
+      "nwell",
+      "diff_and_psdm"
+     ],
+     "value": 0.18,
+     "params": null,
+     "hard": true,
+     "ID": "difftap.8",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R145",
+     "defName": "minSpacing",
+     "layers": [
+      "diff_and_nsdm",
+      "nwell"
+     ],
+     "value": 0.34,
+     "params": null,
+     "hard": true,
+     "ID": "difftap.9",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R146",
+     "defName": "minExtensionDistance",
+     "layers": [
+      "nwell",
+      "tap_and_nsdm"
+     ],
+     "value": 0.18,
+     "params": null,
+     "hard": true,
+     "ID": "difftap.10",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R147",
+     "defName": "minSpacing",
+     "layers": [
+      "tap_and_psdm",
+      "nwell"
+     ],
+     "value": 0.13,
+     "params": null,
+     "hard": true,
+     "ID": "difftap.11",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R148",
+     "defName": "minSpacing",
+     "layers": [
+      "poly_not_diff",
+      "diff"
+     ],
+     "value": 0.075,
+     "params": [
+      [
+       "measure",
+       "projection"
+      ],
+      [
+       "abutting",
+       "allowed"
+      ]
+     ],
+     "hard": true,
+     "ID": "poly.4",
+     "description": "toml: measured by projection in the deck"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R149",
+     "defName": "minSpacing",
+     "layers": [
+      "poly_not_diff",
+      "tap"
+     ],
+     "value": 0.055,
+     "params": null,
+     "hard": true,
+     "ID": "poly.5",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R150",
+     "defName": "minSpacing",
+     "layers": [
+      "gate",
+      "tap"
+     ],
+     "value": 0.3,
+     "params": [
+      [
+       "measure",
+       "projection"
+      ]
+     ],
+     "hard": true,
+     "ID": "poly.6",
+     "description": "toml: measured by projection in the deck"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R151",
+     "defName": "minExtensionDistance",
+     "layers": [
+      "diff",
+      "gate"
+     ],
+     "value": 0.25,
+     "params": [
+      [
+       "measure",
+       "projection"
+      ],
+      [
+       "abutting",
+       "allowed"
+      ]
+     ],
+     "hard": true,
+     "ID": "poly.7",
+     "description": "toml: source/drain length; measured by projection in the deck"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R152",
+     "defName": "minExtensionDistance",
+     "layers": [
+      "poly",
+      "gate"
+     ],
+     "value": 0.13,
+     "params": [
+      [
+       "measure",
+       "projection"
+      ],
+      [
+       "abutting",
+       "allowed"
+      ]
+     ],
+     "hard": true,
+     "ID": "poly.8",
+     "description": "toml: endcap; measured by projection in the deck"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R153",
+     "defName": "minWidth",
+     "layers": [
+      "poly_and_rpm_or_urpm"
+     ],
+     "value": 0.33,
+     "params": null,
+     "hard": true,
+     "ID": "poly.3",
+     "description": "toml: the deck also counts poly under the poly res purpose (66/13), which a tech file layer can't name"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R154",
+     "defName": "minSpacing",
+     "layers": [
+      "poly_and_rpm_or_urpm",
+      "diff_or_tap"
+     ],
+     "value": 0.48,
+     "params": null,
+     "hard": true,
+     "ID": "poly.9",
+     "description": "toml: only the diff/tap half of poly.9; its poly half would measure resistor poly against its own poly"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R155",
+     "defName": "minSpacing",
+     "layers": [
+      "rpm",
+      "nsdm"
+     ],
+     "value": 0.2,
+     "params": null,
+     "hard": true,
+     "ID": "rpm.6",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R156",
+     "defName": "minSpacing",
+     "layers": [
+      "rpm",
+      "poly"
+     ],
+     "value": 0.2,
+     "params": null,
+     "hard": true,
+     "ID": "rpm.7",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R157",
+     "defName": "minSpacing",
+     "layers": [
+      "npc",
+      "gate"
+     ],
+     "value": 0.09,
+     "params": null,
+     "hard": true,
+     "ID": "npc.4",
+     "description": "toml"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R158",
+     "defName": "minSpacing",
+     "layers": [
+      "nsdm"
+     ],
+     "value": 0.38,
+     "params": null,
+     "hard": true,
+     "ID": "n/psdm.1",
+     "description": "toml"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R159",
+     "defName": "minSpacing",
+     "layers": [
+      "psdm"
+     ],
+     "value": 0.38,
+     "params": null,
+     "hard": true,
+     "ID": "n/psdm.1",
+     "description": "toml"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R160",
+     "defName": "minArea",
+     "layers": [
+      "nsdm"
+     ],
+     "value": 0.265,
+     "params": null,
+     "hard": true,
+     "ID": "n/psdm.10a",
+     "description": "toml"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R161",
+     "defName": "minArea",
+     "layers": [
+      "psdm"
+     ],
+     "value": 0.265,
+     "params": null,
+     "hard": true,
+     "ID": "n/psdm.10b",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R162",
+     "defName": "minExtensionDistance",
+     "layers": [
+      "nsdm_or_psdm",
+      "diff"
+     ],
+     "value": 0.125,
+     "params": [
+      [
+       "abutting",
+       "allowed"
+      ]
+     ],
+     "hard": true,
+     "ID": "n/psdm.5a",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R163",
+     "defName": "minExtensionDistance",
+     "layers": [
+      "nsdm_or_psdm",
+      "tap"
+     ],
+     "value": 0.125,
+     "params": [
+      [
+       "abutting",
+       "allowed"
+      ]
+     ],
+     "hard": true,
+     "ID": "n/psdm.5b",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R164",
+     "defName": "minSpacing",
+     "layers": [
+      "nsdm_and_diff_or_tap",
+      "psdm_and_diff_or_tap"
+     ],
+     "value": 0.13,
+     "params": [
+      [
+       "abutting",
+       "allowed"
+      ]
+     ],
+     "hard": true,
+     "ID": "n/psdm.7",
+     "description": "toml"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R165",
+     "defName": "minWidth",
+     "layers": [
+      "licon1"
+     ],
+     "value": 0.17,
+     "params": null,
+     "hard": true,
+     "ID": "licon.1",
+     "description": "toml: also its maximum, except on precision poly resistors (0.19 x 2.0); the maximum is not written"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R166",
+     "defName": "minExtensionDistance",
+     "layers": [
+      "diff",
+      "licon1"
+     ],
+     "value": 0.04,
+     "params": null,
+     "hard": true,
+     "ID": "licon.5",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R167",
+     "defName": "minOppExtension",
+     "layers": [
+      "tap",
+      "licon1"
+     ],
+     "value": [
+      0,
+      0.12
+     ],
+     "params": null,
+     "hard": true,
+     "ID": "licon.7",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R168",
+     "defName": "minOppExtension",
+     "layers": [
+      "poly",
+      "licon1"
+     ],
+     "value": [
+      0.05,
+      0.08
+     ],
+     "params": null,
+     "hard": true,
+     "ID": "licon.8,licon.8a",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R169",
+     "defName": "minSpacing",
+     "layers": [
+      "licon1_and_diff_or_tap",
+      "gate"
+     ],
+     "value": 0.055,
+     "params": null,
+     "hard": true,
+     "ID": "licon.11",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R170",
+     "defName": "minSpacing",
+     "layers": [
+      "licon1_and_poly",
+      "diff_or_tap"
+     ],
+     "value": 0.19,
+     "params": null,
+     "hard": true,
+     "ID": "licon.14",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R171",
+     "defName": "minExtensionDistance",
+     "layers": [
+      "npc",
+      "licon1_and_poly"
+     ],
+     "value": 0.1,
+     "params": [
+      [
+       "broken_by_pcells",
+       "npc reaches 0.06 um past the poly contact, rule 0.1 um"
+      ]
+     ],
+     "hard": true,
+     "ID": "licon.15",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R172",
+     "defName": "minOppExtension",
+     "layers": [
+      "li1",
+      "licon1"
+     ],
+     "value": [
+      0,
+      0.08
+     ],
+     "params": null,
+     "hard": true,
+     "ID": "li.5",
+     "description": "toml: sky130A.lydrc: 2 opposite edges; sky130A_mr.drc: no 2 adjacent edges below, which for a rectangle is the same"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R173",
+     "defName": "minWidth",
+     "layers": [
+      "diff_and_hvi"
+     ],
+     "value": 0.29,
+     "params": null,
+     "hard": true,
+     "ID": "hvdifftap.14",
+     "description": "toml: the deck leaves out p+ diffusion resistors (0.15, hvdifftap.14a)"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R174",
+     "defName": "minSpacing",
+     "layers": [
+      "diff_and_hvi"
+     ],
+     "value": 0.3,
+     "params": null,
+     "hard": true,
+     "ID": "hvdifftap.15a",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R175",
+     "defName": "minSpacing",
+     "layers": [
+      "diff_and_hvi_and_nsdm",
+      "diff_and_hvi_and_psdm"
+     ],
+     "value": 0.37,
+     "params": [
+      [
+       "abutting",
+       "allowed"
+      ]
+     ],
+     "hard": true,
+     "ID": "hvdifftap.15b",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R176",
+     "defName": "minExtensionDistance",
+     "layers": [
+      "hvi_and_nwell",
+      "diff"
+     ],
+     "value": 0.33,
+     "params": null,
+     "hard": true,
+     "ID": "hvdifftap.17",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R177",
+     "defName": "minSpacing",
+     "layers": [
+      "hvi_and_nwell",
+      "diff"
+     ],
+     "value": 0.43,
+     "params": null,
+     "hard": true,
+     "ID": "hvdifftap.18",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R178",
+     "defName": "minExtensionDistance",
+     "layers": [
+      "hvi_and_nwell",
+      "tap"
+     ],
+     "value": 0.33,
+     "params": null,
+     "hard": true,
+     "ID": "hvdifftap.19",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R179",
+     "defName": "minSpacing",
+     "layers": [
+      "hvi_and_nwell",
+      "tap"
+     ],
+     "value": 0.43,
+     "params": null,
+     "hard": true,
+     "ID": "hvdifftap.20",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R180",
+     "defName": "minExtensionDistance",
+     "layers": [
+      "hvi",
+      "diff_or_tap"
+     ],
+     "value": 0.18,
+     "params": null,
+     "hard": true,
+     "ID": "hvdifftap.22",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R181",
+     "defName": "minSpacing",
+     "layers": [
+      "hvi",
+      "diff_or_tap"
+     ],
+     "value": 0.18,
+     "params": null,
+     "hard": true,
+     "ID": "hvdifftap.23",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R182",
+     "defName": "minSpacing",
+     "layers": [
+      "diff_and_hvi_not_nwell",
+      "nwell"
+     ],
+     "value": 0.43,
+     "params": null,
+     "hard": true,
+     "ID": "hvdifftap.24",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R183",
+     "defName": "minExtensionDistance",
+     "layers": [
+      "hvntm",
+      "diff_and_nwell_and_hvi"
+     ],
+     "value": 0.185,
+     "params": null,
+     "hard": true,
+     "ID": "hvntm.3",
+     "description": "toml: as the deck's code has it (diff and nwell and hvi); its message says hv n+diff"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R184",
+     "defName": "minSpacing",
+     "layers": [
+      "hvntm",
+      "diff_not_nwell_not_hvi"
+     ],
+     "value": 0.185,
+     "params": null,
+     "hard": true,
+     "ID": "hvntm.4",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R185",
+     "defName": "minSpacing",
+     "layers": [
+      "hvntm",
+      "diff_and_nwell_not_hvi"
+     ],
+     "value": 0.185,
+     "params": null,
+     "hard": true,
+     "ID": "hvntm.5",
+     "description": "toml"
+    },
+    {
+     "objType": "layerPairConstraint",
+     "name": "R186",
+     "defName": "minSpacing",
+     "layers": [
+      "hvntm",
+      "tap_not_nwell_not_hvi"
+     ],
+     "value": 0.185,
+     "params": null,
+     "hard": true,
+     "ID": "hvntm.6a",
+     "description": "toml"
+    }
+   ]
+  },
+  {
+   "name": "LEFDefaultRouteSpec_sky130A",
+   "defName": "LEFDefaultRouteSpec",
+   "constraints": [
+    {
+     "objType": "layerConstraint",
+     "name": "R0",
+     "defName": "horizontalPitch",
+     "layers": [
+      "li1"
+     ],
+     "value": 0.34,
+     "params": null,
+     "hard": true,
+     "ID": null,
+     "description": "LEF line 68"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R1",
+     "defName": "verticalPitch",
+     "layers": [
+      "li1"
+     ],
+     "value": 0.46,
+     "params": null,
+     "hard": true,
+     "ID": null,
+     "description": "LEF line 68"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R2",
+     "defName": "horizontalOffset",
+     "layers": [
+      "li1"
+     ],
+     "value": 0.17,
+     "params": null,
+     "hard": true,
+     "ID": null,
+     "description": "LEF line 69"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R3",
+     "defName": "verticalOffset",
+     "layers": [
+      "li1"
+     ],
+     "value": 0.23,
+     "params": null,
+     "hard": true,
+     "ID": null,
+     "description": "LEF line 69"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R11",
+     "defName": "horizontalPitch",
+     "layers": [
+      "met1"
+     ],
+     "value": 0.34,
+     "params": null,
+     "hard": true,
+     "ID": null,
+     "description": "LEF line 104"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R12",
+     "defName": "verticalPitch",
+     "layers": [
+      "met1"
+     ],
+     "value": 0.34,
+     "params": null,
+     "hard": true,
+     "ID": null,
+     "description": "LEF line 104"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R13",
+     "defName": "horizontalOffset",
+     "layers": [
+      "met1"
+     ],
+     "value": 0.17,
+     "params": null,
+     "hard": true,
+     "ID": null,
+     "description": "LEF line 105"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R14",
+     "defName": "verticalOffset",
+     "layers": [
+      "met1"
+     ],
+     "value": 0.17,
+     "params": null,
+     "hard": true,
+     "ID": null,
+     "description": "LEF line 105"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R24",
+     "defName": "horizontalPitch",
+     "layers": [
+      "met2"
+     ],
+     "value": 0.46,
+     "params": null,
+     "hard": true,
+     "ID": null,
+     "description": "LEF line 148"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R25",
+     "defName": "verticalPitch",
+     "layers": [
+      "met2"
+     ],
+     "value": 0.46,
+     "params": null,
+     "hard": true,
+     "ID": null,
+     "description": "LEF line 148"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R26",
+     "defName": "horizontalOffset",
+     "layers": [
+      "met2"
+     ],
+     "value": 0.23,
+     "params": null,
+     "hard": true,
+     "ID": null,
+     "description": "LEF line 149"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R27",
+     "defName": "verticalOffset",
+     "layers": [
+      "met2"
+     ],
+     "value": 0.23,
+     "params": null,
+     "hard": true,
+     "ID": null,
+     "description": "LEF line 149"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R37",
+     "defName": "horizontalPitch",
+     "layers": [
+      "met3"
+     ],
+     "value": 0.68,
+     "params": null,
+     "hard": true,
+     "ID": null,
+     "description": "LEF line 192"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R38",
+     "defName": "verticalPitch",
+     "layers": [
+      "met3"
+     ],
+     "value": 0.68,
+     "params": null,
+     "hard": true,
+     "ID": null,
+     "description": "LEF line 192"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R39",
+     "defName": "horizontalOffset",
+     "layers": [
+      "met3"
+     ],
+     "value": 0.34,
+     "params": null,
+     "hard": true,
+     "ID": null,
+     "description": "LEF line 193"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R40",
+     "defName": "verticalOffset",
+     "layers": [
+      "met3"
+     ],
+     "value": 0.34,
+     "params": null,
+     "hard": true,
+     "ID": null,
+     "description": "LEF line 193"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R49",
+     "defName": "horizontalPitch",
+     "layers": [
+      "met4"
+     ],
+     "value": 0.92,
+     "params": null,
+     "hard": true,
+     "ID": null,
+     "description": "LEF line 233"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R50",
+     "defName": "verticalPitch",
+     "layers": [
+      "met4"
+     ],
+     "value": 0.92,
+     "params": null,
+     "hard": true,
+     "ID": null,
+     "description": "LEF line 233"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R51",
+     "defName": "horizontalOffset",
+     "layers": [
+      "met4"
+     ],
+     "value": 0.46,
+     "params": null,
+     "hard": true,
+     "ID": null,
+     "description": "LEF line 234"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R52",
+     "defName": "verticalOffset",
+     "layers": [
+      "met4"
+     ],
+     "value": 0.46,
+     "params": null,
+     "hard": true,
+     "ID": null,
+     "description": "LEF line 234"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R61",
+     "defName": "horizontalPitch",
+     "layers": [
+      "met5"
+     ],
+     "value": 3.4,
+     "params": null,
+     "hard": true,
+     "ID": null,
+     "description": "LEF line 276"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R62",
+     "defName": "verticalPitch",
+     "layers": [
+      "met5"
+     ],
+     "value": 3.4,
+     "params": null,
+     "hard": true,
+     "ID": null,
+     "description": "LEF line 276"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R63",
+     "defName": "horizontalOffset",
+     "layers": [
+      "met5"
+     ],
+     "value": 1.7,
+     "params": null,
+     "hard": true,
+     "ID": null,
+     "description": "LEF line 277"
+    },
+    {
+     "objType": "layerConstraint",
+     "name": "R64",
+     "defName": "verticalOffset",
+     "layers": [
+      "met5"
+     ],
+     "value": 1.7,
+     "params": null,
+     "hard": true,
+     "ID": null,
+     "description": "LEF line 277"
+    }
+   ]
+  }
+ ],
+ "offStackJoins": [
+  [
+   "poly",
+   "licon1",
+   "li1"
+  ]
+ ]
+}

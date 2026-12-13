@@ -1,0 +1,12 @@
+Origin: szaboga1/ACDRC_ALDA (private), PDKs/sky130A, commit 416457b (2026-12-13)
+Author: szaboga1 — github.com/szaboga1, szaboga1@fel.cvut.cz
+Licence: Apache-2.0
+PDK these files describe: sky130A, open_pdks 1689ac3f2dc763876eaf967227c7dfe831b031ae
+
+Copied unchanged (2026-12-14):
+  netlist_sky130A.toml  pce_params_sky130A.json  pce_tech_sky130A.json  sky130A.layermap
+
+Derived (2026-12-14):
+  devices_sky130A.json — written by WorkDir/pdk/make_devices_json.py from szaboga1's
+  pce_model_sky130A.json and pcell_sky130A.toml, with each device's pCell read from the
+  PDK's own pCell library. szaboga1's generator code is not copied or ported.
