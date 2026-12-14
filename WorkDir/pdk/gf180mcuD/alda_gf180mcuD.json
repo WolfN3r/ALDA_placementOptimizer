@@ -1,0 +1,26 @@
+{
+  "_about": "ALDA additions for gf180mcuD (plan pce_model_devices.md). A value is a rule ID of pce_tech_gf180mcuD.json ('foundry' group) or {value, source}.",
+  "rings": {
+    "_about": "Guard rings drawn by pdk_rings.py. base + per-kind keys. bands: layers drawn as the ring band (tap first); cuts: via layers stacked in one row; cut_size/cut_space: largest wins; band_width: min widths of the bands; cut_enclosure: band over cut across the band (minOppExtension: the smaller value); implant: [layer, enclosure of the tap]; fills: [layer, enclosure of the tap] drawn solid over opening and ring.",
+    "base": {
+      "bands": ["COMP", "Metal1"],
+      "cuts": ["Contact"],
+      "cut_size": ["CO.1"],
+      "cut_space": ["CO.2a"],
+      "band_width": ["DF.1a_LV", "M1.1"],
+      "cut_enclosure": [{"value": 0.07, "source": "CO.4 COMP overlap of contact, DRC deck rule_decks/contact.rb"}, "CO.6,CO.6a"],
+      "fills": []
+    },
+    "kinds": {
+      "p_ring": {"implant": ["Pplus", {"value": 0.16, "source": "pp_enc_cmp, klayout_api_cells/draw_fet.py"}]},
+      "n_ring": {"implant": ["Nplus", {"value": 0.16, "source": "np_enc_cmp, klayout_api_cells/draw_fet.py"}],
+                 "fills": [["Nwell", "DF.4d_LV"]]},
+      "p_ring_mv": {"implant": ["Pplus", {"value": 0.16, "source": "pp_enc_cmp, klayout_api_cells/draw_fet.py"}],
+                    "band_width": ["DF.1a_MV", "M1.1"],
+                    "fills": [["Dualgate", {"value": 0.24, "source": "DV.6 Dualgate enclose COMP, DRC deck rule_decks/dualgate.rb"}]]},
+      "n_ring_mv": {"implant": ["Nplus", {"value": 0.16, "source": "np_enc_cmp, klayout_api_cells/draw_fet.py"}],
+                    "band_width": ["DF.1a_MV", "M1.1"],
+                    "fills": [["Nwell", "DF.4d_MV"], ["Dualgate", {"value": 0.24, "source": "DV.6 Dualgate enclose COMP, DRC deck rule_decks/dualgate.rb"}]]}
+    }
+  }
+}

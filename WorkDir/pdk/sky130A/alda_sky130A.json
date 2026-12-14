@@ -1,0 +1,21 @@
+{
+  "_about": "ALDA additions for sky130A (plan pce_model_devices.md). A value is a rule ID of pce_tech_sky130A.json ('foundry' group) or {value, source}.",
+  "rings": {
+    "_about": "Guard rings drawn by pdk_rings.py. base + per-kind keys. bands: layers drawn as the ring band (tap first); cuts: via layers stacked in one row; cut_size/cut_space: largest wins; band_width: min widths of the bands; cut_enclosure: band over cut across the band (minOppExtension: the smaller value); implant: [layer, enclosure of the tap]; fills: [layer, enclosure of the tap] drawn solid over opening and ring.",
+    "base": {
+      "bands": ["tap", "li1", "met1"],
+      "cuts": ["licon1", "mcon"],
+      "cut_size": ["licon.1", "ct.1"],
+      "cut_space": ["MR_licon.SP.1", "ct.2"],
+      "band_width": ["difftap.1_c", "li.1", "m1.1"],
+      "cut_enclosure": ["licon.7", "li.5", "ct.4", "m1.4,m1.5"],
+      "fills": []
+    },
+    "kinds": {
+      "p_ring": {"implant": ["psdm", "n/psdm.5b"]},
+      "n_ring": {"implant": ["nsdm", "n/psdm.5b"], "fills": [["nwell", "difftap.10"]]},
+      "p_ring_hv": {"implant": ["psdm", "n/psdm.5b"], "fills": [["hvi", "hvdifftap.22"]]},
+      "n_ring_hv": {"implant": ["nsdm", "n/psdm.5b"], "fills": [["nwell", "hvdifftap.19"], ["hvi", "hvdifftap.19"]]}
+    }
+  }
+}
