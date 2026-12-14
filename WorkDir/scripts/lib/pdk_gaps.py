@@ -1,0 +1,367 @@
+"""
+Spacing of a PDK found by scanning (plan pce_model_devices.md phase 3c): devices drawn by the PDK's
+own pCells (pdk_cells), rings by pdk_rings, every fixture checked by pdk_rules — all on the host,
+no DRC deck, no Docker. Same scans and the same min semantics as WorkDir/pdk/characterize_pdk.py:
+
+  clearance  device to its ring, per side
+  gap        two copies of a device in one ring: x (r0 r0, implants merged over the row),
+             x_routed (MOS: a via on every S/D column), y per (lower, upper) orientation pair
+  structure_gap / block_gap   between structures (a class sample in its ring at its clearances, or a
+             bare ringless class sample); block_gap with a wire along each ringed structure's edge
+
+A scan samples every COARSE step, then every grid step between two samples whose pass/fail differ;
+min = smallest sample from which every larger one passes. Rules a model breaks on its own (alone in
+a generous ring, or bare) are ignored in every fixture holding that model.
+Inputs: alda_<pdk>.json (classes, devices, rings, sd_via, block_edge, structure_gap_range).
+
+characterize(pdk) -> {"devices", "structure_gap", "block_gap", "errors"}
+"""
+from __future__ import annotations
+
+import functools
+import itertools
+import json
+import math
+
+import klayout.db as pya
+
+import pdk_cells
+import pdk_rings
+import pdk_rules
+from log_setup import get_logger
+
+# =============================================================================
+# CONSTANTS
+# =============================================================================
+DEBUG = False
+DBU = 0.001
+COARSE = 0.05                   # µm, first pass; the second refines to the PDK grid
+GENEROUS = 2.0                  # µm for every distance not under test
+RANGE_CLEARANCE = (-0.30, GENEROUS)
+RANGE_DEVICE_GAP = (-1.00, GENEROUS)
+SIDES = ("left", "right", "bottom", "top")
+ORIENT = {"r0": 0, "r90": 1, "r180": 2, "r270": 3, "m0": 4, "m45": 5, "m90": 6, "m135": 7}
+Y_PAIRS = (("r0", "r0"), ("r0", "r180"), ("m0", "r0"))     # (lower, upper) row orientations
+EPS = 1e-9
+
+logger = get_logger(__name__, DEBUG)
+
+# =============================================================================
+# ALGORITHM
+# =============================================================================
+
+# --- scan ---------------------------------------------------------------------------------------
+
+
+def _frange(lo: float, hi: float, step: float, grid: float) -> list:
+    n = int(math.floor((hi - lo) / step + EPS))
+    return [round(round((lo + i * step) / grid) * grid, 6) for i in range(n + 1)]
+
+
+def summarize(samples: dict) -> dict:
+    vs = sorted(samples)
+    if samples[vs[-1]]:
+        return {"error": f"fails even at {vs[-1]}: {sorted(samples[vs[-1]])}"}
+    m = vs[-1]
+    for v in reversed(vs):
+        if samples[v]:
+            break
+        m = v
+    intervals, start, prev = [], None, None
+    for v in vs:
+        if not samples[v]:
+            start = v if start is None else start
+            prev = v
+        elif start is not None:
+            intervals.append([start, prev])
+            start = None
+    if start is not None:
+        intervals.append([start, prev])
+    first_fail = next((sorted(samples[v]) for v in reversed(vs) if samples[v]), [])
+    return {"min": m, "pass_intervals": intervals, "limited_by": first_fail}
+
+
+def scan(lo: float, hi: float, check, grid: float, coarse: float = COARSE) -> dict:
+    samples = {v: check(v) for v in _frange(lo, hi, coarse, grid)}
+    vs = sorted(samples)
+    for a, b in zip(vs, vs[1:]):
+        if bool(samples[a]) != bool(samples[b]):
+            for v in _frange(a, b, grid, grid)[1:-1]:
+                samples[v] = check(v)
+    return summarize(samples)
+
+
+# --- inputs -------------------------------------------------------------------------------------
+
+
+@functools.cache
+def _alda(pdk: str) -> dict:
+    return json.loads((pdk_cells.PDK_DIR / pdk / f"alda_{pdk}.json").read_text())
+
+
+def _grid(pdk: str) -> float:
+    return pdk_rules._tech(pdk)["grid"]
+
+
+def _rule(pdk: str, rid: str):
+    return next(c["value"] for c in pdk_rules._rules(pdk) if c["ID"] == rid)
+
+
+def _class(pdk: str, model: str) -> dict:
+    return _alda(pdk)["classes"][_alda(pdk)["devices"][model]["class"]]
+
+
+def ring_of(pdk: str, model: str) -> str | None:
+    return _alda(pdk)["devices"][model].get("ring") or _class(pdk, model).get("ring")
+
+
+@functools.cache
+def device(pdk: str, model: str) -> tuple:
+    """(layout, cell) of the model at its sample size."""
+    params = {**_class(pdk, model)["params"], **_alda(pdk)["devices"][model].get("params", {})}
+    g = pdk_cells.device_geometry(pdk, model, params)
+    return g["layout"], g["cell"]
+
+
+def _ring_sample(pdk: str, ring: str) -> str:
+    a = _alda(pdk)
+    if "sample" in a["rings"]["kinds"][ring]:
+        return a["rings"]["kinds"][ring]["sample"]
+    return next(c["sample"] for c in a["classes"].values() if c.get("ring") == ring)
+
+
+def structures(pdk: str) -> list:
+    """Ring kinds (their sample inside), then the classes without a ring."""
+    a = _alda(pdk)
+    return pdk_rings.kinds(pdk) + [c for c, v in a["classes"].items() if not v.get("ring")]
+
+
+# --- fixtures -----------------------------------------------------------------------------------
+
+
+class _Fx:
+    """One fixture layout; source cells copied in once each."""
+
+    def __init__(self):
+        self.ly = pya.Layout()
+        self.ly.dbu = DBU
+        self.top = self.ly.create_cell("TOP")
+        self._copies: dict = {}
+        self.models: set = set()
+
+    def place(self, src: tuple, x: float, y: float, orient: str = "r0") -> pya.DBox:
+        """Insert src (layout, cell) so its transformed bbox has its lower-left corner at (x, y)."""
+        key = id(src[1])
+        if key not in self._copies:
+            c = self.ly.create_cell(f"C{len(self._copies)}")
+            c.copy_tree(src[1])
+            self._copies[key] = c
+        c = self._copies[key]
+        code = ORIENT[orient]
+        bb = c.dbbox().transformed(pya.DTrans(code % 4, code >= 4, 0.0, 0.0))
+        self.top.insert(pya.DCellInstArray(c.cell_index(), pya.DTrans(code % 4, code >= 4, x - bb.left, y - bb.bottom)))
+        return pya.DBox(x, y, x + bb.width(), y + bb.height())
+
+    def device(self, pdk: str, model: str, x: float, y: float, orient: str = "r0") -> pya.DBox:
+        self.models.add(model)
+        return self.place(device(pdk, model), x, y, orient)
+
+    def shapes(self, pdk: str, name: str) -> pya.Shapes:
+        return self.top.shapes(self.ly.layer(*pdk_cells._layermap(pdk)[f"{name} drawing"]))
+
+    def region(self, pdk: str, name: str) -> pya.Region:
+        li = self.ly.find_layer(*pdk_cells._layermap(pdk)[f"{name} drawing"])
+        return pya.Region(self.top.begin_shapes_rec(li)) if li is not None else pya.Region()
+
+
+def _ring(fx: _Fx, pdk: str, kind: str, content: pya.DBox, clr: dict) -> None:
+    pdk_rings.draw(pdk, kind, (content.left - clr["left"], content.bottom - clr["bottom"],
+                               content.right + clr["right"], content.top + clr["top"]), fx.ly, fx.top)
+
+
+def _generous() -> dict:
+    return {s: GENEROUS for s in SIDES}
+
+
+def _merge_fill(fx: _Fx, pdk: str, model: str, row: pya.DBox) -> None:
+    """One rectangle per merge layer over the devices inside the row."""
+    clip = pya.Region(row.to_itype(DBU))
+    for name in _alda(pdk)["devices"][model].get("merge_layers", []):
+        b = (fx.region(pdk, name) & clip).bbox()
+        if not b.empty():
+            fx.shapes(pdk, name).insert(b.to_dtype(DBU))
+
+
+def _sd_vias(fx: _Fx, pdk: str, model: str, at: pya.DBox) -> None:
+    """A via (cut + pads) centred on every S/D column of the device placed with its bbox at `at`."""
+    sv = _alda(pdk)["sd_via"]
+    ly, cell = device(pdk, model)
+    lmap = pdk_cells._layermap(pdk)
+
+    def reg(name):
+        li = ly.find_layer(*lmap[f"{name} drawing"])
+        return pya.Region(cell.begin_shapes_rec(li)) if li is not None else pya.Region()
+
+    cols = reg(sv["column"]).merged() & reg(sv["over"])
+    shift = pya.DVector(at.left - cell.dbbox().left, at.bottom - cell.dbbox().bottom)
+    h = _rule(pdk, sv["cut_size"]) / 2
+    for poly in cols.each():
+        c = poly.bbox().to_dtype(ly.dbu).center() + shift
+        fx.shapes(pdk, sv["cut"]).insert(pya.DBox(c.x - h, c.y - h, c.x + h, c.y + h))
+        for name, rid in sv["pads"]:
+            ex, ey = sorted(_rule(pdk, rid))
+            fx.shapes(pdk, name).insert(pya.DBox(c.x - h - ex, c.y - h - ey, c.x + h + ex, c.y + h + ey))
+
+
+def alone_fixture(pdk: str, model: str) -> tuple:
+    fx = _Fx()
+    b = fx.device(pdk, model, 0.0, 0.0)
+    if ring_of(pdk, model):
+        _ring(fx, pdk, ring_of(pdk, model), b, _generous())
+    return fx.ly, fx.top
+
+
+def _ring_fixture(pdk: str, model: str, clr: dict) -> _Fx:
+    fx = _Fx()
+    _ring(fx, pdk, ring_of(pdk, model), fx.device(pdk, model, 0.0, 0.0), clr)
+    return fx
+
+
+def _pair(pdk: str, model: str, axis: str, oa: str, ob: str, gap: float, routed: bool = False) -> _Fx:
+    fx = _Fx()
+    b1 = fx.device(pdk, model, 0.0, 0.0, oa)
+    if axis == "x":
+        b2 = fx.device(pdk, model, b1.right + gap, 0.0, ob)
+        _merge_fill(fx, pdk, model, b1 + b2)
+        if routed:
+            _sd_vias(fx, pdk, model, b1)
+            _sd_vias(fx, pdk, model, b2)
+    else:
+        b2 = fx.device(pdk, model, 0.0, b1.top + gap, ob)
+    if ring_of(pdk, model):
+        _ring(fx, pdk, ring_of(pdk, model), b1 + b2, _generous())
+    return fx
+
+
+def pair_fixture(pdk: str, model: str, axis: str, oa: str, ob: str, gap: float) -> tuple:
+    fx = _pair(pdk, model, axis, oa, ob, gap)
+    return fx.ly, fx.top
+
+
+@functools.cache
+def _structure(pdk: str, name: str, edge: bool) -> tuple:
+    """((layout, cell), models inside): a class sample in its ring at its clearances, or bare."""
+    fx = _Fx()
+    if name in pdk_rings.kinds(pdk):
+        model = _ring_sample(pdk, name)
+        b = fx.device(pdk, model, 0.0, 0.0)
+        _ring(fx, pdk, name, b, _clearance_mins(pdk, model))
+        if edge:
+            e = _alda(pdk)["block_edge"]
+            w = _rule(pdk, e["width"])
+            bb = fx.top.dbbox()
+            fx.shapes(pdk, e["layer"]).insert(pya.Region(bb.to_itype(DBU)) - pya.Region(bb.enlarged(-w, -w).to_itype(DBU)))
+    else:
+        fx.device(pdk, _alda(pdk)["classes"][name]["sample"], 0.0, 0.0)
+    return (fx.ly, fx.top), frozenset(fx.models)
+
+
+def struct_fixture(pdk: str, sa: str, sb: str | None, gap: float, edge: bool = False) -> tuple:
+    fx = _Fx()
+    a = fx.place(_structure(pdk, sa, edge)[0], 0.0, 0.0)
+    if sb is not None:
+        fx.place(_structure(pdk, sb, edge)[0], a.right + gap, 0.0)
+    return fx.ly, fx.top
+
+
+# --- checks -------------------------------------------------------------------------------------
+
+
+def _hits(pdk: str, ly: pya.Layout, cell: pya.Cell, ignore: frozenset = frozenset()) -> set:
+    return {k for k, n in pdk_rules.violations(pdk, ly, cell).items() if n} - ignore
+
+
+@functools.cache
+def intrinsic(pdk: str, model: str) -> frozenset:
+    """Rules the model breaks on its own (in a generous ring, or bare)."""
+    return frozenset(_hits(pdk, *alone_fixture(pdk, model)))
+
+
+def _ignore(pdk: str, models) -> frozenset:
+    return frozenset().union(*(intrinsic(pdk, m) for m in models))
+
+
+def structure_gap(pdk: str, a: tuple, b: tuple, lo: float, hi: float, ignore: frozenset = frozenset()) -> dict:
+    def check(v):
+        fx = _Fx()
+        r = fx.place(a, 0.0, 0.0)
+        fx.place(b, r.right + v, 0.0)
+        return _hits(pdk, fx.ly, fx.top, ignore)
+    return scan(lo, hi, check, _grid(pdk))
+
+
+def clearance(pdk: str, kind: str, dev: tuple, side: str, lo: float, hi: float,
+              ignore: frozenset = frozenset()) -> dict:
+    def check(v):
+        fx = _Fx()
+        _ring(fx, pdk, kind, fx.place(dev, 0.0, 0.0), {**_generous(), side: v})
+        return _hits(pdk, fx.ly, fx.top, ignore)
+    return scan(lo, hi, check, _grid(pdk))
+
+
+@functools.cache
+def _clearance_scans(pdk: str, model: str) -> dict:
+    return {s: clearance(pdk, ring_of(pdk, model), device(pdk, model), s, *RANGE_CLEARANCE, intrinsic(pdk, model))
+            for s in SIDES}
+
+
+def _clearance_mins(pdk: str, model: str) -> dict:
+    out = {}
+    for s, r in _clearance_scans(pdk, model).items():
+        if "min" not in r:
+            raise RuntimeError(f"{pdk} {model} clearance {s}: {r['error']}")
+        out[s] = r["min"]
+    return out
+
+
+def _gap_scan(pdk: str, model: str, axis: str, oa: str, ob: str, routed: bool = False) -> dict:
+    ign = intrinsic(pdk, model)
+    return scan(*RANGE_DEVICE_GAP, lambda v: _hits(pdk, *(lambda f: (f.ly, f.top))(
+        _pair(pdk, model, axis, oa, ob, v, routed)), ign), _grid(pdk))
+
+
+def characterize(pdk: str) -> dict:
+    a = _alda(pdk)
+    out: dict = {"devices": {}, "structure_gap": {}, "block_gap": {}, "errors": []}
+
+    def take(key: str, r: dict):
+        if "min" not in r:
+            out["errors"].append(f"{key}: {r['error']}")
+            return None
+        return r["min"]
+
+    for model in a["devices"]:
+        if not ring_of(pdk, model):
+            continue
+        d = {"clearance": {s: take(f"{model}/clearance/{s}", r) for s, r in _clearance_scans(pdk, model).items()},
+             "gap": {"x": take(f"{model}/gap/x", _gap_scan(pdk, model, "x", "r0", "r0")),
+                     "y": {f"{oa}_{ob}": take(f"{model}/gap/y/{oa}_{ob}", _gap_scan(pdk, model, "y", oa, ob))
+                           for oa, ob in Y_PAIRS}}}
+        if a["devices"][model]["class"] in a["sd_via"]["for_class"]:
+            d["gap"]["x_routed"] = take(f"{model}/gap/x_routed", _gap_scan(pdk, model, "x", "r0", "r0", routed=True))
+        out["devices"][model] = d
+        logger.info("%s %s: %s", pdk, model, d)
+
+    lo, hi = a["structure_gap_range"]
+    names = structures(pdk)
+    rings = set(pdk_rings.kinds(pdk))
+    for sa, sb in itertools.combinations_with_replacement(names, 2):
+        for sec, edge in (("structure_gap", False), ("block_gap", True)):
+            if edge and not ({sa, sb} & rings):
+                continue
+            (ca, ma), (cb, mb) = _structure(pdk, sa, edge), _structure(pdk, sb, edge)
+            r = structure_gap(pdk, ca, cb, lo, hi, _ignore(pdk, ma | mb))
+            out[sec][f"{sa}|{sb}"] = r
+            take(f"{sec}/{sa}|{sb}", r)
+            logger.info("%s %s %s|%s: %s", pdk, sec, sa, sb, r.get("min", r.get("error")))
+    return out

@@ -1,7 +1,7 @@
 {
   "_about": "ALDA additions for sky130A (plan pce_model_devices.md). A value is a rule ID of pce_tech_sky130A.json ('foundry' group) or {value, source}.",
   "rings": {
-    "_about": "Guard rings drawn by pdk_rings.py. base + per-kind keys. bands: layers drawn as the ring band (tap first); cuts: via layers stacked in one row; cut_size/cut_space: largest wins; band_width: min widths of the bands; cut_enclosure: band over cut across the band (minOppExtension: the smaller value); implant: [layer, enclosure of the tap]; fills: [layer, enclosure of the tap] drawn solid over opening and ring.",
+    "_about": "Guard rings drawn by pdk_rings.py. base + per-kind keys. bands: layers drawn as the ring band (tap first); cuts: via layers stacked in one row; cut_size/cut_space: largest wins; band_width: min widths of the bands; cut_enclosure: band over cut across the band (minOppExtension: the smaller value); implant: [layer, enclosure of the tap]; fills: [layer, enclosure of the tap] drawn solid over opening and ring. sample: the model drawn in the ring wherever the ring is measured (default: the sample of the first class with this ring).",
     "base": {
       "bands": ["tap", "li1", "met1"],
       "cuts": ["licon1", "mcon"],
@@ -14,8 +14,169 @@
     "kinds": {
       "p_ring": {"implant": ["psdm", "n/psdm.5b"]},
       "n_ring": {"implant": ["nsdm", "n/psdm.5b"], "fills": [["nwell", "difftap.10"]]},
-      "p_ring_hv": {"implant": ["psdm", "n/psdm.5b"], "fills": [["hvi", "hvdifftap.22"]]},
-      "n_ring_hv": {"implant": ["nsdm", "n/psdm.5b"], "fills": [["nwell", "hvdifftap.19"], ["hvi", "hvdifftap.19"]]}
+      "p_ring_hv": {
+        "implant": ["psdm", "n/psdm.5b"],
+        "fills": [["hvi", "hvdifftap.22"]],
+        "sample": "sky130_fd_pr__nfet_g5v0d10v5"
+      },
+      "n_ring_hv": {
+        "implant": ["nsdm", "n/psdm.5b"],
+        "fills": [["nwell", "hvdifftap.19"], ["hvi", "hvdifftap.19"]],
+        "sample": "sky130_fd_pr__pfet_g5v0d10v5"
+      }
     }
-  }
+  },
+  "_about_classes": "Per class: sample = the model drawn wherever the class is measured (baseline, structures), params = its pCell layout params at the sample size (also applied to every model of the class without own params), ring = the ring kind of the class (a device's own ring wins).",
+  "_about_devices": "Per device: class, optional ring and params (own sample size), merge_layers = implant/marker layers drawn as one rectangle over a row of copies (x copy gap).",
+  "_about_sd_via": "Via on every S/D column (column layer over the over layer) for the x_routed copy gap: one cut of cut_size, each pad = cut + its enclosure (the smaller value across x, the larger along y).",
+  "_about_block_edge": "Wire along the outer edge of a ringed structure for block_gap (routed blocks have pins up to the edge).",
+  "classes": {
+    "nmos": {
+      "sample": "sky130_fd_pr__nfet_01v8",
+      "params": {
+        "bulk": "None",
+        "gate_con_pos": "top",
+        "sd_con_col": 1,
+        "inter_sd_l": 0.5,
+        "con_bet_fin": true,
+        "w": 2.0,
+        "l": 0.5,
+        "nf": 1
+      },
+      "ring": "p_ring"
+    },
+    "pmos": {
+      "sample": "sky130_fd_pr__pfet_01v8",
+      "params": {
+        "bulk": "None",
+        "gate_con_pos": "top",
+        "sd_con_col": 1,
+        "inter_sd_l": 0.5,
+        "con_bet_fin": true,
+        "w": 2.0,
+        "l": 0.5,
+        "nf": 1
+      },
+      "ring": "n_ring"
+    },
+    "res": {"sample": "sky130_fd_pr__res_xhigh_po_0p35", "params": {"gr": false, "len": 1.03}, "ring": "p_ring"},
+    "cap": {"sample": "sky130_fd_pr__model__cap_mim", "params": {"w": 5.0, "l": 5.0}},
+    "rmetal": {"sample": "sky130_fd_pr__res_generic_m1", "params": {"gr": false, "w": 0.28, "len": 0.28}},
+    "riso": {"sample": "sky130_fd_pr__res_iso_pw", "params": {"gr": true, "w": 2.65, "len": 26.5}},
+    "var": {"sample": "sky130_fd_pr__cap_var_lvt", "params": {"gr": false, "w": 2.0, "l": 0.5}},
+    "ndiode": {"sample": "sky130_fd_pr__diode_pw2nd_05v5", "params": {"w": 2.0, "l": 2.0}},
+    "pdiode": {"sample": "sky130_fd_pr__diode_pd2nw_05v5", "params": {"w": 2.0, "l": 2.0}},
+    "rdiff": {"sample": "sky130_fd_pr__res_nd_lvt", "params": {}}
+  },
+  "devices": {
+    "sky130_fd_pr__nfet_01v8": {"class": "nmos", "merge_layers": ["nsdm", "npc"]},
+    "sky130_fd_pr__nfet_01v8_lvt": {"class": "nmos", "merge_layers": ["nsdm", "npc", "lvtn"]},
+    "sky130_fd_pr__nfet_03v3_nvt": {
+      "class": "nmos",
+      "ring": "p_ring_hv",
+      "params": {
+        "bulk": "None",
+        "gate_con_pos": "top",
+        "sd_con_col": 1,
+        "inter_sd_l": 0.5,
+        "con_bet_fin": true,
+        "w": 2.0,
+        "l": 0.5,
+        "nf": 1
+      },
+      "merge_layers": ["nsdm", "npc", "lvtn", "hvi", "hvntm"]
+    },
+    "sky130_fd_pr__nfet_05v0_nvt": {
+      "class": "nmos",
+      "ring": "p_ring_hv",
+      "params": {
+        "bulk": "None",
+        "gate_con_pos": "top",
+        "sd_con_col": 1,
+        "inter_sd_l": 0.5,
+        "con_bet_fin": true,
+        "w": 2.0,
+        "l": 0.9,
+        "nf": 1
+      },
+      "merge_layers": ["nsdm", "npc", "lvtn", "hvi", "hvntm"]
+    },
+    "sky130_fd_pr__nfet_g5v0d10v5": {
+      "class": "nmos",
+      "ring": "p_ring_hv",
+      "params": {
+        "bulk": "None",
+        "gate_con_pos": "top",
+        "sd_con_col": 1,
+        "inter_sd_l": 0.5,
+        "con_bet_fin": true,
+        "w": 2.0,
+        "l": 0.5,
+        "nf": 1
+      },
+      "merge_layers": ["nsdm", "npc", "hvi", "hvntm"]
+    },
+    "sky130_fd_pr__pfet_01v8": {"class": "pmos", "merge_layers": ["psdm", "npc"]},
+    "sky130_fd_pr__pfet_01v8_lvt": {"class": "pmos", "merge_layers": ["psdm", "npc", "lvtn"]},
+    "sky130_fd_pr__pfet_01v8_hvt": {"class": "pmos", "merge_layers": ["psdm", "npc", "hvtp"]},
+    "sky130_fd_pr__pfet_g5v0d10v5": {
+      "class": "pmos",
+      "ring": "n_ring_hv",
+      "params": {
+        "bulk": "None",
+        "gate_con_pos": "top",
+        "sd_con_col": 1,
+        "inter_sd_l": 0.5,
+        "con_bet_fin": true,
+        "w": 2.0,
+        "l": 0.5,
+        "nf": 1
+      },
+      "merge_layers": ["psdm", "npc", "hvi"]
+    },
+    "sky130_fd_pr__cap_var_lvt": {"class": "var", "merge_layers": ["nsdm", "npc"]},
+    "sky130_fd_pr__cap_var_hvt": {"class": "var", "merge_layers": ["nsdm", "npc", "hvtp"]},
+    "sky130_fd_pr__model__cap_mim": {"class": "cap"},
+    "sky130_fd_pr__model__cap_mim_m4": {"class": "cap"},
+    "sky130_fd_pr__diode_pw2nd_05v5": {"class": "ndiode", "merge_layers": ["nsdm", "psdm"]},
+    "sky130_fd_pr__diode_pw2nd_05v5_lvt": {"class": "ndiode", "merge_layers": ["nsdm", "psdm", "lvtn"]},
+    "sky130_fd_pr__diode_pw2nd_05v5_nvt": {"class": "ndiode", "merge_layers": ["nsdm", "psdm", "lvtn", "hvi", "hvntm"]},
+    "sky130_fd_pr__diode_pw2nd_11v0": {"class": "ndiode", "merge_layers": ["nsdm", "psdm", "hvi", "hvntm"]},
+    "sky130_fd_pr__diode_pd2nw_05v5": {"class": "pdiode", "merge_layers": ["nsdm", "psdm"]},
+    "sky130_fd_pr__diode_pd2nw_05v5_lvt": {"class": "pdiode", "merge_layers": ["nsdm", "psdm", "lvtn"]},
+    "sky130_fd_pr__diode_pd2nw_05v5_hvt": {"class": "pdiode", "merge_layers": ["nsdm", "psdm", "hvtp"]},
+    "sky130_fd_pr__diode_pd2nw_11v0": {"class": "pdiode", "merge_layers": ["nsdm", "psdm", "hvi"]},
+    "sky130_fd_pr__res_nd_lvt": {"class": "rdiff"},
+    "sky130_fd_pr__res_nd_hvt": {"class": "rdiff"},
+    "sky130_fd_pr__res_pd_lvt": {"class": "rdiff"},
+    "sky130_fd_pr__res_pd_hvt": {"class": "rdiff"},
+    "sky130_fd_pr__res_generic_l1": {"class": "rmetal", "params": {"gr": false, "w": 0.34, "len": 0.34}},
+    "sky130_fd_pr__res_generic_m1": {"class": "rmetal", "params": {"gr": false, "w": 0.28, "len": 0.28}},
+    "sky130_fd_pr__res_generic_m2": {"class": "rmetal", "params": {"gr": false, "w": 0.28, "len": 0.28}},
+    "sky130_fd_pr__res_generic_m3": {"class": "rmetal", "params": {"gr": false, "w": 0.6, "len": 0.6}},
+    "sky130_fd_pr__res_generic_m4": {"class": "rmetal", "params": {"gr": false, "w": 0.6, "len": 0.6}},
+    "sky130_fd_pr__res_generic_m5": {"class": "rmetal", "params": {"gr": false, "w": 3.2, "len": 3.2}},
+    "sky130_fd_pr__res_generic_po": {"class": "res"},
+    "sky130_fd_pr__res_iso_pw": {"class": "riso", "params": {"gr": true, "w": 2.65, "len": 26.5}, "merge_layers": ["nsdm", "psdm"]},
+    "sky130_fd_pr__res_high_po_0p35": {"class": "res", "merge_layers": ["rpm", "psdm", "npc"]},
+    "sky130_fd_pr__res_high_po_0p69": {"class": "res", "merge_layers": ["rpm", "psdm", "npc"]},
+    "sky130_fd_pr__res_high_po_1p41": {"class": "res", "merge_layers": ["rpm", "psdm", "npc"]},
+    "sky130_fd_pr__res_high_po_2p85": {"class": "res", "merge_layers": ["rpm", "psdm", "npc"]},
+    "sky130_fd_pr__res_high_po_5p73": {"class": "res", "merge_layers": ["rpm", "psdm", "npc"]},
+    "sky130_fd_pr__res_xhigh_po_0p35": {"class": "res", "merge_layers": ["urpm", "psdm", "npc"]},
+    "sky130_fd_pr__res_xhigh_po_0p69": {"class": "res", "merge_layers": ["urpm", "psdm", "npc"]},
+    "sky130_fd_pr__res_xhigh_po_1p41": {"class": "res", "merge_layers": ["urpm", "psdm", "npc"]},
+    "sky130_fd_pr__res_xhigh_po_2p85": {"class": "res", "merge_layers": ["urpm", "psdm", "npc"]},
+    "sky130_fd_pr__res_xhigh_po_5p73": {"class": "res", "merge_layers": ["urpm", "psdm", "npc"]}
+  },
+  "sd_via": {
+    "for_class": ["nmos", "pmos"],
+    "column": "met1",
+    "over": "diff",
+    "cut": "via",
+    "cut_size": "via.1a",
+    "pads": [["met1", "via.4a,via.5a,via1.5a"], ["met2", "m2.4,m2.5"]]
+  },
+  "block_edge": {"layer": "met3", "width": "m3.1"},
+  "structure_gap_range": [0.0, 8.0]
 }

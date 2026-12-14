@@ -1,26 +1,142 @@
 {
   "_about": "ALDA additions for gf180mcuD (plan pce_model_devices.md). A value is a rule ID of pce_tech_gf180mcuD.json ('foundry' group) or {value, source}.",
   "rings": {
-    "_about": "Guard rings drawn by pdk_rings.py. base + per-kind keys. bands: layers drawn as the ring band (tap first); cuts: via layers stacked in one row; cut_size/cut_space: largest wins; band_width: min widths of the bands; cut_enclosure: band over cut across the band (minOppExtension: the smaller value); implant: [layer, enclosure of the tap]; fills: [layer, enclosure of the tap] drawn solid over opening and ring.",
+    "_about": "Guard rings drawn by pdk_rings.py. base + per-kind keys. bands: layers drawn as the ring band (tap first); cuts: via layers stacked in one row; cut_size/cut_space: largest wins; band_width: min widths of the bands; cut_enclosure: band over cut across the band (minOppExtension: the smaller value); implant: [layer, enclosure of the tap]; fills: [layer, enclosure of the tap] drawn solid over opening and ring. sample: the model drawn in the ring wherever the ring is measured (default: the sample of the first class with this ring).",
     "base": {
       "bands": ["COMP", "Metal1"],
       "cuts": ["Contact"],
       "cut_size": ["CO.1"],
       "cut_space": ["CO.2a"],
       "band_width": ["DF.1a_LV", "M1.1"],
-      "cut_enclosure": [{"value": 0.07, "source": "CO.4 COMP overlap of contact, DRC deck rule_decks/contact.rb"}, "CO.6,CO.6a"],
+      "cut_enclosure": [
+        {"value": 0.07, "source": "CO.4 COMP overlap of contact, DRC deck rule_decks/contact.rb"},
+        "CO.6,CO.6a"
+      ],
       "fills": []
     },
     "kinds": {
       "p_ring": {"implant": ["Pplus", {"value": 0.16, "source": "pp_enc_cmp, klayout_api_cells/draw_fet.py"}]},
-      "n_ring": {"implant": ["Nplus", {"value": 0.16, "source": "np_enc_cmp, klayout_api_cells/draw_fet.py"}],
-                 "fills": [["Nwell", "DF.4d_LV"]]},
-      "p_ring_mv": {"implant": ["Pplus", {"value": 0.16, "source": "pp_enc_cmp, klayout_api_cells/draw_fet.py"}],
-                    "band_width": ["DF.1a_MV", "M1.1"],
-                    "fills": [["Dualgate", {"value": 0.24, "source": "DV.6 Dualgate enclose COMP, DRC deck rule_decks/dualgate.rb"}]]},
-      "n_ring_mv": {"implant": ["Nplus", {"value": 0.16, "source": "np_enc_cmp, klayout_api_cells/draw_fet.py"}],
-                    "band_width": ["DF.1a_MV", "M1.1"],
-                    "fills": [["Nwell", "DF.4d_MV"], ["Dualgate", {"value": 0.24, "source": "DV.6 Dualgate enclose COMP, DRC deck rule_decks/dualgate.rb"}]]}
+      "n_ring": {
+        "implant": ["Nplus", {"value": 0.16, "source": "np_enc_cmp, klayout_api_cells/draw_fet.py"}],
+        "fills": [["Nwell", "DF.4d_LV"]]
+      },
+      "p_ring_mv": {
+        "implant": ["Pplus", {"value": 0.16, "source": "pp_enc_cmp, klayout_api_cells/draw_fet.py"}],
+        "band_width": ["DF.1a_MV", "M1.1"],
+        "fills": [
+          [
+            "Dualgate",
+            {"value": 0.24, "source": "DV.6 Dualgate enclose COMP, DRC deck rule_decks/dualgate.rb"}
+          ]
+        ],
+        "sample": "nfet_06v0"
+      },
+      "n_ring_mv": {
+        "implant": ["Nplus", {"value": 0.16, "source": "np_enc_cmp, klayout_api_cells/draw_fet.py"}],
+        "band_width": ["DF.1a_MV", "M1.1"],
+        "fills": [
+          ["Nwell", "DF.4d_MV"],
+          [
+            "Dualgate",
+            {"value": 0.24, "source": "DV.6 Dualgate enclose COMP, DRC deck rule_decks/dualgate.rb"}
+          ]
+        ],
+        "sample": "pfet_06v0"
+      }
     }
-  }
+  },
+  "_about_classes": "Per class: sample = the model drawn wherever the class is measured (baseline, structures), params = its pCell layout params at the sample size (also applied to every model of the class without own params), ring = the ring kind of the class (a device's own ring wins).",
+  "_about_devices": "Per device: class, optional ring and params (own sample size), merge_layers = implant/marker layers drawn as one rectangle over a row of copies (x copy gap).",
+  "_about_sd_via": "Via on every S/D column (column layer over the over layer) for the x_routed copy gap: one cut of cut_size, each pad = cut + its enclosure (the smaller value across x, the larger along y).",
+  "_about_block_edge": "Wire along the outer edge of a ringed structure for block_gap (routed blocks have pins up to the edge).",
+  "classes": {
+    "nmos": {"sample": "nfet_03v3", "params": {"w": 2.0, "l": 0.5, "bulk": "None"}, "ring": "p_ring"},
+    "pmos": {"sample": "pfet_03v3", "params": {"w": 2.0, "l": 0.5, "bulk": "None"}, "ring": "n_ring"},
+    "res": {"sample": "ppolyf_u", "params": {}, "ring": "p_ring"},
+    "nvt": {"sample": "nfet_06v0_nvt", "params": {}},
+    "npn": {"sample": "npn_10p00x10p00", "params": {}},
+    "pnp": {"sample": "pnp_10p00x10p00", "params": {}},
+    "ndiode": {"sample": "diode_nd2ps_03v3", "params": {}},
+    "pdiode": {"sample": "diode_pd2nw_03v3", "params": {}},
+    "nwdiode": {"sample": "diode_nw2ps_03v3", "params": {}},
+    "pwdiode": {"sample": "diode_pw2dw_03v3", "params": {}},
+    "dwdiode": {"sample": "diode_dw2ps_03v3", "params": {}},
+    "scdiode": {"sample": "sc_diode", "params": {}},
+    "ncap": {"sample": "cap_nmos_03v3", "params": {}},
+    "pcap": {"sample": "cap_pmos_03v3", "params": {}},
+    "ncap_b": {"sample": "cap_nmos_03v3_b", "params": {}},
+    "pcap_b": {"sample": "cap_pmos_03v3_b", "params": {}},
+    "cap": {"sample": "cap_mim_2f0_m4m5_noshield", "params": {}},
+    "rdiff_n": {"sample": "nplus_s", "params": {}},
+    "rdiff_p": {"sample": "pplus_s", "params": {}},
+    "rwell": {"sample": "nwell", "params": {}},
+    "rpwell": {"sample": "pwell_resistor", "params": {}},
+    "rmetal": {"sample": "rm1", "params": {}},
+    "efuse": {"sample": "efuse", "params": {}}
+  },
+  "devices": {
+    "nfet_03v3": {"class": "nmos", "ring": "p_ring", "merge_layers": ["Nplus"]},
+    "nfet_05v0": {"class": "nmos", "ring": "p_ring_mv", "params": {"l": 0.6}, "merge_layers": ["Dualgate", "Nplus"]},
+    "nfet_06v0": {"class": "nmos", "ring": "p_ring_mv", "params": {"l": 0.7}, "merge_layers": ["Dualgate", "Nplus"]},
+    "pfet_03v3": {"class": "pmos", "ring": "n_ring", "merge_layers": ["Pplus"]},
+    "pfet_05v0": {"class": "pmos", "ring": "n_ring_mv", "merge_layers": ["Dualgate", "Pplus"]},
+    "pfet_06v0": {"class": "pmos", "ring": "n_ring_mv", "params": {"l": 0.55}, "merge_layers": ["Dualgate", "Pplus"]},
+    "ppolyf_u": {"class": "res", "merge_layers": ["Pplus", "RES_MK", "SAB"]},
+    "ppolyf_s": {"class": "res", "merge_layers": ["Pplus", "RES_MK"]},
+    "npolyf_u": {"class": "res"},
+    "npolyf_s": {"class": "res"},
+    "ppolyf_u_1k": {"class": "res", "merge_layers": ["Pplus", "RES_MK", "Resistor", "SAB"]},
+    "ppolyf_u_1k_6p0": {"class": "res", "ring": "p_ring_mv", "merge_layers": ["Dualgate", "Pplus", "RES_MK", "Resistor", "SAB"]},
+    "nfet_06v0_nvt": {"class": "nvt"},
+    "npn_10p00x10p00": {"class": "npn"},
+    "npn_05p00x05p00": {"class": "npn"},
+    "npn_00p54x16p00": {"class": "npn"},
+    "npn_00p54x08p00": {"class": "npn"},
+    "npn_00p54x04p00": {"class": "npn"},
+    "npn_00p54x02p00": {"class": "npn"},
+    "pnp_10p00x10p00": {"class": "pnp"},
+    "pnp_05p00x05p00": {"class": "pnp"},
+    "pnp_10p00x00p42": {"class": "pnp"},
+    "pnp_05p00x00p42": {"class": "pnp"},
+    "diode_nd2ps_03v3": {"class": "ndiode"},
+    "diode_nd2ps_06v0": {"class": "ndiode"},
+    "diode_pd2nw_03v3": {"class": "pdiode"},
+    "diode_pd2nw_06v0": {"class": "pdiode"},
+    "diode_nw2ps_03v3": {"class": "nwdiode"},
+    "diode_nw2ps_06v0": {"class": "nwdiode"},
+    "diode_pw2dw_03v3": {"class": "pwdiode"},
+    "diode_pw2dw_06v0": {"class": "pwdiode"},
+    "diode_dw2ps_03v3": {"class": "dwdiode"},
+    "diode_dw2ps_06v0": {"class": "dwdiode"},
+    "sc_diode": {"class": "scdiode"},
+    "cap_nmos_03v3": {"class": "ncap"},
+    "cap_nmos_06v0": {"class": "ncap"},
+    "cap_pmos_03v3": {"class": "pcap"},
+    "cap_pmos_06v0": {"class": "pcap"},
+    "cap_nmos_03v3_b": {"class": "ncap_b"},
+    "cap_nmos_06v0_b": {"class": "ncap_b"},
+    "cap_pmos_03v3_b": {"class": "pcap_b"},
+    "cap_pmos_06v0_b": {"class": "pcap_b"},
+    "cap_mim_2f0_m4m5_noshield": {"class": "cap"},
+    "nplus_s": {"class": "rdiff_n"},
+    "nplus_u": {"class": "rdiff_n"},
+    "pplus_s": {"class": "rdiff_p"},
+    "pplus_u": {"class": "rdiff_p"},
+    "nwell": {"class": "rwell"},
+    "pwell_resistor": {"class": "rpwell"},
+    "rm1": {"class": "rmetal"},
+    "rm2": {"class": "rmetal"},
+    "rm3": {"class": "rmetal"},
+    "efuse": {"class": "efuse"}
+  },
+  "sd_via": {
+    "for_class": ["nmos", "pmos"],
+    "column": "Metal1",
+    "over": "COMP",
+    "cut": "Via1",
+    "cut_size": "V1.1",
+    "pads": [["Metal1", "V1.3a,V1.3c"], ["Metal2", "V1.4a,V1.4b"]]
+  },
+  "block_edge": {"layer": "Metal3", "width": "M3.1"},
+  "structure_gap_range": [0.0, 6.0]
 }
