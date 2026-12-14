@@ -26,6 +26,30 @@
       }
     }
   },
+  "frames": {
+    "_about": "Deep n-well frames drawn by pdk_rings.draw_frame around the wells of isolated NMOS (parts in rings of kind `around`). tap: the frame's tap ring (rings.base + these keys). hole: well edge outside the around ring's tap (hole = this - that ring's implant enclosure). gap_in: hole edge to the tap opening, at least each; deep_over_hole: the deep well over the hole edge, at least. deep: [layer, enclosure of the tap]. holed: [layer, enclosure of the tap], solid minus the holes; in_holes: layers drawn over the holes. outer: [ring kind, space to the deep well]: a guard ring around it. wall: well to well inside one frame.",
+    "dnw_frame": {
+      "around": "p_ring",
+      "tap": {"implant": ["nsdm", "n/psdm.5b"]},
+      "hole": "difftap.11",
+      "gap_in": ["difftap.10"],
+      "deep_over_hole": "nwell.6",
+      "deep": [
+        "dnwell",
+        {
+          "value": 0.2,
+          "source": "nwell.6 1.03 = 0.2 + grw 0.23 + 0.6 with nwell.5 0.4 = 0.6 - 0.2 (nwell as wide outside the tap as inside)"
+        }
+      ],
+      "holed": [["nwell", {"value": 0.6, "source": "dnwell 0.2 + nwell.5 0.4"}]],
+      "in_holes": [],
+      "outer": null,
+      "wall": {
+        "value": 0.85,
+        "source": "nwell.1 0.84 + 0.01: magic's GDS input closes p-well gaps up to 0.84 (measured 2026-11-22)"
+      }
+    }
+  },
   "_about_classes": "Per class: sample = the model drawn wherever the class is measured (baseline, structures), params = its pCell layout params at the sample size (also applied to every model of the class without own params), ring = the ring kind of the class (a device's own ring wins).",
   "_about_devices": "Per device: class, device_group (LV, HV or passive), optional ring and params (own sample size), merge_layers = implant/marker layers drawn as one rectangle over a row of copies (x copy gap).",
   "_about_sd_via": "Via on every S/D column (column layer over the over layer) for the x_routed copy gap: one cut of cut_size, each pad = cut + its enclosure (the smaller value across x, the larger along y).",
@@ -188,6 +212,6 @@
   },
   "block_edge": {"layer": "met3", "width": "m3.1"},
   "structure_gap_range": [0.0, 8.0],
-  "_about_structure_gap_min": "Hand floors for rules no checker has right, applied to structure_gap and block_gap (from characterize.json): hvi.5 0.70 for p_ring_hv against n_ring, riso, var; dnw_frame waits for its frame (phase 3b-2).",
-  "structure_gap_min": {"n_ring|p_ring_hv": 0.7, "p_ring_hv|riso": 0.7, "p_ring_hv|var": 0.7}
+  "_about_structure_gap_min": "Hand floors for rules no checker has right, applied to structure_gap and block_gap (from characterize.json): hvi.5 0.70 for p_ring_hv against n_ring, riso, var and dnw_frame.",
+  "structure_gap_min": {"n_ring|p_ring_hv": 0.7, "p_ring_hv|riso": 0.7, "p_ring_hv|var": 0.7, "dnw_frame|p_ring_hv": 0.7}
 }

@@ -553,14 +553,20 @@ def compose_wells(pdk: dict, parts: list, rows: list, frame: tuple | None = None
     Slots, rings and routing of the parts are moved into the composite's frame and
     tagged with their part index.
     frame = (ring name, net): all parts share one deep n-well: they sit apart by its n-well
-    wall, the frame is the last ring (holes = the parts' p-wells) with power pins of its net."""
+    wall, the frame is the last ring (holes = the parts' p-wells) with power pins of its net.
+    A frame of lib/pdk_model gives hole, margin (hole edge to frame edge) and inset (frame edge to
+    the tap opening) itself; a pdk.json frame has them from tap_to_well and tap_inside."""
     sg, grid = pdk["structure_gap"], pdk["grid"]
     hole = band = 0.0
     if frame:
         fr = pdk["guard_rings"][frame[0]]
         spec = fr["frame"]
-        hole = pcell.snap(spec["tap_to_well"] - pdk["guard_rings"][spec["around"]]["tap_inset"], grid)
-        band = round(2 * spec["tap_inside"] + fr["grw_min"], _ROUND)
+        if "margin" in spec:
+            hole, band, inset = spec["hole"], spec["margin"], spec["inset"]
+        else:
+            hole = pcell.snap(spec["tap_to_well"] - pdk["guard_rings"][spec["around"]]["tap_inset"], grid)
+            band = round(2 * spec["tap_inside"] + fr["grw_min"], _ROUND)
+            inset = round(band - spec["tap_inside"], _ROUND)
 
     def gap(a: int, b: int) -> float:
         if frame:
@@ -600,7 +606,7 @@ def compose_wells(pdk: dict, parts: list, rows: list, frame: tuple | None = None
                 merged.setdefault(key, []).extend(items)
             merged.setdefault("rules", v["routing"]["rules"])
     if frame:
-        a = round(band - spec["tap_inside"], _ROUND)       # opening of the tap ring
+        a = inset                                           # opening of the tap ring
         rings.append({"ring": frame[0], "tie": frame[1], "part": len(parts), "grw": fr["grw_min"],
                       "in_w": round(width - 2 * a, _ROUND), "in_l": round(y0 - 2 * a, _ROUND),
                       "opening": {"x_min": a, "y_min": a, "x_max": round(width - a, _ROUND), "y_max": round(y0 - a, _ROUND)},

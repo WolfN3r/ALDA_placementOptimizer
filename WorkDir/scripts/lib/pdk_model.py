@@ -9,6 +9,8 @@ load(pdk) -> {"pdk", "grid", "devices", "guard_rings", "structure_gap", "block_g
   devices[m]: class, device_group, ring, merge_layers ([layer, datatype]), clearance + gap (ringed)
   guard_rings[kind]: generator "pdk_rings", grw_min, tap_inset (implant enclosure of the tap),
       fill [{name, layer, enclosure}], footprint (tap band + implant, linear in IW, IL, GRW), for_class
+  guard_rings[frame] (deep n-well frames): generator "pdk_rings", grw_min, frame {around, hole,
+      margin, inset, wall} (pdk_rings.frame_spec; read by structure_placer.compose_wells)
   structure_gap / block_gap: the scans, "min" raised to the hand floor (structure_gap_min, "floor")
 """
 from __future__ import annotations
@@ -45,6 +47,12 @@ def _ring(pdk: str, kind: str, classes: dict) -> dict:
             "for_class": [c for c, v in classes.items() if v.get("ring") == kind]}
 
 
+def _frame(pdk: str, kind: str) -> dict:
+    s = pdk_rings.frame_spec(pdk, kind)
+    return {"generator": "pdk_rings", "grw_min": s["grw"], "for_class": [],
+            "frame": {k: s[k] for k in ("around", "hole", "margin", "inset", "wall")}}
+
+
 def _floored(scans: dict, floors: dict) -> dict:
     by_pair = {frozenset(k.split("|")): v for k, v in floors.items()}
     out = {}
@@ -67,7 +75,8 @@ def load(pdk: str) -> dict:
                       **gaps["devices"].get(m, {})}
     floors = alda["structure_gap_min"]
     return {"pdk": pdk, "grid": pdk_gaps._grid(pdk), "devices": devices,
-            "guard_rings": {k: _ring(pdk, k, alda["classes"]) for k in pdk_rings.kinds(pdk)},
+            "guard_rings": {**{k: _ring(pdk, k, alda["classes"]) for k in pdk_rings.kinds(pdk)},
+                            **{k: _frame(pdk, k) for k in pdk_rings.frames(pdk)}},
             "structure_gap": _floored(gaps["structure_gap"], floors),
             "block_gap": _floored(gaps["block_gap"], floors),
             "intrinsic_violations": gaps["intrinsic"]}

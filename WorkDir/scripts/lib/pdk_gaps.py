@@ -134,9 +134,11 @@ def _ring_sample(pdk: str, ring: str) -> str:
 
 
 def structures(pdk: str) -> list:
-    """Ring kinds (their sample inside), then the classes without a ring."""
+    """Ring kinds (their sample inside), the deep n-well frames, then the classes without a ring. A pair
+    is measured in this order, left to right (a gap may differ by side: the sky130 MIM cap's plate is
+    1.14 from a ring on its left, capm.2b_a, but far from its right edge)."""
     a = _alda(pdk)
-    return pdk_rings.kinds(pdk) + [c for c, v in a["classes"].items() if not v.get("ring")]
+    return pdk_rings.kinds(pdk) + pdk_rings.frames(pdk) + [c for c, v in a["classes"].items() if not v.get("ring")]
 
 
 # --- fixtures -----------------------------------------------------------------------------------
@@ -251,21 +253,56 @@ def pair_fixture(pdk: str, model: str, axis: str, oa: str, ob: str, gap: float) 
     return fx.ly, fx.top
 
 
+def _frame(pdk: str, kind: str, n: int) -> _Fx:
+    """n structures of the frame's `around` ring side by side in one frame, as compose_wells sets them."""
+    s = pdk_rings.frame_spec(pdk, kind)
+    src, models = _structure(pdk, s["around"], False)
+    fx = _Fx()
+    fx.models |= models
+    step = s["wall"] + 2 * s["hole"]
+    parts = []
+    for _ in range(n):
+        parts.append(fx.place(src, parts[-1].right + step if parts else 0.0, 0.0))
+    _frame_around(fx, pdk, kind, parts)
+    return fx
+
+
+def _frame_around(fx: _Fx, pdk: str, kind: str, parts: list) -> None:
+    """The frame around part boxes (one row, placed as compose_wells places them)."""
+    s = pdk_rings.frame_spec(pdk, kind)
+    h, e = s["hole"], s["margin"] + s["hole"] - s["inset"]
+    b = parts[0] + parts[-1]
+    pdk_rings.draw_frame(pdk, kind, (b.left - e, b.bottom - e, b.right + e, b.top + e),
+                         [(p.left - h, p.bottom - h, p.right + h, p.top + h) for p in parts], fx.ly, fx.top, s["grw"])
+
+
+def _frame_of(pdk: str, ring: str) -> str | None:
+    return next((f for f in pdk_rings.frames(pdk) if pdk_rings.frame_spec(pdk, f)["around"] == ring), None)
+
+
+def frame_fixture(pdk: str, kind: str, n: int) -> tuple:
+    fx = _frame(pdk, kind, n)
+    return fx.ly, fx.top
+
+
 @functools.cache
 def _structure(pdk: str, name: str, edge: bool) -> tuple:
-    """((layout, cell), models inside): a class sample in its ring at its clearances, or bare."""
+    """((layout, cell), models inside): a class sample in its ring at its clearances, a frame around
+    one such ring, or a bare sample."""
     fx = _Fx()
-    if name in pdk_rings.kinds(pdk):
+    if name in pdk_rings.frames(pdk):
+        fx = _frame(pdk, name, 1)
+    elif name in pdk_rings.kinds(pdk):
         model = _ring_sample(pdk, name)
         b = fx.device(pdk, model, 0.0, 0.0)
         _ring(fx, pdk, name, b, _clearance_mins(pdk, model))
-        if edge:
-            e = _alda(pdk)["block_edge"]
-            w = _rule(pdk, e["width"])
-            bb = fx.top.dbbox()
-            fx.shapes(pdk, e["layer"]).insert(pya.Region(bb.to_itype(DBU)) - pya.Region(bb.enlarged(-w, -w).to_itype(DBU)))
     else:
         fx.device(pdk, _alda(pdk)["classes"][name]["sample"], 0.0, 0.0)
+    if edge and (name in pdk_rings.kinds(pdk) or name in pdk_rings.frames(pdk)):
+        e = _alda(pdk)["block_edge"]
+        w = _rule(pdk, e["width"])
+        bb = fx.top.dbbox()
+        fx.shapes(pdk, e["layer"]).insert(pya.Region(bb.to_itype(DBU)) - pya.Region(bb.enlarged(-w, -w).to_itype(DBU)))
     return (fx.ly, fx.top), frozenset(fx.models)
 
 
@@ -304,18 +341,32 @@ def structure_gap(pdk: str, a: tuple, b: tuple, lo: float, hi: float, ignore: fr
 
 
 def clearance(pdk: str, kind: str, dev: tuple, side: str, lo: float, hi: float,
-              ignore: frozenset = frozenset()) -> dict:
+              ignore: frozenset = frozenset(), frame: str | None = None) -> dict:
+    """frame: the ring sits in this deep n-well frame (rules inside a deep n-well differ, gf180 NP.3bi)."""
     def check(v):
         fx = _Fx()
         _ring(fx, pdk, kind, fx.place(dev, 0.0, 0.0), {**_generous(), side: v})
+        if frame:
+            _frame_around(fx, pdk, frame, [fx.top.dbbox()])
         return _hits(pdk, fx.ly, fx.top, ignore)
     return scan(lo, hi, check, _grid(pdk))
 
 
 @functools.cache
 def _clearance_scans(pdk: str, model: str) -> dict:
-    return {s: clearance(pdk, ring_of(pdk, model), device(pdk, model), s, *RANGE_CLEARANCE, intrinsic(pdk, model))
-            for s in SIDES}
+    """Per side; an NMOS whose ring a deep n-well frame goes around is scanned in that frame too and
+    keeps the larger minimum (user 2026-12-14: one clearance for both)."""
+    ring = ring_of(pdk, model)
+    frame = _frame_of(pdk, ring) if _alda(pdk)["devices"][model]["class"] == "nmos" else None
+    out = {}
+    for s in SIDES:
+        r = clearance(pdk, ring, device(pdk, model), s, *RANGE_CLEARANCE, intrinsic(pdk, model))
+        if frame and "min" in r:
+            f = clearance(pdk, ring, device(pdk, model), s, *RANGE_CLEARANCE, intrinsic(pdk, model), frame)
+            if "min" not in f or f["min"] > r["min"]:
+                r = {**f, "framed": frame}
+        out[s] = r
+    return out
 
 
 def _clearance_mins(pdk: str, model: str) -> dict:
@@ -357,7 +408,7 @@ def characterize(pdk: str) -> dict:
 
     lo, hi = a["structure_gap_range"]
     names = structures(pdk)
-    rings = set(pdk_rings.kinds(pdk))
+    rings = set(pdk_rings.kinds(pdk)) | set(pdk_rings.frames(pdk))
     for sa, sb in itertools.combinations_with_replacement(names, 2):
         for sec, edge in (("structure_gap", False), ("block_gap", True)):
             if edge and not ({sa, sb} & rings):

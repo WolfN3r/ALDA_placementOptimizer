@@ -67,6 +67,9 @@ KNOWN: dict = {
     "block_gap/n_ring|p_ring_hv": "hvi.5 hand floor 0.70",
     "block_gap/p_ring_hv|riso": "hvi.5 hand floor 0.70",
     "block_gap/p_ring_hv|var": "hvi.5 hand floor 0.70",
+    # approved 2026-12-14 (phase 3b-2: frames scanned): the same hvi.5 hand floor
+    "structure_gap/p_ring_hv|dnw_frame": "hvi.5 hand floor 0.70",
+    "block_gap/p_ring_hv|dnw_frame": "hvi.5 hand floor 0.70",
 }
 
 

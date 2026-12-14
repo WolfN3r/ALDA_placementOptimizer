@@ -48,7 +48,6 @@ _CAP_RATIOS = (1 / 3, 1 / 2, 2 / 3, 1.0, 3 / 2, 2.0, 3.0)
 _PASSIVE_CLASSES = frozenset({"res", "cap"})
 _MOS_CLASSES = frozenset({"nmos", "pmos"})
 # NMOS sit in the common p-substrate: a bulk on any other net needs a deep n-well
-_DNW_RING = "dnw_frame"
 _GROUND_ALIASES = frozenset(a for a in POWER_ALIASES if "vdd" not in a and "vcc" not in a)
 _CC_TOPOLOGIES = frozenset({"diff_pair", "cross_coupled"})   # gates inward, common centroid first
 _COPY_ROW_NETS = 3          # gate + source + drain wires in the channel between copy rows
@@ -471,10 +470,11 @@ def deep_n_well_net(devices: list, top_ports: list, pdk: dict) -> str | None:
     iso = [d for d in devices if _isolated(d)]
     if not iso:
         return None
-    around = pdk["guard_rings"][_DNW_RING]["frame"]["around"]
-    other = [d["inst"] for d in iso if pdk["devices"][d["pdk_type"]]["ring"] != around]
+    around = {r["frame"]["around"] for r in pdk["guard_rings"].values() if "frame" in r}
+    other = [d["inst"] for d in iso if pdk["devices"][d["pdk_type"]]["ring"] not in around]
     if other:
-        raise ValueError(f"NMOS with bulk off ground in a deep n-well: only {around} devices, not {', '.join(other)}")
+        raise ValueError(f"NMOS with bulk off ground in a deep n-well: only {', '.join(sorted(around))} devices, "
+                         f"not {', '.join(other)}")
     nets = {n for d in devices for n in d["terminals"].values() if n} | set(top_ports)
     supplies = sorted(n for n in nets if n.lower() in POWER_ALIASES - _GROUND_ALIASES)
     if len(supplies) != 1:
@@ -482,16 +482,23 @@ def deep_n_well_net(devices: list, top_ports: list, pdk: dict) -> str | None:
     return supplies[0]
 
 
+def _frame_of(pdk: dict, ring: str) -> str:
+    """The deep n-well frame around wells of this ring kind."""
+    return next(k for k, r in pdk["guard_rings"].items() if r.get("frame", {}).get("around") == ring)
+
+
 def _framed(pdk: dict, variants: list, dnw_net: str) -> list:
     """Every single-ring variant in its own deep n-well."""
-    out = [structure_placer.compose_wells(pdk, [v], [[0]], (_DNW_RING, dnw_net)) for v in variants]
+    out = [structure_placer.compose_wells(pdk, [v], [[0]], (_frame_of(pdk, v["guard_ring"]["ring"]), dnw_net))
+           for v in variants]
     for i, v in enumerate(out):
         v["is_used"] = i == 0
     return out
 
 
 def _frame_group(g: dict, by_id: dict) -> None:
-    g["spacing_key"] = f"{by_id[g['block_ids'][0]]['spacing_key'].split(':')[0]}:{_DNW_RING}"
+    frame = g["matching_variants"][0]["guard_rings"][-1]["ring"]      # compose_wells: the frame is last
+    g["spacing_key"] = f"{by_id[g['block_ids'][0]]['spacing_key'].split(':')[0]}:{frame}"
 
 
 def _well_structures(pdk: dict, wells: list, by_id: dict, kind: str, ar: tuple, top_ports: list,
@@ -521,7 +528,8 @@ def _well_structures(pdk: dict, wells: list, by_id: dict, kind: str, ar: tuple, 
     for rows in arrangements:
         rows = [r for r in rows if r]
         if all(rows != v["arrangement"] for v in variants):
-            variants.append(dict(structure_placer.compose_wells(pdk, parts, rows, (_DNW_RING, dnw_net) if dnw_net else None),
+            variants.append(dict(structure_placer.compose_wells(
+                pdk, parts, rows, (_frame_of(pdk, parts[0]["guard_ring"]["ring"]), dnw_net) if dnw_net else None),
                                  arrangement=rows))
     for i, v in enumerate(variants):
         v["is_used"] = i == 0

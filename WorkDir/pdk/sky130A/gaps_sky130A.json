@@ -381,6 +381,18 @@
     "hvdifftap.20"
    ]
   },
+  "p_ring|dnw_frame": {
+   "min": 0.005,
+   "pass_intervals": [
+    [
+     0.005,
+     8.0
+    ]
+   ],
+   "limited_by": [
+    "difftap.11"
+   ]
+  },
   "p_ring|cap": {
    "min": 0.0,
    "pass_intervals": [
@@ -500,6 +512,22 @@
     "nwell.2a"
    ]
   },
+  "n_ring|dnw_frame": {
+   "min": 1.27,
+   "pass_intervals": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.27,
+     8.0
+    ]
+   ],
+   "limited_by": [
+    "nwell.2a"
+   ]
+  },
   "n_ring|cap": {
    "min": 0.0,
    "pass_intervals": [
@@ -608,6 +636,16 @@
     "hvi.2a"
    ]
   },
+  "p_ring_hv|dnw_frame": {
+   "min": 0.0,
+   "pass_intervals": [
+    [
+     0.0,
+     8.0
+    ]
+   ],
+   "limited_by": []
+  },
   "p_ring_hv|cap": {
    "min": 0.0,
    "pass_intervals": [
@@ -688,6 +726,22 @@
    ]
   },
   "n_ring_hv|n_ring_hv": {
+   "min": 1.27,
+   "pass_intervals": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.27,
+     8.0
+    ]
+   ],
+   "limited_by": [
+    "nwell.2a"
+   ]
+  },
+  "n_ring_hv|dnw_frame": {
    "min": 1.27,
    "pass_intervals": [
     [
@@ -785,6 +839,102 @@
    ],
    "limited_by": [
     "hvdifftap.20"
+   ]
+  },
+  "dnw_frame|dnw_frame": {
+   "min": 5.5,
+   "pass_intervals": [
+    [
+     5.5,
+     8.0
+    ]
+   ],
+   "limited_by": [
+    "dnwell.2"
+   ]
+  },
+  "dnw_frame|cap": {
+   "min": 0.0,
+   "pass_intervals": [
+    [
+     0.0,
+     8.0
+    ]
+   ],
+   "limited_by": []
+  },
+  "dnw_frame|rmetal": {
+   "min": 0.0,
+   "pass_intervals": [
+    [
+     0.0,
+     8.0
+    ]
+   ],
+   "limited_by": []
+  },
+  "dnw_frame|riso": {
+   "min": 5.5,
+   "pass_intervals": [
+    [
+     5.5,
+     8.0
+    ]
+   ],
+   "limited_by": [
+    "dnwell.2"
+   ]
+  },
+  "dnw_frame|var": {
+   "min": 1.27,
+   "pass_intervals": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.27,
+     8.0
+    ]
+   ],
+   "limited_by": [
+    "nwell.2a"
+   ]
+  },
+  "dnw_frame|ndiode": {
+   "min": 0.005,
+   "pass_intervals": [
+    [
+     0.005,
+     8.0
+    ]
+   ],
+   "limited_by": [
+    "difftap.11"
+   ]
+  },
+  "dnw_frame|pdiode": {
+   "min": 0.605,
+   "pass_intervals": [
+    [
+     0.605,
+     8.0
+    ]
+   ],
+   "limited_by": [
+    "nwell.2a"
+   ]
+  },
+  "dnw_frame|rdiff": {
+   "min": 0.005,
+   "pass_intervals": [
+    [
+     0.005,
+     8.0
+    ]
+   ],
+   "limited_by": [
+    "difftap.11"
    ]
   },
   "cap|cap": {
@@ -1171,6 +1321,18 @@
     "hvdifftap.20"
    ]
   },
+  "p_ring|dnw_frame": {
+   "min": 0.3,
+   "pass_intervals": [
+    [
+     0.3,
+     8.0
+    ]
+   ],
+   "limited_by": [
+    "m3.2,m3.3cd,m3.3ab"
+   ]
+  },
   "p_ring|cap": {
    "min": 1.14,
    "pass_intervals": [
@@ -1302,6 +1464,22 @@
     "nwell.2a"
    ]
   },
+  "n_ring|dnw_frame": {
+   "min": 1.27,
+   "pass_intervals": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.27,
+     8.0
+    ]
+   ],
+   "limited_by": [
+    "nwell.2a"
+   ]
+  },
   "n_ring|cap": {
    "min": 1.14,
    "pass_intervals": [
@@ -1416,6 +1594,22 @@
     "hvi.2a"
    ]
   },
+  "p_ring_hv|dnw_frame": {
+   "min": 0.3,
+   "pass_intervals": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.3,
+     8.0
+    ]
+   ],
+   "limited_by": [
+    "m3.2,m3.3cd,m3.3ab"
+   ]
+  },
   "p_ring_hv|cap": {
    "min": 1.14,
    "pass_intervals": [
@@ -1502,6 +1696,22 @@
    ]
   },
   "n_ring_hv|n_ring_hv": {
+   "min": 1.27,
+   "pass_intervals": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.27,
+     8.0
+    ]
+   ],
+   "limited_by": [
+    "nwell.2a"
+   ]
+  },
+  "n_ring_hv|dnw_frame": {
    "min": 1.27,
    "pass_intervals": [
     [
@@ -1605,6 +1815,108 @@
    ],
    "limited_by": [
     "hvdifftap.20"
+   ]
+  },
+  "dnw_frame|dnw_frame": {
+   "min": 5.5,
+   "pass_intervals": [
+    [
+     5.5,
+     8.0
+    ]
+   ],
+   "limited_by": [
+    "dnwell.2"
+   ]
+  },
+  "dnw_frame|cap": {
+   "min": 1.14,
+   "pass_intervals": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.14,
+     8.0
+    ]
+   ],
+   "limited_by": [
+    "capm.2b_a"
+   ]
+  },
+  "dnw_frame|rmetal": {
+   "min": 0.0,
+   "pass_intervals": [
+    [
+     0.0,
+     8.0
+    ]
+   ],
+   "limited_by": []
+  },
+  "dnw_frame|riso": {
+   "min": 5.5,
+   "pass_intervals": [
+    [
+     5.5,
+     8.0
+    ]
+   ],
+   "limited_by": [
+    "dnwell.2"
+   ]
+  },
+  "dnw_frame|var": {
+   "min": 1.27,
+   "pass_intervals": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.27,
+     8.0
+    ]
+   ],
+   "limited_by": [
+    "nwell.2a"
+   ]
+  },
+  "dnw_frame|ndiode": {
+   "min": 0.005,
+   "pass_intervals": [
+    [
+     0.005,
+     8.0
+    ]
+   ],
+   "limited_by": [
+    "difftap.11"
+   ]
+  },
+  "dnw_frame|pdiode": {
+   "min": 0.605,
+   "pass_intervals": [
+    [
+     0.605,
+     8.0
+    ]
+   ],
+   "limited_by": [
+    "nwell.2a"
+   ]
+  },
+  "dnw_frame|rdiff": {
+   "min": 0.005,
+   "pass_intervals": [
+    [
+     0.005,
+     8.0
+    ]
+   ],
+   "limited_by": [
+    "difftap.11"
    ]
   }
  },

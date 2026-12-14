@@ -213,14 +213,19 @@ def row_key(slot: dict) -> tuple:
 
 
 def draw_ring(ly, cell, cells: _Cells | None, pdk: dict, ring: dict):
-    """One guard ring of a variant (structure_placer's ring record) into cell. A ring of a pCell-model
-    PDK (generator "pdk_rings", lib/pdk_model) is drawn by lib/pdk_rings into a cell of its own,
+    """One guard ring of a variant (structure_placer's ring record) into cell. A ring or deep n-well
+    frame of a pCell-model PDK (generator "pdk_rings", lib/pdk_model) is drawn by lib/pdk_rings into a cell of its own,
     placed with properties ring and grw; else the PDK's ring PCell plus its fills."""
     r = pdk["guard_rings"][ring["ring"]]
     o = ring["opening"]
     if r.get("generator") == "pdk_rings":
         sub = ly.create_cell(f"{cell.name}_RING{sum(1 for _ in cell.each_inst())}")
-        pdk_rings.draw(pdk["pdk"], ring["ring"], (o["x_min"], o["y_min"], o["x_max"], o["y_max"]), ly, sub, ring["grw"])
+        box = (o["x_min"], o["y_min"], o["x_max"], o["y_max"])
+        if "frame" in r:                # deep n-well frame: the p-wells inside are its holes
+            holes = [(h["x_min"], h["y_min"], h["x_max"], h["y_max"]) for h in ring["holes"]]
+            pdk_rings.draw_frame(pdk["pdk"], ring["ring"], box, holes, ly, sub, ring["grw"])
+        else:
+            pdk_rings.draw(pdk["pdk"], ring["ring"], box, ly, sub, ring["grw"])
         inst = cell.insert(pya.DCellInstArray(sub.cell_index(), pya.DTrans()))
         _set_props(inst, {"ring": ring["ring"], "grw": ring["grw"]})
         return inst
