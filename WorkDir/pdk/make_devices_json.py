@@ -18,9 +18,7 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
-import importlib
 import json
-import os
 import sys
 import tomllib
 from pathlib import Path
@@ -28,6 +26,7 @@ from pathlib import Path
 import klayout.db as pya
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "lib"))
+import pdk_cells
 from log_setup import get_logger
 
 # =============================================================================
@@ -55,18 +54,6 @@ def _first_line(lines: list, device: str, param: str):
         if fnmatch.fnmatchcase(device, line[0]) and fnmatch.fnmatchcase(param, line[1]):
             return line
     return None
-
-
-def load_library(pdk_dir: Path, cfg: dict) -> pya.Library:
-    os.environ.update(cfg.get("environment", {}))
-    sys.path.insert(0, str(pdk_dir / cfg["python_dir"]))
-    lib = pya.Library.library_by_name(cfg["library"])
-    if lib is None:
-        pkg = importlib.import_module(cfg["package"])
-        [cls] = [c for c in vars(pkg).values() if isinstance(c, type) and issubclass(c, pya.Library)]
-        cls()
-        lib = pya.Library.library_by_name(cfg["library"])
-    return lib
 
 
 def selectors(lib: pya.Library, cfg: dict, toml: dict) -> dict:
@@ -127,7 +114,7 @@ def build(src: Path, pdk: str) -> dict:
     model = json.loads((src / pdk / f"pce_model_{pdk}.json").read_text())
     toml = tomllib.loads((src / pdk / f"pcell_{pdk}.toml").read_text())
     cfg = toml["pcells"]
-    lib = load_library(src / pdk, cfg)
+    lib = pdk_cells.load_library(src / pdk, cfg)
     sel = selectors(lib, cfg, toml)
     devices = {}
     for fam in model["families"]:

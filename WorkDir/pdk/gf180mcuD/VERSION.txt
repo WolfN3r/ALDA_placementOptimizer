@@ -1,0 +1,8 @@
+pdk: gf180mcuD
+image: hpretl/iic-osic-tools@sha256:bc8a36ad88a3c9a8edf24cb4fa97141aaa570e1243be50b28eb90f980498e380
+image build date: 2026-11-23T17:34:24.139913341Z
+pdk version: open_pdks 1689ac3f2dc763876eaf967227c7dfe831b031ae 
+klayout-pex: klayout_pex-0.11.1
+copied: 2026-11-30
+changes: symlinks replaced by their files; .git files and __pycache__ dropped; kpex files come from the klayout_pex packages
+xschem: libs.tech/xschem copied 2026-12-08 from the same image

@@ -5,6 +5,14 @@ PDK these files describe: gf180mcuD, open_pdks 1689ac3f2dc763876eaf967227c7dfe83
 
 Copied unchanged (2026-12-14):
   netlist_gf180mcuD.toml  pce_params_gf180mcuD.json  pce_tech_gf180mcuD.json  gf180mcuD.layermap
+  pcell_gf180mcuD.toml (copied 2026-12-14, phase 1)
+
+PDK files copied unchanged from the same directory (2026-12-14, phase 1):
+  libs.tech/klayout  LICENSES/Apache-2.0.txt  VERSION.txt
+  These are the PDK's own files (open_pdks, Apache-2.0); VERSION.txt says where they came from.
+  Left out: the KLayout GUI setup files (tech/d25, tech/macros, gf180mcu.lyp/.lyt/.map,
+  tech/pymacros/gf180mcu.lym: layer colours, technology, 3-D view, menus); ALDA uses only
+  the pCell code and the DRC/LVS decks.
 
 Derived (2026-12-14):
   devices_gf180mcuD.json — written by WorkDir/pdk/make_devices_json.py from szaboga1's

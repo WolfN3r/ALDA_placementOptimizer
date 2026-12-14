@@ -11,6 +11,7 @@ WorkDir/gds_out/
 WorkDir/output.drc.json
 *.gds
 *.lyp
+!WorkDir/pdk/**/*.gds
 
 # WorkDir logs and temp files
 *.log

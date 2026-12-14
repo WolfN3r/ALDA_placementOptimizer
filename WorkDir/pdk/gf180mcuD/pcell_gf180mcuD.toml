@@ -1,0 +1,379 @@
+# The PDK config of L0_PcellTrace for gf180mcuD: which pcells become devices, and how far each
+# parameter goes. Written by hand, because every PDK keeps these limits somewhere else.
+#
+# Where the limits come from, in this order (user, 2026-12-09); never below the pcell's own minimum:
+#   spice   the ngspice model's bins (libs.tech/ngspice/sm141064.ngspice): only the FETs have them
+#   magic   lmin/wmin/lmax/wmax in libs.tech/magic/gf180mcuD.tcl
+#   pcell   the lowest value the KLayout pcell lets through (coerce_parameters_impl)
+#   chosen  the PDK states no limit; ours (user, 2026-12-09)
+#
+# The resistor pcells label their sizes the other way round: l is the body's width, w its length
+# (res.py:92-93, draw_res.py:104-110). Magic's wmin is therefore the pcell's l.
+
+[pcells]
+python_dir = "libs.tech/klayout/tech/pymacros"
+package = "klayout_api_cells"
+library = "gf180mcu_klayoutapi"
+# Plain KLayout API pcells (klayout_api_cells/__init__.py:32); not the gdsfactory library "gf180mcu",
+# whose rings come out filled (user, 2026-12-08)
+front_end = "klayout"
+# The pcells merge layers (draw_fet.py:257 Region.merge of COMP): judged by area per layer
+merges_layers = true
+# The process option the pcells read (cap_mim.py:88, res.py:163); D is the PDK's own default
+# (pymacros/gf180mcu.lym:63-65) and this folder's
+environment = { GF_PDK_OPTION = "D" }
+# The contact and via layers, as gf180mcuD.layermap names them: their shapes go to the layout as cuts.
+cut_layers = ["Contact drawing", "Via1 drawing", "Via2 drawing", "Via3 drawing", "Via4 drawing", "Via5 drawing"]
+
+# One device per line: [model name, pcell, {selector parameter = value}]. Names as
+# symbols_gf180mcuD.toml (T8b-1). Left out: what option D refuses to draw (MIM-A, tm6k, tm30k;
+# cap_mim.py:92-94, res.py:161-183), nfet/pfet_10v0_asym (user, 2026-12-08), what it draws on
+# MetalTop 53/0, which the variant D LVS and DRC decks lack (5 metals, top Metal5 81/0): tm9k,
+# tm11k and cap_mim_2f0_m5m6_noshield (user, 2026-12-09, T8b-2), and the m3m4 MIM: in 5 metals
+# MIM-B sits on Metal4/Metal5 only (DRM 2.10, ngspice puts m3m4 under 4LM), so the 5LM LVS deck
+# takes its Metal4 top wire as the bottom plate and leaves FuseTop floating (user, 2026-12-09).
+# The pcell's refusal of tm11k under option D treats D like C, though 11K is D's own top metal.
+devices = [
+    ["nfet_03v3", "nfet", { volt = "3.3V" }],
+    ["nfet_05v0", "nfet", { volt = "5V" }],
+    ["nfet_06v0", "nfet", { volt = "6V" }],
+    ["nfet_06v0_nvt", "nfet_06v0_nvt", {}],
+    ["pfet_03v3", "pfet", { volt = "3.3V" }],
+    ["pfet_05v0", "pfet", { volt = "5V" }],
+    ["pfet_06v0", "pfet", { volt = "6V" }],
+
+    ["npn_10p00x10p00", "npn_bjt", { Type = "npn_10p00x10p00" }],
+    ["npn_05p00x05p00", "npn_bjt", { Type = "npn_05p00x05p00" }],
+    ["npn_00p54x16p00", "npn_bjt", { Type = "npn_00p54x16p00" }],
+    ["npn_00p54x08p00", "npn_bjt", { Type = "npn_00p54x08p00" }],
+    ["npn_00p54x04p00", "npn_bjt", { Type = "npn_00p54x04p00" }],
+    ["npn_00p54x02p00", "npn_bjt", { Type = "npn_00p54x02p00" }],
+    ["pnp_10p00x10p00", "pnp_bjt", { Type = "pnp_10p00x10p00" }],
+    ["pnp_05p00x05p00", "pnp_bjt", { Type = "pnp_05p00x05p00" }],
+    ["pnp_10p00x00p42", "pnp_bjt", { Type = "pnp_10p00x00p42" }],
+    ["pnp_05p00x00p42", "pnp_bjt", { Type = "pnp_05p00x00p42" }],
+
+    ["diode_nd2ps_03v3", "diode_nd2ps", { volt = "3.3V" }],
+    ["diode_nd2ps_06v0", "diode_nd2ps", { volt = "5/6V" }],
+    ["diode_pd2nw_03v3", "diode_pd2nw", { volt = "3.3V" }],
+    ["diode_pd2nw_06v0", "diode_pd2nw", { volt = "5/6V" }],
+    ["diode_nw2ps_03v3", "diode_nw2ps", { volt = "3.3V" }],
+    ["diode_nw2ps_06v0", "diode_nw2ps", { volt = "5/6V" }],
+    ["diode_pw2dw_03v3", "diode_pw2dw", { volt = "3.3V" }],
+    ["diode_pw2dw_06v0", "diode_pw2dw", { volt = "5/6V" }],
+    ["diode_dw2ps_03v3", "diode_dw2ps", { volt = "3.3V" }],
+    ["diode_dw2ps_06v0", "diode_dw2ps", { volt = "5/6V" }],
+    ["sc_diode", "sc_diode", {}],
+
+    ["cap_nmos_03v3", "cap_nmos", { volt = "3.3V" }],
+    ["cap_nmos_06v0", "cap_nmos", { volt = "5/6V" }],
+    ["cap_pmos_03v3", "cap_pmos", { volt = "3.3V" }],
+    ["cap_pmos_06v0", "cap_pmos", { volt = "5/6V" }],
+    ["cap_nmos_03v3_b", "cap_nmos_b", { volt = "3.3V" }],
+    ["cap_nmos_06v0_b", "cap_nmos_b", { volt = "5/6V" }],
+    ["cap_pmos_03v3_b", "cap_pmos_b", { volt = "3.3V" }],
+    ["cap_pmos_06v0_b", "cap_pmos_b", { volt = "5/6V" }],
+    ["cap_mim_2f0_m4m5_noshield", "cap_mim", { mim_option = "MIM-B", metal_level = "M5" }],
+
+    ["nplus_s", "nplus_s_resistor", {}],
+    ["nplus_u", "nplus_u_resistor", {}],
+    ["pplus_s", "pplus_s_resistor", {}],
+    ["pplus_u", "pplus_u_resistor", {}],
+    ["npolyf_s", "npolyf_s_resistor", {}],
+    ["npolyf_u", "npolyf_u_resistor", {}],
+    ["ppolyf_s", "ppolyf_s_resistor", {}],
+    ["ppolyf_u", "ppolyf_u_resistor", {}],
+    ["ppolyf_u_1k", "ppolyf_u_high_Rs_resistor", { volt = "3.3V" }],
+    ["ppolyf_u_1k_6p0", "ppolyf_u_high_Rs_resistor", { volt = "5/6V" }],
+    ["nwell", "nwell_resistor", {}],
+    ["pwell_resistor", "pwell_resistor", {}],
+    ["rm1", "metal_resistor", { res_type = "rm1" }],
+    ["rm2", "metal_resistor", { res_type = "rm2" }],
+    ["rm3", "metal_resistor", { res_type = "rm3" }],
+    ["efuse", "efuse", {}],
+]
+
+# One line per parameter: [device, parameter, role, min, max, why]
+#   device  a device name, or a pattern with "*". The first line that fits a device and a parameter
+#           wins, so device lines go above pattern lines.
+#   role    size    a length in um
+#           count   a whole number
+#           option  a boolean or a choice; min and max are not used
+#           fixed   always `min`, and not a parameter of the model
+#           skip    left at its default, and not a parameter of the model
+# A pcell parameter no line fits is an error; read-only parameters and selectors are left out.
+# "" is no value.
+[parameters]
+lines = [
+    # ---- FET gate length and width (per finger) ----
+    ["nfet_03v3",     "l", "size", 0.28, 50.0,  "pcell fet.py:86; spice bins reach 50.001 (sm141064.ngspice:1517)"],
+    ["nfet_03v3",     "w", "size", 0.22, 100.0, "pcell fet.py:88; spice bins reach 100.001 (sm141064.ngspice:3674)"],
+    ["nfet_05v0",     "l", "size", 0.6,  50.0,  "pcell fet.py:91; spice: the 5V subckt uses the 6V bins, 50.001 (sm141064.ngspice:46950, 37176)"],
+    ["nfet_06v0_nvt", "l", "size", 1.8,  50.0,  "pcell fet.py:291; spice bins reach 50.01 (sm141064.ngspice:37873)"],
+    ["nfet_06v0_nvt", "w", "size", 0.8,  100.0, "pcell fet.py:294; spice bins reach 100.01 (sm141064.ngspice:38045)"],
+    ["nfet_06v0",     "l", "size", 0.7,  50.0,  "pcell fet.py:96 = DRM PL.2 6V (spice bins start at 0.6); spice 50.001 (sm141064.ngspice:37176)"],
+    ["nfet_0[56]v0",  "w", "size", 0.3,  100.0, "pcell fet.py:93,98; spice bins reach 100.001 (sm141064.ngspice:37360)"],
+    ["pfet_03v3",     "l", "size", 0.28, 50.0,  "pcell fet.py:192; spice bins reach 50.001 (sm141064.ngspice:19572); the docs' pfet row (LV_1_5_1) swaps W and L max, the model file is kept"],
+    ["pfet_03v3",     "w", "size", 0.22, 100.0, "pcell fet.py:194; spice bins reach 100.001 (sm141064.ngspice:21752); the docs' pfet row (LV_1_5_1) swaps W and L max, the model file is kept"],
+    ["pfet_05v0",     "l", "size", 0.5,  50.0,  "pcell fet.py:197; spice: the 5V subckt uses the 6V bins, 50.01 (sm141064.ngspice:46978, 38176)"],
+    ["pfet_06v0",     "l", "size", 0.55, 50.0,  "pcell fet.py:202 = DRM PL.2 6V (spice bins start at 0.5); spice 50.01 (sm141064.ngspice:38176)"],
+    ["pfet_0[56]v0",  "w", "size", 0.3,  100.0, "pcell fet.py:199,204; spice bins reach 100.01 (sm141064.ngspice:38282)"],
+
+    # ---- The other FET parameters ----
+    ["[np]fet_*", "ld",        "size",   0.44, 5.0, "pcell fet.py:101,207,300; chosen"],
+    ["[np]fet_*", "grw",       "size",   0.36, 5.0, "pcell fet.py:104,210,297; chosen"],
+    ["[np]fet_*", "nf",        "count",  1,    100, "the pcell does not check it; chosen"],
+    ["[np]fet_*", "bulk",      "option", "", "", ""],
+    ["[np]fet_*", "deepnwell", "option", "", "", ""],
+    ["[np]fet_*", "pcmpgr",    "option", "", "", ""],
+
+    # ---- MOS capacitors ----
+    # Magic's nmoscap/pmoscap minima (0.28) are below the pcell's
+    ["cap_[np]mos_*", "l",         "size",   1.0,  100.0, "pcell cap_mos.py:67,137,205,271; chosen"],
+    ["cap_[np]mos_*", "w",         "size",   1.88, 100.0, "pcell cap_mos.py:69,139,207,273; chosen"],
+    ["cap_[np]mos_*", "deepnwell", "option", "", "", ""],
+    ["cap_[np]mos_*", "pcmpgr",    "option", "", "", ""],
+
+    # ---- MiM capacitors ----
+    # The pcell goes down to 0.28 (cap_mim.py:64-66) but draws no vias below 1.06 (draw_cap_mim.py:119-124)
+    ["cap_mim_*", "[lw]", "size", 5.0, 100.0, "magic cap_mim_2p0fF (gf180mcuD.tcl:976-977)"],
+
+    # ---- Diodes ----
+    # At the pcell minimum (l 0.36, w 0.22) one side gets no contacts; pw2dw and dw2ps draw
+    # negative contact counts there (draw_diode.py:943,967,1459,1483). Their minimum is the smallest
+    # size with every side contacted, read from the code for both volts (to be confirmed by a sweep).
+    ["diode_nd2ps_*", "[lw]", "size", 0.45, 100.0, "magic (gf180mcuD.tcl:599,614); chosen"],
+    ["diode_pd2nw_*", "[lw]", "size", 0.45, 100.0, "magic (gf180mcuD.tcl:606,622); chosen"],
+    ["diode_nw2ps_*", "[lw]", "size", 0.45, 100.0, "magic of nd2ps/pd2nw (none of its own); chosen"],
+    ["diode_pw2dw_*", "l",    "size", 0.68, 100.0, "every side contacted (draw_diode.py:728-1257); chosen"],
+    ["diode_pw2dw_*", "w",    "size", 1.62, 100.0, "every side contacted (draw_diode.py:943,967); chosen"],
+    ["diode_dw2ps_*", "l",    "size", 1.68, 100.0, "every side contacted (draw_diode.py:1420,1441); chosen"],
+    ["diode_dw2ps_*", "w",    "size", 2.62, 100.0, "every side contacted (draw_diode.py:1459,1483); chosen"],
+    ["sc_diode",      "l",    "size", 1.0,  100.0, "pcell diode.py:409; chosen"],
+    # A float the pcell uses as array counts m+1 and m (draw_diode.py:1842,1853); renamed below
+    ["sc_diode",      "m",    "count", 1,   20,    "the pcell does not check it; chosen"],
+    ["diode_*",  "deepnwell", "option", "", "", ""],
+    ["*diode*",  "pcmpgr",    "option", "", "", ""],
+
+    # ---- Resistors (l = body width, w = body length) ----
+    ["ppolyf_u_1k*",  "[lw]", "size", 1.0,  100.0, "magic ppolyf_u_1k, _1k_6p0 (gf180mcuD.tcl:1807,1816); chosen"],
+    ["[np]polyf_*",   "l",    "size", 0.8,  100.0, "magic wmin (gf180mcuD.tcl:1676,1684,1697,1705); chosen"],
+    ["[np]polyf_*",   "w",    "size", 1.0,  100.0, "magic lmin (gf180mcuD.tcl:1676,1684,1697,1705); chosen"],
+    ["[np]plus_u",    "[lw]", "size", 1.0,  100.0, "magic (gf180mcuD.tcl:1718,1739); chosen"],
+    ["[np]plus_s",    "[lw]", "size", 1.0,  100.0, "magic of nplus_u/pplus_u (none of its own); chosen"],
+    ["nwell",         "[lw]", "size", 2.0,  100.0, "magic (gf180mcuD.tcl:1664); chosen"],
+    ["pwell_resistor","l",    "size", 0.60, 100.0, "the end contact fits from 0.60 (l - 2*0.12 >= 0.22 + 2*0.07, draw_res.py:1525-1531); below it the contact lands off the end (user, 2026-12-09)"],
+    ["pwell_resistor","w",    "size", 0.42, 100.0, "pcell res.py:618; chosen"],
+    # Magic's lmin 0.1 is below the pcell's
+    ["rm1",           "[lw]", "size", 0.23, 100.0, "pcell res.py:116,118, magic wmin (gf180mcuD.tcl:1760); chosen"],
+    ["rm[23]",        "[lw]", "size", 0.28, 100.0, "pcell res.py:122,124, magic wmin (gf180mcuD.tcl:1771,1782); chosen"],
+    ["*",  "deepnwell", "option", "", "", ""],
+    ["*",  "pcmpgr",    "option", "", "", ""],
+    ["*",  "sub",       "option", "", "", ""],
+    # One copy; the netlist's m counts copies (user, 2026-12-09)
+    ["*",  "array_[xy]",  "skip", "", "", "one copy (user, 2026-12-09)"],
+    ["*",  "[xy]_spacing", "skip", "", "", "one copy (user, 2026-12-09)"],
+]
+
+# [device, parameter, default, why]: for a parameter the pcell declares without a default and its
+# drawing function names none either.
+[defaults]
+lines = [
+    # draw_fet.py tests only "Bulk Tie" and "Guard Ring" (:261,532,1609,1831): unset draws no tie
+    ["[np]fet_*", "bulk", "None", "unset draws as None (draw_fet.py:261,532)"],
+]
+
+# [device, pcell parameter, model name, why]
+[renames]
+lines = [
+    ["sc_diode", "m", "fingers", "m is the netlist's multiplier (user, 2026-12-09)"],
+]
+
+# ======================== Connectivity and terminals ========================
+# Conductors and connections from the KLayout LVS deck, libs.tech/klayout/tech/lvs/rule_decks/
+# (RD below). The deck's own forms that use outside/interacting (nsd, psd, ptap) split these pcells'
+# shapes as the and/minus forms here do: every diffusion lies wholly in or out of its well (T7b-2
+# survey, 2026-12-09). Diffusion is one layer, COMP; its implant tells n from p ("and").
+[connectivity]
+conductors = [
+    # nwell_con, lvpwell_con (RD/general_derivations.lvs:41-42)
+    { name = "nwell", layer = "Nwell drawing", minus = ["RES_MK drawing"] },
+    { name = "lvpwell", layer = "LVPWELL drawing", minus = ["RES_MK drawing"] },
+    # The deep n-well outside its p-wells: only there does an n tap reach it (ntap_dw, RD/general_derivations.lvs:38)
+    { name = "dnwell", layer = "DNWELL drawing", minus = ["LVPWELL drawing"] },
+    # ncomp, pcomp less the gate (RD/general_derivations.lvs:22-27, 31)
+    { name = "ncomp", layer = "COMP drawing", and = ["Nplus drawing"], minus = ["Poly2 drawing", "RES_MK drawing"] },
+    { name = "pcomp", layer = "COMP drawing", and = ["Pplus drawing"], minus = ["Poly2 drawing", "RES_MK drawing"] },
+    # Substrate tap: p diffusion outside every n well (ptap, RD/general_derivations.lvs:28); the deck ties it to SUB
+    { name = "ptap", layer = "COMP drawing", and = ["Pplus drawing"], minus = ["Nwell drawing", "DNWELL drawing", "RES_MK drawing"] },
+    # p diffusion in a p-well inside a deep n-well (ptap_dw, RD/general_derivations.lvs:35)
+    { name = "ptap_dw", layer = "COMP drawing", and = ["Pplus drawing", "LVPWELL drawing"], minus = ["RES_MK drawing"] },
+    # Diffusion with no implant: the Schottky diode's anode (sc_diode_terminal_p, RD/diode_extraction.lvs:217)
+    { name = "scomp", layer = "COMP drawing", minus = ["Nplus drawing", "Pplus drawing"] },
+    # poly2_con (RD/general_derivations.lvs:43)
+    { name = "poly", layer = "Poly2 drawing", minus = ["RES_MK drawing", "PLFUSE drawing"] },
+    # The efuse's anode end (RD/efuse_derivations.lvs:26)
+    { name = "anode", layer = "Poly2 drawing", and = ["LVS_Source drawing"], minus = ["PLFUSE drawing"] },
+    # metalN_con, metaltop_con (RD/general_derivations.lvs:69-92)
+    { name = "metal1", layer = "Metal1 drawing", minus = ["Metal1 res"] },
+    { name = "metal2", layer = "Metal2 drawing", minus = ["Metal2 res"] },
+    { name = "metal3", layer = "Metal3 drawing", minus = ["Metal3 res"] },
+    { name = "metal4", layer = "Metal4 drawing", minus = ["Metal4 res"] },
+    { name = "metal5", layer = "Metal5 drawing", minus = ["Metal5 res"] },
+    { name = "metaltop", layer = "MetalTop drawing", minus = ["Metal6_Res drawing"] },
+    # A metal outside a MIM top plate: a via inside the plate does not reach the metal below
+    # (viaN_n_cap = viaN.not(fusetop), RD/general_derivations.lvs:75-94); in 5 metals only Via4
+    # reaches the plate (top_via_cap, RD/general_derivations.lvs:114-118), Via3 and Via5 there join nothing
+    { name = "metal3_free", layer = "Metal3 drawing", minus = ["Metal3 res", "FuseTop drawing"] },
+    { name = "metal4_free", layer = "Metal4 drawing", minus = ["Metal4 res", "FuseTop drawing"] },
+    { name = "metal5_free", layer = "Metal5 drawing", minus = ["Metal5 res", "FuseTop drawing"] },
+    { name = "fusetop", layer = "FuseTop drawing" },
+]
+# RD/general_connections.lvs:30-63; the via over a top plate RD/mimcap_connections.lvs:37-38
+contacts = [
+    ["Contact drawing", "ncomp", "metal1"],
+    ["Contact drawing", "pcomp", "metal1"],
+    ["Contact drawing", "scomp", "metal1"],
+    ["Contact drawing", "poly", "metal1"],
+    ["Via1 drawing", "metal1", "metal2"],
+    ["Via2 drawing", "metal2", "metal3"],
+    ["Via3 drawing", "metal3_free", "metal4"],
+    ["Via4 drawing", "metal4_free", "metal5"],
+    ["Via4 drawing", "fusetop", "metal5"],
+    ["Via5 drawing", "metal5_free", "metaltop"],
+]
+# Wells join only through taps: ntap-nwell, ntap_dw-dnwell, ptap(_dw)-lvpwell (RD/general_connections.lvs:26-29);
+# every n diffusion the pcells draw in a well is such a tap. The rest joins a conductor to its own part.
+joins = [["nwell", "ncomp"], ["dnwell", "ncomp"], ["lvpwell", "pcomp"], ["pcomp", "ptap"], ["pcomp", "ptap_dw"],
+         ["poly", "anode"], ["metal3", "metal3_free"], ["metal4", "metal4_free"], ["metal5", "metal5_free"]]
+# poly lowest: these FETs never contact their gates, the pin is the gate poly (user, 2026-12-09)
+pin_layers = ["poly", "metal1", "metal2", "metal3", "metal4", "metal5", "metaltop"]
+also_pins = []
+
+# Per device (first pattern that fits): its terminals in netlist order, as symbols_gf180mcuD.toml
+# names them (user, 2026-12-09), and which net is which. Rules as in pcell_sky130A.toml, plus:
+#   regions ... touching = conductors   only the pieces beside them (S/D beside the gate, not a ring)
+#   a touches rule whose name some net has already is left out (the tie is the body only where no
+#   p-well is; with one, the ring outside the deep n-well is no terminal); nets still free share a
+#   name (fingers whose gates and sources nothing joins)
+# Terminal nets per device: the LVS extraction layers (RD/*_extraction.lvs), T7b-2 survey 2026-12-09.
+# "" = the deep n-well guard ring (pcmpgr) and floating wells, no terminal (user, 2026-12-09).
+[[terminals]]
+devices = "nfet_*"
+order = ["D", "G", "S", "B"]
+rules = [{ touches = ["poly"], name = "G" }, { regions = "ncomp", touching = ["poly"], names = ["S", "D"], swap = "switchSD" },
+         { touches = ["lvpwell"], name = "B" }, { touches = ["ptap"], name = "B" }, { touches = ["ptap", "dnwell"], name = "" }]
+
+[[terminals]]
+devices = "pfet_*"
+order = ["D", "G", "S", "B"]
+rules = [{ touches = ["poly"], name = "G" }, { regions = "pcomp", touching = ["poly"], names = ["S", "D"], swap = "switchSD" },
+         { touches = ["nwell", "dnwell"], name = "B" }, { touches = ["ptap"], name = "" }]
+
+[[terminals]]
+devices = "npn_*"
+order = ["C", "B", "E", "S"]
+rules = [{ touches = ["dnwell"], name = "C" }, { touches = ["lvpwell"], name = "B" }, { touches = ["ncomp"], name = "E" },
+         { touches = ["ptap"], name = "S" }]
+
+[[terminals]]
+devices = "pnp_*"
+order = ["C", "B", "E"]
+rules = [{ touches = ["nwell"], name = "B" }, { touches = ["ptap"], name = "C" }, { touches = ["pcomp"], name = "E" }]
+
+[[terminals]]
+devices = "diode_nd2ps_*"
+order = ["p", "m"]
+rules = [{ touches = ["ncomp"], name = "m" }, { touches = ["lvpwell"], name = "p" }, { touches = ["ptap"], name = "p" },
+         { touches = ["ptap", "dnwell"], name = "" }]
+
+[[terminals]]
+devices = "diode_pd2nw_*"
+order = ["p", "m"]
+rules = [{ touches = ["nwell"], name = "m" }, { touches = ["ptap"], name = "" }, { touches = ["pcomp"], name = "p" }]
+
+[[terminals]]
+devices = "diode_nw2ps_*"
+order = ["p", "m"]
+rules = [{ touches = ["nwell"], name = "m" }, { touches = ["ptap"], name = "p" }]
+
+[[terminals]]
+devices = "diode_pw2dw_*"
+order = ["p", "m"]
+rules = [{ touches = ["lvpwell"], name = "p" }, { touches = ["dnwell"], name = "m" }, { touches = ["ptap"], name = "" }]
+
+[[terminals]]
+devices = "diode_dw2ps_*"
+order = ["p", "m"]
+rules = [{ touches = ["dnwell"], name = "m" }, { touches = ["ptap"], name = "p" }]
+
+[[terminals]]
+devices = "sc_diode"
+order = ["p", "m"]
+rules = [{ touches = ["scomp"], name = "p" }, { touches = ["ncomp", "dnwell"], name = "m" }, { touches = ["ptap"], name = "" }]
+
+[[terminals]]
+devices = "cap_nmos_*_b"
+order = ["G", "B"]
+rules = [{ touches = ["poly"], name = "G" }, { touches = ["nwell"], name = "B" }]
+
+[[terminals]]
+devices = "cap_pmos_*_b"
+order = ["G", "B"]
+rules = [{ touches = ["poly"], name = "G" }, { touches = ["ptap"], name = "B" }]
+
+[[terminals]]
+devices = "cap_nmos_*"
+order = ["G", "B"]
+rules = [{ touches = ["poly"], name = "G" }, { touches = ["ncomp"], name = "B" }, { touches = ["lvpwell", "ptap", "dnwell"], name = "" }]
+
+# The deck's B is the p+ S/D (tB => psd, RD/moscap_extraction.lvs:44-86); the same net as the well, because
+# the S/D metal runs onto the n+ ring's metal (draw_cap_mos.py:624-637)
+[[terminals]]
+devices = "cap_pmos_*"
+order = ["G", "B"]
+rules = [{ touches = ["poly"], name = "G" }, { touches = ["nwell", "dnwell"], name = "B" }, { touches = ["ptap"], name = "" }]
+
+# G (terminal 1) the bottom plate, B the top plate (user, 2026-12-09)
+[[terminals]]
+devices = "cap_mim_*"
+order = ["G", "B"]
+rules = [{ touches = ["fusetop"], name = "B" }, { rest = ["G"] }]
+
+# Resistor ends bottom first, then left first (a symmetric device: M on the left)
+[[terminals]]
+devices = "nplus_*"
+order = ["M", "P", "B"]
+rules = [{ touches = ["ptap_dw"], name = "B" }, { touches = ["ptap"], name = "B" }, { touches = ["ptap", "lvpwell", "dnwell"], name = "" },
+         { rest = ["M", "P"] }]
+
+[[terminals]]
+devices = "pplus_*"
+order = ["M", "P", "B"]
+rules = [{ touches = ["nwell", "dnwell"], name = "B" }, { touches = ["ptap"], name = "" }, { rest = ["M", "P"] }]
+
+[[terminals]]
+devices = "[np]polyf_*"
+order = ["M", "P", "B"]
+rules = [{ touches = ["dnwell"], name = "B" }, { touches = ["ptap"], name = "B" }, { touches = ["ptap"], name = "" }, { rest = ["M", "P"] }]
+
+[[terminals]]
+devices = "nwell"
+order = ["M", "P", "B"]
+rules = [{ touches = ["ptap"], name = "B" }, { rest = ["M", "P"] }]
+
+[[terminals]]
+devices = "pwell_resistor"
+order = ["M", "P", "B"]
+rules = [{ touches = ["dnwell"], name = "B" }, { touches = ["ptap"], name = "" }, { rest = ["M", "P"] }]
+
+[[terminals]]
+devices = "[rt]m*"
+order = ["M", "P"]
+rules = [{ rest = ["M", "P"] }]
+
+# in = the anode end (efuse.gds label 'in' over LVS_Source; RD/efuse_extraction.lvs:25)
+[[terminals]]
+devices = "efuse"
+order = ["in", "out"]
+rules = [{ touches = ["anode"], name = "in" }, { rest = ["out"] }]

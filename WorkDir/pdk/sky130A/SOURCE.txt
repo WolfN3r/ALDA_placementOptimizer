@@ -5,6 +5,15 @@ PDK these files describe: sky130A, open_pdks 1689ac3f2dc763876eaf967227c7dfe831b
 
 Copied unchanged (2026-12-14):
   netlist_sky130A.toml  pce_params_sky130A.json  pce_tech_sky130A.json  sky130A.layermap
+  pcell_sky130A.toml (copied 2026-12-14, phase 1)
+
+PDK files copied from the same directory (2026-12-14, phase 1):
+  libs.tech/klayout  LICENSES/Apache-2.0.txt  VERSION.txt
+  These are the PDK's own files (open_pdks, Apache-2.0); VERSION.txt says where they came from.
+  Left out: the KLayout GUI setup files (tech/, pymacros/, d25/, macros/: layer colours,
+  technology, 3-D view, menus); ALDA uses only the pCell code and the DRC/LVS decks.
+  ALDA patch (2026-12-14): libs.tech/klayout/python/cells/via_generator.py line 124,
+  npc_enc 0.01 -> 0.02, so the NPC enclosure of a poly licon meets licon.15 (>= 0.1).
 
 Derived (2026-12-14):
   devices_sky130A.json — written by WorkDir/pdk/make_devices_json.py from szaboga1's

@@ -1,0 +1,215 @@
+# The PDK config of L0_PcellTrace for sky130A: which pcells become devices, and how far each
+# parameter goes. Written by hand, because every PDK keeps these limits somewhere else.
+#
+# Where the limits come from, in this order:
+#   pcell   the lowest value the KLayout pcell lets through (coerce_parameters, measured per type)
+#   spice   the largest lmax / wmax in the ngspice model's bins (libs.ref/sky130_fd_pr/spice)
+#   magic   lmin/lmax/wmin/wmax in libs.tech/magic/sky130A.tcl
+#   chosen  the PDK states no limit; ours (user, 2026-12-01)
+
+[pcells]
+python_dir = "libs.tech/klayout/python"
+package = "cells"
+library = "skywater130"
+# What the pcells draw with: gdsfactory (cells/__init__.py:92 imports it; the only pcell library)
+front_end = "gdsfactory"
+# The contact and via layers, as sky130A.layermap names them: their shapes go to the layout as cuts.
+cut_layers = ["licon1 drawing", "mcon drawing", "via drawing", "via2 drawing", "via3 drawing", "via4 drawing"]
+
+# Each value of a pcell's `type` parameter is one device of the model, named after it.
+# Left out: npn_bjt, pnp_bjt, cap_vpp, photodiode, rf_mosfet, rf_bjt, rf_coils, which place fixed GDS
+# cells (cells/fixed_devices, globals.py) instead of drawing; netlist_sky130A.toml [refused] lists the names their xschem symbols write.
+families = ["nfet", "pfet", "cap_var", "mim_cap", "n_diode", "p_diode", "res_diff", "res_metal", "res_poly"]
+device_parameter = "type"
+
+# One line per parameter: [device, parameter, role, min, max, why]
+#   device  a device name, or a pattern with "*". The first line that fits a device and a parameter
+#           wins, so device lines go above "*" lines.
+#   role    size    a length in um
+#           count   a whole number
+#           option  a boolean or a choice; min and max are not used
+#           fixed   always `min`, and not a parameter of the model
+#           skip    left at its default, and not a parameter of the model
+# A pcell parameter no line fits is an error; read-only parameters are left out.
+# "" is no value.
+[parameters]
+lines = [
+    # ---- Gate length ----
+    ["sky130_fd_pr__nfet_03v3_nvt",    "l", "size", 0.5,  0.8,   "pcell; spice, bins reach 0.805"],
+    ["sky130_fd_pr__nfet_05v0_nvt",    "l", "size", 0.9,  25.0,  "pcell; spice, bins reach 25.005"],
+    ["sky130_fd_pr__?fet_g5v0d10v5",   "l", "size", 0.5,  100.0, "pcell; spice"],
+    ["sky130_fd_pr__pfet_01v8_lvt",    "l", "size", 0.35, 100.0, "pcell; spice"],
+    ["sky130_fd_pr__?fet_01v8*",       "l", "size", 0.15, 100.0, "pcell; spice"],
+
+    # ---- Gate width ----
+    ["sky130_fd_pr__nfet_0*_nvt",      "w", "size", 0.42, 10.0,  "pcell; spice, bins reach 10.005"],
+    ["sky130_fd_pr__?fet_*",           "w", "size", 0.42, 100.0, "pcell; spice (nfet_01v8 and pfet_01v8_hvt bins start at 0.36)"],
+
+    # ---- The other FET parameters ----
+    ["sky130_fd_pr__?fet_*", "nf",           "count",  1,    100,  "pcell fails at 0; chosen"],
+    ["sky130_fd_pr__?fet_*", "sd_con_col",   "count",  1,    10,   "pcell; chosen (nfet declares it as a float, default 0.3)"],
+    # The pcell raises this to 0.3 while con_bet_fin is on, and only to 0.21 while it is off.
+    ["sky130_fd_pr__?fet_*", "inter_sd_l",   "size",   0.21, 5.0,  "pcell; chosen"],
+    ["sky130_fd_pr__?fet_g5v0d10v5", "grw",  "size",   0.3,  5.0,  "pcell; chosen"],
+    ["sky130_fd_pr__nfet_0*_nvt",    "grw",  "size",   0.3,  5.0,  "pcell; chosen"],
+    ["sky130_fd_pr__?fet_*", "grw",          "size",   0.17, 5.0,  "pcell; chosen"],
+    ["sky130_fd_pr__?fet_*", "bulk",         "option", "", "", ""],
+    ["sky130_fd_pr__?fet_*", "gate_con_pos", "option", "", "", ""],
+    ["sky130_fd_pr__?fet_*", "con_bet_fin",  "option", "", "", ""],
+    ["sky130_fd_pr__?fet_*", "interdig",     "skip",   "", "", "not in the model (2026-12-01)"],
+    ["sky130_fd_pr__?fet_*", "patt",         "skip",   "", "", "not in the model (2026-12-01)"],
+
+    # ---- Varactors ----
+    ["sky130_fd_pr__cap_var_*", "l",           "size",   0.18, 100.0, "pcell; chosen"],
+    ["sky130_fd_pr__cap_var_*", "w",           "size",   1.0,  100.0, "pcell; chosen"],
+    ["sky130_fd_pr__cap_var_*", "nf",          "count",  1,    100,   "chosen (declared as a float)"],
+    ["sky130_fd_pr__cap_var_*", "tap_con_col", "count",  1,    10,    "chosen"],
+    ["sky130_fd_pr__cap_var_*", "grw",         "size",   0.17, 5.0,   "pcell; chosen"],
+    ["sky130_fd_pr__cap_var_*", "gr",          "option", "", "", ""],
+
+    # ---- MiM capacitors ----
+    ["sky130_fd_pr__model__cap_mim_m4", "[lw]", "size", 2.16, 30.0, "pcell; magic (cap_mim_m3_1 and m3_2 both 30)"],
+    ["sky130_fd_pr__model__cap_mim",    "[lw]", "size", 2.0,  30.0, "pcell; magic (cap_mim_m3_1 and m3_2 both 30)"],
+
+    # ---- Diodes ----
+    ["sky130_fd_pr__diode_*", "[lw]",   "size", 0.45, 100.0, "pcell; chosen"],
+    ["sky130_fd_pr__diode_*", "cath_w", "size", 0.17, 5.0,   "pcell; chosen"],
+    ["sky130_fd_pr__diode_*", "grw",    "size", 0.17, 5.0,   "pcell (only p_diode has it); chosen"],
+
+    # ---- Poly resistors ----
+    # The spice model of these is for one width only; the pcell would let it grow.
+    ["sky130_fd_pr__res_*high_po_0p35", "w",   "fixed", 0.35, "",    "magic wmax (user, 2026-12-01)"],
+    ["sky130_fd_pr__res_*high_po_0p69", "w",   "fixed", 0.69, "",    "magic wmax (user, 2026-12-01)"],
+    ["sky130_fd_pr__res_*high_po_1p41", "w",   "fixed", 1.41, "",    "magic wmax (user, 2026-12-01)"],
+    ["sky130_fd_pr__res_*high_po_2p85", "w",   "fixed", 2.85, "",    "magic wmax (user, 2026-12-01)"],
+    ["sky130_fd_pr__res_*high_po_5p73", "w",   "fixed", 5.73, "",    "magic wmax (user, 2026-12-01)"],
+    ["sky130_fd_pr__res_*high_po_*",    "len", "size",  0.5,  100.0, "pcell; chosen"],
+    ["sky130_fd_pr__res_generic_po",    "len", "size",  1.65, 100.0, "pcell; chosen"],
+    ["sky130_fd_pr__res_generic_po",    "w",   "size",  0.33, 100.0, "pcell; chosen"],
+    ["sky130_fd_pr__res_iso_pw",        "len", "size",  26.5, 100.0, "pcell; chosen"],
+    ["sky130_fd_pr__res_iso_pw",        "w",   "size",  2.65, 100.0, "pcell; chosen"],
+
+    # ---- Diffusion resistors ----
+    # The pcell's names: its _lvt and _hvt are the low- and high-voltage forms (_hvt draws hvi and
+    # hvntm, res_diff_child.py), not threshold; the PDK's other tools name them res_generic_nd/pd(__hv)
+    ["sky130_fd_pr__res_[np]d_*", "len", "size", 2.1,  100.0, "pcell; chosen"],
+    ["sky130_fd_pr__res_[np]d_*", "w",   "size", 0.42, 100.0, "pcell; chosen"],
+
+    # ---- Metal resistors ----
+    ["sky130_fd_pr__res_generic_l1",     "len", "size", 0.17, 100.0, "pcell; chosen"],
+    ["sky130_fd_pr__res_generic_l1",     "w",   "size", 0.17, 100.0, "pcell; chosen"],
+    ["sky130_fd_pr__res_generic_m[12]",  "len", "size", 0.14, 100.0, "pcell; chosen"],
+    ["sky130_fd_pr__res_generic_m[12]",  "w",   "size", 0.14, 100.0, "pcell; chosen"],
+    ["sky130_fd_pr__res_generic_m[34]",  "len", "size", 0.3,  100.0, "pcell; chosen"],
+    ["sky130_fd_pr__res_generic_m[34]",  "w",   "size", 0.3,  100.0, "pcell; chosen"],
+    ["sky130_fd_pr__res_generic_m5",     "len", "size", 1.6,  100.0, "pcell; chosen"],
+    ["sky130_fd_pr__res_generic_m5",     "w",   "size", 1.6,  100.0, "pcell; chosen"],
+
+    ["sky130_fd_pr__res_*", "gr", "option", "", "", ""],
+]
+
+# ======================== Connectivity and terminals ========================
+# What conducts and what joins what, copied from libs.tech/klayout/lvs/sky130.lvs (its connect lines),
+# by the names of sky130A.layermap. It finds which drawn shapes are one net, which net is which
+# terminal, and which shape is a terminal's pin.
+#   conductors  bottom to top; "minus" is cut out of it first (a gate splits the diffusion into S/D
+#               regions, a resistor's body marker splits its conductor into the two ends)
+#   contacts    [cut layer, conductor below, conductor above]
+#   joins       conductors joined where they overlap, without a cut
+#   pin_layers  conductors that can be pins, bottom to top: a net's pin is the highest one it reaches
+#   also_pins   conductors that are always pins of their net, besides the highest (the n-well, as in
+#               gpdk090: a pfet without a tap still has its body)
+[connectivity]
+conductors = [
+    { name = "nwell", layer = "nwell drawing" },
+    { name = "sd", layer = "diff drawing", minus = ["poly drawing", "diff res"] },
+    { name = "tap", layer = "tap drawing" },
+    { name = "poly", layer = "poly drawing", minus = ["poly res"] },
+    { name = "li1", layer = "li1 drawing", minus = ["li1 res"] },
+    { name = "met1", layer = "met1 drawing", minus = ["met1 res"] },
+    { name = "met2", layer = "met2 drawing", minus = ["met2 res"] },
+    { name = "met3", layer = "met3 drawing", minus = ["met3 res"] },
+    # met3 outside a MiM plate: only there does via3 reach met3 (met3_ncap in the LVS)
+    { name = "met3_free", layer = "met3 drawing", minus = ["met3 res", "capm drawing"] },
+    { name = "capm", layer = "capm drawing" },
+    { name = "met4", layer = "met4 drawing", minus = ["met4 res"] },
+    { name = "met4_free", layer = "met4 drawing", minus = ["met4 res", "capm2 drawing"] },
+    { name = "capm2", layer = "capm2 drawing" },
+    { name = "met5", layer = "met5 drawing", minus = ["met5 res"] },
+]
+contacts = [
+    ["licon1 drawing", "sd", "li1"],
+    ["licon1 drawing", "tap", "li1"],
+    ["licon1 drawing", "poly", "li1"],
+    ["mcon drawing", "li1", "met1"],
+    ["via drawing", "met1", "met2"],
+    ["via2 drawing", "met2", "met3_free"],
+    # via3 lands on all of met4, as on silicon; the LVS joins it only to met4 outside capm2
+    # (met4_ncap), so a via3 under capm2 would be missed there (roadmap: the router places none)
+    ["via3 drawing", "met3_free", "met4"],
+    ["via3 drawing", "capm", "met4"],
+    ["via4 drawing", "met4_free", "met5"],
+    ["via4 drawing", "capm2", "met5"],
+]
+# The LVS joins the n-well only to n-taps; every tap the pcells draw inside an n-well is one
+joins = [["nwell", "tap"], ["met3", "met3_free"], ["met4", "met4_free"]]
+pin_layers = ["nwell", "li1", "met1", "met2", "met3", "met4", "met5"]
+also_pins = ["nwell"]
+
+# Per device (first pattern that fits): its terminals in the netlist's order, and which net is
+# which. Each rule names nets; every net must be named exactly once, and a name not in "order"
+# (here "") marks a net that is no terminal.
+#   touches = conductors   the net that reaches one of them
+#   regions = conductor    its pieces from left to right, named in turn by "names" (S, D, S, ...);
+#                          swap = an option of the model (not the pcell) that exchanges the two names,
+#                          the shapes unchanged: S on the left at off (user, 2026-12-01)
+#   rest = names           the nets no rule named yet, bottom first (the two ends of a resistor)
+# Orders: the .subckt lines of libs.ref/sky130_fd_pr/spice; devices that are only a .model there
+# (diodes, res_generic_po, res_generic_l1, res_generic_m*) and the res_nd/pd types (only
+# res_generic_nd/pd has a .subckt) got names chosen here (2026-12-02), confirmed by the docs
+# cross-check (2026-12-11): diode a c = xschem diode.sym d0 d1 (anode first); res_generic r0 r1 =
+# libs.tech/ngspice/r+c.mrp1monte.spice; res_[np]d t1 t2 b = the res_generic_nd/pd .subckt.
+[[terminals]]
+devices = "sky130_fd_pr__[np]fet_*"
+order = ["d", "g", "s", "b"]
+rules = [{ touches = ["poly"], name = "g" }, { regions = "sd", names = ["s", "d"], swap = "switchSD" }, { touches = ["tap", "nwell"], name = "b" }]
+
+[[terminals]]
+devices = "sky130_fd_pr__cap_var_*"
+order = ["c0", "c1", "b"]
+rules = [{ touches = ["poly"], name = "c0" }, { touches = ["nwell"], name = "c1" }, { touches = ["tap"], name = "b" }]
+
+[[terminals]]
+devices = "sky130_fd_pr__model__cap_mim*"
+order = ["c0", "c1"]
+rules = [{ touches = ["capm", "capm2"], name = "c0" }, { rest = ["c1"] }]
+
+[[terminals]]
+devices = "sky130_fd_pr__diode_pw2nd_*"
+order = ["a", "c"]
+rules = [{ touches = ["sd"], name = "c" }, { touches = ["tap"], name = "a" }]
+
+[[terminals]]
+devices = "sky130_fd_pr__diode_pd2nw_*"
+order = ["a", "c"]
+rules = [{ touches = ["sd"], name = "a" }, { touches = ["nwell"], name = "c" }, { touches = ["tap"], name = "" }]
+
+[[terminals]]
+devices = "sky130_fd_pr__res_iso_pw"
+order = ["r0", "r1", "b"]
+rules = [{ touches = ["nwell"], name = "b" }, { rest = ["r0", "r1"] }]
+
+[[terminals]]
+devices = "sky130_fd_pr__res_*high_po_*"
+order = ["r0", "r1", "b"]
+rules = [{ touches = ["tap"], name = "b" }, { rest = ["r0", "r1"] }]
+
+[[terminals]]
+devices = "sky130_fd_pr__res_[np]d_*"
+order = ["t1", "t2", "b"]
+rules = [{ touches = ["tap"], name = "b" }, { rest = ["t1", "t2"] }]
+
+[[terminals]]
+devices = "sky130_fd_pr__res_generic_*"
+order = ["r0", "r1"]
+rules = [{ touches = ["tap"], name = "" }, { rest = ["r0", "r1"] }]
