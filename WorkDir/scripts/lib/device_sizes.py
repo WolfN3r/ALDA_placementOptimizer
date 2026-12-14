@@ -6,6 +6,8 @@ refused names, and how each netlist value follows from the layout params; szabog
 geometry comes from pdk_cells.
 
 size(pdk, name, values) -> {"device", "params", "copies", "notes", "footprint", "pins"}
+netlist_values(pdk, device, params) -> {netlist name (lower case): value, netlist units}: the
+    values that size() reads back as these layout params (random sizes, phase 2b)
     values: netlist values as spice_parser gives them (netlist units, any key case).
     params: the layout params in µm (size/count roles), on the pCell's grid; notes: netlist values
     the grid moved. Raises RefusedDevice for a name the PDK refuses or does not know, ValueError for
@@ -199,6 +201,25 @@ def _geometry(pdk: str, device: str, params: tuple) -> tuple:
     return g["footprint"], g["pins"]
 
 
+def _back(entry: dict, params: dict) -> dict:
+    """Layout params as the relations take them: sizes in metres, counts plain, fixed values too."""
+    back = {k: v * UM for k, v in params.items() if any(p["name"] == k and p["role"] == "size" for p in entry["params"])}
+    return back | {k: v for k, v in params.items() if k not in back} | {k: v * UM for k, v in entry["fixed"].items()}
+
+
+def netlist_values(pdk: str, device: str, params: dict) -> dict:
+    entry = pdk_cells.load_devices(pdk)["devices"][device]
+    group, scale = _group(pdk, device), _form(pdk)["scale"]
+    dims = {n.lower(): DIM[d] for d in DIM for n in group.get(d, [])}
+    back = _back(entry, params)
+    out = {n.lower(): params[n] for n in group.get("count", []) if n in params}
+    for rel in group.get("relations", []):
+        q = _forward(rel, back)
+        if q is not None:
+            out[rel["name"].lower()] = q / scale ** dims.get(rel["name"].lower(), 1)
+    return out
+
+
 def size(pdk: str, name: str, values: dict) -> dict:
     values = {k.lower(): v for k, v in values.items()}
     device = _device(pdk, name)
@@ -206,8 +227,7 @@ def size(pdk: str, name: str, values: dict) -> dict:
     group, scale = _group(pdk, device), _form(pdk)["scale"]
     known, used = _layout_params(pdk, device, group, values, scale)
     params = _on_grid(device, entry, known)
-    back = {k: v * UM for k, v in params.items() if any(p["name"] == k and p["role"] == "size" for p in entry["params"])}
-    back |= {k: v for k, v in params.items() if k not in back} | {k: v * UM for k, v in entry["fixed"].items()}
+    back = _back(entry, params)
     dims = {n.lower(): DIM[d] for d in DIM for n in group.get(d, [])}
     notes = []
     for rel in group.get("relations", []):

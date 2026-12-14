@@ -199,5 +199,31 @@
   "block_edge": {"layer": "Metal3", "width": "M3.1"},
   "structure_gap_range": [0.0, 6.0],
   "_about_structure_gap_min": "Hand floors for rules no checker has right, applied to structure_gap and block_gap. None known for gf180mcuD.",
-  "structure_gap_min": {}
+  "structure_gap_min": {},
+  "_about_terminal_names": "The engine's terminal names (symmetry, pin assignment, wells): per class, PDK terminal -> engine name; a terminal not listed keeps its PDK name.",
+  "terminal_names": {
+    "nmos": {"D": "drain", "G": "gate", "S": "source", "B": "bulk"},
+    "pmos": {"D": "drain", "G": "gate", "S": "source", "B": "bulk"},
+    "nvt": {"D": "drain", "G": "gate", "S": "source", "B": "bulk"},
+    "res": {"M": "n1", "P": "n2", "B": "substrate"},
+    "rdiff_n": {"M": "n1", "P": "n2", "B": "substrate"},
+    "rdiff_p": {"M": "n1", "P": "n2", "B": "substrate"},
+    "rwell": {"M": "n1", "P": "n2", "B": "substrate"},
+    "rpwell": {"M": "n1", "P": "n2", "B": "substrate"},
+    "rmetal": {"M": "n1", "P": "n2", "B": "substrate"},
+    "cap": {"B": "n1", "G": "n2"}
+  },
+  "_about_pin_groups": "Pin groups per class for pcell.pin_rects (lib/backend_pdkjson, lib/block_router): group -> the engine terminal names whose pins it holds, sorted along x. A class not listed has one group per terminal, named after it.",
+  "pin_groups": {
+    "nmos": {"sd": ["source", "drain"], "gate": ["gate"]},
+    "pmos": {"sd": ["source", "drain"], "gate": ["gate"]},
+    "nvt": {"sd": ["source", "drain"], "gate": ["gate"]},
+    "res": {"ends": ["n1", "n2"]},
+    "rdiff_n": {"ends": ["n1", "n2"]},
+    "rdiff_p": {"ends": ["n1", "n2"]},
+    "rwell": {"ends": ["n1", "n2"]},
+    "rpwell": {"ends": ["n1", "n2"]},
+    "rmetal": {"ends": ["n1", "n2"]},
+    "cap": {"top": ["n1"], "bottom": ["n2"]}
+  }
 }

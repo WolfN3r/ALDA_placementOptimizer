@@ -11,7 +11,13 @@ pdk_dirs(roots=PDK_ROOTS)             -> {name: folder} of every <root>/<name>/p
 load_pdk(name)                        -> dict
 pcell_params(pdk, model, values)      -> {pcell parameter: value}
 footprint(pdk, model, pcell_params)   -> (width, height) of one copy, µm
+origin(pdk, model, pcell_params)      -> (x0, y0): lower-left corner of the copy in the PCell frame
+pin_groups(pdk, model, pcell_params)  -> {pin group: layer}
 pin_rects(pdk, model, params, group)  -> pin rects of one copy (PCell frame, on grid)
+
+A PDK of the pCell model (WorkDir/pdk/<name>/devices_<name>.json, plan pce_model_devices.md phase
+2b) is loaded by lib/pdk_model ("source": "pce"); its values come from lib/device_sizes and the
+PDK's own pCell (exact per size, cached), not from fitted pdk.json terms.
 """
 from __future__ import annotations
 
@@ -55,7 +61,14 @@ def pdk_dirs(roots=None) -> dict:
     return found
 
 
+def _pce(pdk: dict) -> bool:
+    return pdk.get("source") == "pce"
+
+
 def load_pdk(name: str) -> dict:
+    if (_PDK_ROOT / name / f"devices_{name}.json").exists():
+        import pdk_model            # pip klayout and the pCell model: only for such a PDK
+        return pdk_model.load(name)
     folder = pdk_dirs().get(name)
     if folder is None:
         raise FileNotFoundError(f"load_pdk: no {name}/pdk.json in {', '.join(map(str, PDK_ROOTS))}"
@@ -70,6 +83,9 @@ def snap(value: float, grid: float) -> float:
 def pcell_params(pdk: dict, model: str, values: dict) -> dict:
     """Netlist values (e.g. {"W", "L", "nf"}) -> PCell parameters, each
     snap_params entry rounded to the grid the PCell draws it on."""
+    if _pce(pdk):
+        import device_sizes
+        return device_sizes.size(pdk["pdk"], model, values)["params"]
     d = pdk["devices"][model]
     env = {**pdk["netlist_defaults"], **values}
     p = {k: round(eval_expr(v, env), _ROUND) for k, v in d["map"].items()}
@@ -82,7 +98,15 @@ def _linear(coefs: dict, env: dict) -> float:
     return sum(c * (1.0 if term == "1" else eval_expr(term, env)) for term, c in coefs.items())
 
 
+def _geometry(pdk: dict, model: str, params: dict) -> tuple:
+    import device_sizes
+    return device_sizes._geometry(pdk["pdk"], model, tuple(sorted(params.items())))
+
+
 def footprint(pdk: dict, model: str, params: dict) -> tuple[float, float]:
+    if _pce(pdk):
+        x0, y0, x1, y1 = _geometry(pdk, model, params)[0]
+        return round(x1 - x0, _ROUND), round(y1 - y0, _ROUND)
     fp = pdk["devices"][model]["footprint"]
     return round(_linear(fp["w"], params), _ROUND), round(_linear(fp["h"], params), _ROUND)
 
@@ -95,12 +119,35 @@ def _snap_down(value: float, grid: float) -> float:
     return round(math.floor(value / grid + _GRID_TOL) * grid, _ROUND)
 
 
+def origin(pdk: dict, model: str, params: dict) -> tuple[float, float]:
+    if _pce(pdk):
+        return _geometry(pdk, model, params)[0][:2]
+    fp = pdk["devices"][model]["footprint"]
+    return round(_linear(fp["x0"], params), _ROUND), round(_linear(fp["y0"], params), _ROUND)
+
+
+def _pce_pins(pdk: dict, model: str, params: dict, group: str) -> list:
+    """(layer, rect) of the group's terminals, sorted along x then y."""
+    d, pins = pdk["devices"][model], _geometry(pdk, model, params)[1]
+    return sorted((p for t in d["pin_groups"][group] for p in pins.get(d["pdk_terminals"][t], [])),
+                  key=lambda p: (p[1][0], p[1][1]))
+
+
+def pin_groups(pdk: dict, model: str, params: dict) -> dict:
+    if _pce(pdk):
+        return {g: _pce_pins(pdk, model, params, g)[0][0] for g in pdk["devices"][model]["pin_groups"]
+                if _pce_pins(pdk, model, params, g)}
+    return {g: pg["layer"] for g, pg in pdk["devices"][model]["pins"].items()}
+
+
 def pin_rects(pdk: dict, model: str, params: dict, group: str) -> list:
     """Pin rects (x0, y0, x1, y1) of one copy in the PCell frame, one per shape of
     the pins group in its order. Size = max(fitted size, <size>_min) (a lower bound
     where the fit is not exact); every edge snapped inward to the grid, so the
     rect is on grid and inside the real metal. A fixed cell stores its rects as is
     ("rects"); a ring group ("ring_w") gives the four bands of each fitted outer rect."""
+    if _pce(pdk):
+        return [tuple(r) for _, r in _pce_pins(pdk, model, params, group)]
     g, grid = pdk["devices"][model]["pins"][group], pdk["grid"]
     if "rects" in g:
         return [tuple(r) for r in g["rects"]]

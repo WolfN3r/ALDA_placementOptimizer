@@ -13,7 +13,9 @@ Holds no PDK code: a back end per PDK kind reads the devices and builds the geom
              devices are dropped (their blocks get "error", listed in "dropped_devices").
 
 Back ends (BACKENDS, the only place that names them): gpdk090 -> lib/backend_gpdk090.py,
-every <root>/<name>/pdk.json of the search path (lib/pcell) -> lib/backend_pdkjson.py. A new kind of PDK (e.g. another
+a PDK of the pCell model (WorkDir/pdk/<name>/devices_<name>.json: sky130A, gf180mcuD) ->
+lib/backend_pce.py (blocks only, no structures yet), every <root>/<name>/pdk.json of the search
+path (lib/pcell) -> lib/backend_pdkjson.py. A new kind of PDK (e.g. another
 PCell source) is a new back-end module with the same interface and one line in BACKENDS.
 
 Standalone:  python 013_deviceGenerator.py <netlist> <seed> [--pdk sky130] [--pdk-root dir ...] [--params f.json ...]
@@ -39,6 +41,7 @@ from hierarchy_builder import group_blocks
 from netlist_blocks    import build_netlist_json, classify_nets, placement_config
 from pdk_detect        import GPDK090
 import backend_gpdk090
+import backend_pce
 import backend_pdkjson
 import pcell
 
@@ -47,8 +50,9 @@ import pcell
 # =============================================================================
 DEBUG = False
 
-# PDK name -> back-end module; any other name is a WorkDir/pdk/<name>/pdk.json
-BACKENDS = {GPDK090: backend_gpdk090}
+# PDK name -> back-end module; a PDK of the pCell model (WorkDir/pdk/<name>/devices_<name>.json)
+# -> lib/backend_pce; any other name is a WorkDir/pdk/<name>/pdk.json
+BACKENDS = {GPDK090: backend_gpdk090, **{p: backend_pce for p in backend_pce.pdk_names()}}
 DEFAULT_BACKEND = backend_pdkjson
 
 # =============================================================================

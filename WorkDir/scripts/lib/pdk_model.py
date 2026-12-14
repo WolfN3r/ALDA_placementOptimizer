@@ -4,9 +4,11 @@ One loader for a PDK of the pCell model (plan pce_model_devices.md, §7 Q3): dev
 merged into the spacing and ring parts of a pdk.json-shaped dict, so pdk.json readers work on it.
 Phase 3d: classes, groups, rings, gaps; footprint and pins come with phase 2b.
 
-load(pdk) -> {"pdk", "grid", "devices", "guard_rings", "structure_gap", "block_gap",
+load(pdk) -> {"pdk", "source": "pce", "grid", "devices", "guard_rings", "structure_gap", "block_gap",
               "intrinsic_violations"}
-  devices[m]: class, device_group, ring, merge_layers ([layer, datatype]), clearance + gap (ringed)
+  devices[m]: class, device_group, ring, merge_layers ([layer, datatype]), clearance + gap (ringed),
+      terminals (the engine's names, alda terminal_names), pdk_terminals {engine name: PDK name},
+      pin_groups {group: [engine names]} (alda pin_groups, else one group per terminal)
   guard_rings[kind]: generator "pdk_rings", grw_min, tap_inset (implant enclosure of the tap),
       fill [{name, layer, enclosure}], footprint (tap band + implant, linear in IW, IL, GRW), for_class
   guard_rings[frame] (deep n-well frames): generator "pdk_rings", grw_min, frame {around, hole,
@@ -70,11 +72,15 @@ def load(pdk: str) -> dict:
     devices = {}
     for m in pdk_cells.load_devices(pdk)["devices"]:
         d = alda["devices"][m]
+        names = alda["terminal_names"].get(d["class"], {})
+        terms = {names.get(t, t): t for t in pdk_cells.load_devices(pdk)["devices"][m]["terminals"]}
         devices[m] = {"class": d["class"], "device_group": d["device_group"], "ring": pdk_gaps.ring_of(pdk, m),
+                      "terminals": list(terms), "pdk_terminals": terms,
+                      "pin_groups": alda["pin_groups"].get(d["class"], {t: [t] for t in terms}),
                       "merge_layers": [list(lmap[f"{n} drawing"]) for n in d.get("merge_layers", [])],
                       **gaps["devices"].get(m, {})}
     floors = alda["structure_gap_min"]
-    return {"pdk": pdk, "grid": pdk_gaps._grid(pdk), "devices": devices,
+    return {"pdk": pdk, "source": "pce", "grid": pdk_gaps._grid(pdk), "devices": devices,
             "guard_rings": {**{k: _ring(pdk, k, alda["classes"]) for k in pdk_rings.kinds(pdk)},
                             **{k: _frame(pdk, k) for k in pdk_rings.frames(pdk)}},
             "structure_gap": _floored(gaps["structure_gap"], floors),

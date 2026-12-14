@@ -213,5 +213,26 @@
   "block_edge": {"layer": "met3", "width": "m3.1"},
   "structure_gap_range": [0.0, 8.0],
   "_about_structure_gap_min": "Hand floors for rules no checker has right, applied to structure_gap and block_gap (from characterize.json): hvi.5 0.70 for p_ring_hv against n_ring, riso, var and dnw_frame.",
-  "structure_gap_min": {"n_ring|p_ring_hv": 0.7, "p_ring_hv|riso": 0.7, "p_ring_hv|var": 0.7, "dnw_frame|p_ring_hv": 0.7}
+  "structure_gap_min": {"n_ring|p_ring_hv": 0.7, "p_ring_hv|riso": 0.7, "p_ring_hv|var": 0.7, "dnw_frame|p_ring_hv": 0.7},
+  "_about_terminal_names": "The engine's terminal names (symmetry, pin assignment, wells): per class, PDK terminal -> engine name; a terminal not listed keeps its PDK name.",
+  "terminal_names": {
+    "nmos": {"d": "drain", "g": "gate", "s": "source", "b": "bulk"},
+    "pmos": {"d": "drain", "g": "gate", "s": "source", "b": "bulk"},
+    "res": {"r0": "n1", "r1": "n2", "b": "substrate"},
+    "riso": {"r0": "n1", "r1": "n2", "b": "substrate"},
+    "rmetal": {"r0": "n1", "r1": "n2", "b": "substrate"},
+    "rdiff": {"t1": "n1", "t2": "n2", "b": "substrate"},
+    "var": {"b": "substrate"},
+    "cap": {"c0": "n1", "c1": "n2"}
+  },
+  "_about_pin_groups": "Pin groups per class for pcell.pin_rects (lib/backend_pdkjson, lib/block_router): group -> the engine terminal names whose pins it holds, sorted along x. A class not listed has one group per terminal, named after it.",
+  "pin_groups": {
+    "nmos": {"sd": ["source", "drain"], "gate": ["gate"]},
+    "pmos": {"sd": ["source", "drain"], "gate": ["gate"]},
+    "res": {"ends": ["n1", "n2"]},
+    "riso": {"ends": ["n1", "n2"]},
+    "rmetal": {"ends": ["n1", "n2"]},
+    "rdiff": {"ends": ["n1", "n2"]},
+    "cap": {"top": ["n1"], "bottom": ["n2"]}
+  }
 }

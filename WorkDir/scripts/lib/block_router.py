@@ -209,9 +209,9 @@ def _slot_geom(pdk: dict, v: dict, s: dict, by_id: dict, rail: str) -> dict:
         params = v["unit_pcell"] if s["full_size_dummy"] else v["dummies"]["pcell"]
     else:
         model, params = by_id[s["block_id"]]["model"], v["unit_pcell"]
-    fp = pdk["devices"][model]["footprint"]
     w, h = pcell.footprint(pdk, model, params)
-    cx, cy = pcell._linear(fp["x0"], params) + w / 2, pcell._linear(fp["y0"], params) + h / 2
+    x0, y0 = pcell.origin(pdk, model, params)
+    cx, cy = x0 + w / 2, y0 + h / 2
     sgn = 1 if s["orient"] == "R0" else -1
 
     def place(r):
@@ -220,8 +220,8 @@ def _slot_geom(pdk: dict, v: dict, s: dict, by_id: dict, rail: str) -> dict:
         return _r(xs[0], ys[0], xs[1], ys[1])
 
     groups = {}
-    for name, g in pdk["devices"][model]["pins"].items():
-        axis = 0 if g["order"] == "x" else 1
+    for name in pcell.pin_groups(pdk, model, params):
+        axis = 0 if pdk["devices"][model].get("pins", {}).get(name, {}).get("order", "x") == "x" else 1
         groups[name] = sorted((place(r) for r in pcell.pin_rects(pdk, model, params, name)), key=lambda r: r[axis])
     out = {"slot": s, "dummy": dummy, "groups": groups,
            "bbox": _r(s["x"] - s["w"] / 2, s["y"] - s["h"] / 2, s["x"] + s["w"] / 2, s["y"] + s["h"] / 2)}

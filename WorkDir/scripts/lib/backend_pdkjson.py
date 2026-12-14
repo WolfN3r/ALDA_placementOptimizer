@@ -208,10 +208,9 @@ def _cap_detail(pdk: dict, model: str, params: dict, slots: list, terminals: dic
     lib/block_router): per copy the met3 bottom plate (the whole cell), capm (w x l at the PCell
     origin), the met4 top plate and the met4 bottom-plate strap (pdk.json pins), both as block
     pins. magic extracts the cap as (*mimcap, *m3): n1 = top plate, n2 = bottom plate."""
-    fp = pdk["devices"][model]["footprint"]
-    x0, y0 = pcell._linear(fp["x0"], params), pcell._linear(fp["y0"], params)
-    layer = {g: next(n for n, l in pdk["routing"]["layers"].items() if l["gds"] == pg["layer"])
-             for g, pg in pdk["devices"][model]["pins"].items()}      # met4 (cap_mim_m3_1), met5 (m3_2 top)
+    x0, y0 = pcell.origin(pdk, model, params)
+    layer = {g: next(n for n, l in pdk["routing"]["layers"].items() if l["gds"] == gds)
+             for g, gds in pcell.pin_groups(pdk, model, params).items()}      # met4 (cap_mim_m3_1), met5 (m3_2 top)
     pins, devices = [], []
     for s in slots:
         ox, oy = s["x"] - s["w"] / 2 - x0, s["y"] - s["h"] / 2 - y0
@@ -231,9 +230,9 @@ def _pin_detail(pdk: dict, model: str, params: dict, slots: list, terminals: dic
     """Viewer detail of a variant without in-block routing: per copy every pdk.json pin
     rect in the block frame with its layer (gds) and terminal. A group named after a
     terminal is that terminal; "ends" (res) are _ENDS by order; others (MOS sd) have none."""
-    fp = pdk["devices"][model]["footprint"]
-    x0, y0 = pcell._linear(fp["x0"], params), pcell._linear(fp["y0"], params)
-    rects = {g: pcell.pin_rects(pdk, model, params, g) for g in pdk["devices"][model]["pins"]}
+    x0, y0 = pcell.origin(pdk, model, params)
+    layers = pcell.pin_groups(pdk, model, params)
+    rects = {g: pcell.pin_rects(pdk, model, params, g) for g in layers}
     devices = []
     for s in slots:
         ox, oy = s["x"] - s["w"] / 2 - x0, s["y"] - s["h"] / 2 - y0
@@ -242,7 +241,7 @@ def _pin_detail(pdk: dict, model: str, params: dict, slots: list, terminals: dic
             for k, r in enumerate(rs):
                 term = g if g in terminals else _ENDS[k] if g == "ends" and k < len(_ENDS) else None
                 pins.append({"terminal": term or g, "net": terminals.get(term) or "",
-                             "layer": pdk["devices"][model]["pins"][g]["layer"],
+                             "layer": layers[g],
                              "rect": [round(r[0] + ox, _ROUND), round(r[1] + oy, _ROUND),
                                       round(r[2] + ox, _ROUND), round(r[3] + oy, _ROUND)]})
         devices.append({"row": s["row"], "col": s["col"], "block_id": s["block_id"], "pins": pins})
@@ -346,9 +345,10 @@ def _device_block(dev: dict, pdk: dict, hierarchy_map: dict, pdk_name: str, fing
 
 
 def generate_blocks(devices: list, pdk: dict, top_ports: list, hierarchy_map: dict, pdk_name: str,
-                    finger_split: str = "off") -> tuple:
+                    finger_split: str = "off", device_block=None) -> tuple:
     """(blocks, netlist, symmetry_constraints) — same steps as 011's
-    wmi_generate_netlist_blocks, sizes from the netlist, shapes from pdk.json."""
+    wmi_generate_netlist_blocks, sizes from the netlist, shapes from pdk.json (device_block:
+    another back end's block of one device, lib/backend_pce)."""
     all_nets = {n for d in devices for n in d["terminals"].values() if n}
     power_nets  = {n for n in all_nets if n.lower() in POWER_ALIASES}
     signal_nets = {p for p in top_ports if p.lower() not in POWER_ALIASES}
@@ -360,7 +360,7 @@ def generate_blocks(devices: list, pdk: dict, top_ports: list, hierarchy_map: di
 
     blocks = []
     for dev in collapsed:
-        block = _device_block(dev, pdk, hierarchy_map, pdk_name, finger_split)
+        block = (device_block or _device_block)(dev, pdk, hierarchy_map, pdk_name, finger_split)
         if "error" in block:
             logger.warning("Block %d (%s): %s", dev["block_id"], dev["inst"], block["error"])
         else:
