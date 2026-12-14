@@ -814,9 +814,11 @@ def wmi_generate_netlist_blocks(
 # --- Back end --------------------------------------------------------------------
 
 class Backend:
-    def __init__(self, pdk_name: str, params_paths=()):
+    def __init__(self, pdk_name: str, params_paths=(), finger_split: str = "off"):
         if params_paths:
             raise ValueError("gpdk090: --params is a pdk.json option")
+        if finger_split != "off":
+            raise ValueError("gpdk090: --finger-split is a pdk.json option")
         with open(_PDK_DIR / "gpdk090_tech_simple.json", encoding="utf-8") as f:
             tech_data = json.load(f)
         with open(_PDK_DIR / "gpdk090_device_rules.json", encoding="utf-8") as f:

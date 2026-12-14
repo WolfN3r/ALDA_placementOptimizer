@@ -17,9 +17,11 @@ every <root>/<name>/pdk.json of the search path (lib/pcell) -> lib/backend_pdkjs
 PCell source) is a new back-end module with the same interface and one line in BACKENDS.
 
 Standalone:  python 013_deviceGenerator.py <netlist> <seed> [--pdk sky130] [--pdk-root dir ...] [--params f.json ...]
-             [--sym-mode balanced] [--drop-unknown] [--random-sizes]   JSON on stdout (debugging only)
-Pipeline:    run(netlist_path, seed, pdk, params_paths, sym_mode, drop_unknown, random_sizes, top)
-             (pdk default gpdk090; random_sizes: gpdk090 only, pdk.json has no size ranges)
+             [--sym-mode balanced] [--drop-unknown] [--random-sizes] [--finger-split off|nfm]
+             JSON on stdout (debugging only)
+Pipeline:    run(netlist_path, seed, pdk, params_paths, sym_mode, drop_unknown, random_sizes, top, finger_split)
+             (pdk default gpdk090; random_sizes: gpdk090 only, pdk.json has no size ranges;
+             finger_split "nfm": pdk.json only, MOS variants per nf x M split, plan nf_m_split.md)
              regroup(data, blocks, top_ports)    groups of some blocks of a run (021 rounds)
 """
 
@@ -103,7 +105,8 @@ def regroup(data: dict, blocks: list, top_ports: list) -> list:
     """Groups of some of a run's blocks ([C] + [D] again; 021's hierarchy rounds). top_ports: the
     nets that leave these blocks. ValueError if the back end cannot build a group."""
     pdk = data["generation_params"].get("pdk", GPDK090)
-    backend = BACKENDS.get(pdk, DEFAULT_BACKEND).Backend(pdk)
+    backend = BACKENDS.get(pdk, DEFAULT_BACKEND).Backend(
+        pdk, finger_split=data["generation_params"].get("finger_split", "off"))
     backend.resume(data)
     sc, pconf = data["symmetry_constraints"], data["placement_config"]
     groups, unbuilt = backend.structures(group_blocks(sc, blocks, pconf), blocks, sc, top_ports, pconf)
@@ -112,11 +115,15 @@ def regroup(data: dict, blocks: list, top_ports: list) -> list:
 
 
 def run(netlist_path: str, seed: int, pdk: str = GPDK090, params_paths=(), sym_mode: str = "balanced",
-        drop_unknown: bool = False, random_sizes: bool = False, top: str = "") -> dict:
+        drop_unknown: bool = False, random_sizes: bool = False, top: str = "", finger_split: str = "off") -> dict:
     path = Path(netlist_path)
     if not path.exists():
         raise FileNotFoundError(f"Netlist not found: {path}")
-    backend = BACKENDS.get(pdk, DEFAULT_BACKEND).Backend(pdk, params_paths)
+    backend = BACKENDS.get(pdk, DEFAULT_BACKEND).Backend(pdk, params_paths, finger_split)
+    if finger_split != "off":
+        logger.warning("--finger-split %s: MOS devices may be laid out with other nf / m than the netlist's; "
+                       "this can change the circuit's parameters (layout effects the simulation does not see). "
+                       "Write the chosen split back to the netlist and re-simulate.", finger_split)
 
     logger.info("Parsing: %s  pdk=%s  params=%s  sym_mode=%s", path.name, pdk, list(params_paths), sym_mode)
     instances: dict = {}
@@ -175,11 +182,14 @@ def main_standalone() -> None:
                         help="drop the devices of groups the back end cannot build (warning) instead of stopping")
     parser.add_argument("--random-sizes", action="store_true", dest="random_sizes",
                         help="random device sizes, equal within a group (gpdk090 only)")
+    parser.add_argument("--finger-split", default="off", choices=["off", "nfm"], dest="finger_split",
+                        help="nfm: MOS layout variants per nf x M split at the netlist's nf*m and finger width; "
+                             "may change the circuit's parameters (pdk.json PDKs; default off)")
     args = parser.parse_args()
     pcell.set_pdk_roots(args.pdk_root)
     try:
         result = run(args.netlist, args.seed, args.pdk, params_paths=args.params, sym_mode=args.sym_mode,
-                     drop_unknown=args.drop_unknown, random_sizes=args.random_sizes)
+                     drop_unknown=args.drop_unknown, random_sizes=args.random_sizes, finger_split=args.finger_split)
         print(json.dumps(result, ensure_ascii=False, indent=2))
     except (FileNotFoundError, ValueError, KeyError) as exc:
         logger.error("%s", exc)

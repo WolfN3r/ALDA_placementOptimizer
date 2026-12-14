@@ -179,7 +179,7 @@ def _run(args) -> None:
         gen = _load_script("013_deviceGenerator.py")
         blocks_data: dict = gen.run(args.netlist, args.seed, pdk=pdk_name, params_paths=args.params,
                                      sym_mode=args.sym_mode, drop_unknown=args.drop_unknown,
-                                     random_sizes=args.random_sizes, top=args.top)
+                                     random_sizes=args.random_sizes, top=args.top, finger_split=args.finger_split)
         pdk_detect.check_blocks(blocks_data, models, args.drop_unknown)
         done.update(blocks=len(blocks_data["blocks"]), dropped=len(blocks_data.get("dropped_devices", [])),
                     subckts=pdk_detect.subckts_in(args.netlist), top=blocks_data["instances"][""],
@@ -242,6 +242,9 @@ if __name__ == "__main__":
     parser.add_argument("--random-sizes", dest="random_sizes", action="store_true", default=False,
                         help="With --netlist: random device sizes, equal within a group, instead of the netlist's (gpdk090 only; "
                              "always on without --netlist)")
+    parser.add_argument("--finger-split", dest="finger_split", default="off", choices=["off", "nfm"],
+                        help="With --netlist: nfm = MOS layout variants per nf x M split at the netlist's nf*m and "
+                             "finger width; may change the circuit's parameters (pdk.json PDKs; default: %(default)s)")
     parser.add_argument("--top", default="",
                         help="With --netlist: name of the top .subckt (default: the last one in the file)")
     parser.add_argument("--stop-after", dest="stop_after", default="", choices=["", "generate"],

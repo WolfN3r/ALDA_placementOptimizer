@@ -146,10 +146,19 @@ def _set_props(inst, props: dict) -> None:
             inst.set_property(name, text)
 
 
-def _device_props(blk: dict, sym: dict | None) -> dict:
+def _device_props(blk: dict, sym: dict | None, variant: dict) -> dict:
+    """Name, model, sizes, nets, symmetry of a device; sizes are the netlist's unless the
+    variant is an nf x M split (backend_pdkjson: lone {"nf", "multiplier", "W"}, group
+    {"nf", "copies": {block_id: M'}}, block ids as str after JSON) at the same finger width."""
     p = blk["parameters"]
-    return {"name": blk["inst"], "model": blk["device_type"],
-            "sizes": {k: p[src] for k, src in _SIZE_PARAMS if src in p},
+    sizes = {k: p[src] for k, src in _SIZE_PARAMS if src in p}
+    split = variant.get("split")
+    if split:
+        nf = split["nf"]
+        copies = {str(b): c for b, c in split.get("copies", {}).items()}
+        sizes.update(W=split.get("W", round(nf * p["width"] / p["num_fingers"], 6)), nf=nf,
+                     m=split.get("multiplier", copies.get(str(blk["block_id"]))))
+    return {"name": blk["inst"], "model": blk["device_type"], "sizes": sizes,
             "nets": blk.get("terminals"), "symmetry": sym}
 
 
@@ -212,7 +221,7 @@ def build_block(ly, cells: _Cells, pdk: dict, variant: dict, by_id: dict, name: 
         if s["block_id"] is not None:
             blk = by_id[s["block_id"]]
             model, params, label = blk["device_type"], variant.get("unit_pcell", blk["parameters"]["pcell"]), blk["inst"]
-            props = _device_props(blk, sym.get(blk["block_id"]))
+            props = _device_props(blk, sym.get(blk["block_id"]), variant)
         else:
             dummy = dummy_of(variant, s)
             model = dummy["model"]

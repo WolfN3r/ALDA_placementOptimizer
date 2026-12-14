@@ -36,6 +36,7 @@ python WorkDir/scripts/main.py --job job.json --log run.jsonl
 | `seed` | int | `42` | random seed of every stage |
 | `num_blocks` | int | `15` | devices of the random netlist (ignored with `netlist`) |
 | `random_sizes` | bool | `false` | random device sizes instead of the netlist's (gpdk090 only) |
+| `finger_split` | `off`\|`nfm` | `off` | `nfm`: MOS layout variants per nf × m split at the netlist's nf·m and finger width; the layout may then differ from the netlist's nf / m (warning; pdk.json PDKs only) |
 | `sym_mode` | `matched`\|`balanced`\|`mirrored` | `balanced` | symmetry constraints from the netlist |
 | `drop_unknown` | bool | `false` | drop devices without a valid block (warning) instead of stopping |
 | `run_mode` | `random`\|`exhaustive`\|`user` | `exhaustive` | which topology/optimizer combos run |

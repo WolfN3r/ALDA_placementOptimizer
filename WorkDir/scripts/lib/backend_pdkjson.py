@@ -56,6 +56,7 @@ _ENDS = ("n1", "n2")        # res "ends" pin group, k = 0 (bottom) first
 _IDENT_RE = re.compile(r"[A-Za-z_]\w*(?!\w|\s*\()")     # names, not function calls (sqrt(...))
 _ROUND = 6
 _LIMIT_TOL = 1e-6           # µm, netlist values against the PDK's parameter limits
+_SPLIT_N_MAX_KEEP = 4       # nf * M at or below this never splits (plan nf_m_split.md)
 
 # =============================================================================
 # LOGGING
@@ -132,6 +133,25 @@ def copy_variants(w: float, h: float, copies: int, gx: float, gy: float) -> list
         "is_used":       i == 0,
         "rotation_deg":  0,
     } for i, (_, rows, cols, W, H) in enumerate(kept)]
+
+
+def finger_splits(nf: int, M: int, W: float, limits: dict) -> set:
+    """Splits (nf', M', W') of a MOS device (nf fingers, M copies, width W per copy) at its
+    finger width W / nf: its own, plus every even nf' dividing N = nf * M (none when
+    N <= _SPLIT_N_MAX_KEEP). A split outside the PDK's limits (pdk.json "limits") is dropped."""
+    nf, M = int(nf), int(M)
+    n = nf * M
+    out = {(nf, M, W)}
+    if n <= _SPLIT_N_MAX_KEEP:
+        return out
+    for k in range(2, n + 1, 2):
+        if n % k or k == nf:
+            continue
+        values = {"nf": k, "W": round(k * W / nf, _ROUND)}
+        if all(limits[p][0] - _LIMIT_TOL <= v <= limits[p][1] + _LIMIT_TOL
+               for p, v in values.items() if p in limits):
+            out.add((k, n // k, values["W"]))
+    return out
 
 
 def segment_pcell(pdk: dict, model: str, L: float, s: int) -> dict | None:
@@ -232,7 +252,17 @@ def _pin_detail(pdk: dict, model: str, params: dict, slots: list, terminals: dic
 
 # --- Blocks (from 012) --------------------------------------------------------------------
 
-def _device_block(dev: dict, pdk: dict, hierarchy_map: dict, pdk_name: str) -> dict:
+def _mos_splits(dev: dict, pdk: dict) -> list:
+    """(pcell, copies, split) per finger_splits candidate of a MOS device, the netlist's own first."""
+    nf, W = int(dev["parsed"]["nf"]), dev["parsed"]["W"]
+    own = (nf, dev["copies"], W)
+    cands = sorted(finger_splits(nf, dev["copies"], W, pdk["devices"][dev["pdk_type"]].get("limits", {})),
+                   key=lambda c: (c[:2] != own[:2], c[0]))
+    return [(pcell.pcell_params(pdk, dev["pdk_type"], dict(dev["parsed"], nf=k, W=w)), m,
+             {"nf": k, "multiplier": m, "W": w}) for k, m, w in cands]
+
+
+def _device_block(dev: dict, pdk: dict, hierarchy_map: dict, pdk_name: str, finger_split: str = "off") -> dict:
     model, cls = dev["pdk_type"], dev["device_class"]
     missing = [k for k, v in dev["parsed"].items() if v is None]
     if missing:
@@ -246,12 +276,17 @@ def _device_block(dev: dict, pdk: dict, hierarchy_map: dict, pdk_name: str) -> d
                 "error": f"{model}: {', '.join(illegal)}", "generation_attempts": 1}
     p = pcell.pcell_params(pdk, model, dev["parsed"])
     uw, uh = pcell.footprint(pdk, model, p)
-    shapes = cap_shapes(pdk, model, dev["parsed"]["W"], dev["parsed"]["L"]) if cls == "cap" else [p]
+    if cls == "cap":
+        shapes = [(s, dev["copies"], None) for s in cap_shapes(pdk, model, dev["parsed"]["W"], dev["parsed"]["L"])]
+    elif finger_split == "nfm" and cls in _MOS_CLASSES:
+        shapes = _mos_splits(dev, pdk)
+    else:
+        shapes = [(p, dev["copies"], None)]
     variants = []
-    for shape in shapes:
+    for shape, copies, split in shapes:
         sw, sh = pcell.footprint(pdk, model, shape)
         gx, gy = _gaps(pdk, model, shape)
-        for v in copy_variants(sw, sh, dev["copies"], gx, gy):
+        for v in copy_variants(sw, sh, copies, gx, gy):
             wrap = structure_placer.ring_wrap(pdk, model, v["main_bbox"]["x_max"], v["main_bbox"]["y_max"], "R0", "R0")
             ox, oy = (wrap[2], wrap[3]) if wrap else (0.0, 0.0)
             if wrap:
@@ -263,13 +298,17 @@ def _device_block(dev: dict, pdk: dict, hierarchy_map: dict, pdk_name: str) -> d
                           for r in range(v["layout"]["rows"]) for c in range(v["layout"]["cols"])]
             v["guard_ring"] = wrap[4] if wrap else None
             v["unit_pcell"] = shape
+            if split:
+                v["split"] = split
             if cls == "cap":
                 v["routing"] = _cap_detail(pdk, model, shape, v["slots"], dev["terminals"])
             else:
                 v["detail"] = _pin_detail(pdk, model, shape, v["slots"], dev["terminals"])
             variants.append(v)
     if len(shapes) > 1:
-        variants.sort(key=lambda v: max(v["layout"]["aspect_ratio"], 1 / v["layout"]["aspect_ratio"]))
+        if cls == "cap":
+            variants.sort(key=lambda v: max(v["layout"]["aspect_ratio"], 1 / v["layout"]["aspect_ratio"]))
+        # MOS splits: the netlist's own split stays the starting variant
         for i, v in enumerate(variants):
             v["is_used"] = i == 0
     if cls in _PASSIVE_CLASSES:
@@ -307,7 +346,8 @@ def _device_block(dev: dict, pdk: dict, hierarchy_map: dict, pdk_name: str) -> d
     return block
 
 
-def generate_blocks(devices: list, pdk: dict, top_ports: list, hierarchy_map: dict, pdk_name: str) -> tuple:
+def generate_blocks(devices: list, pdk: dict, top_ports: list, hierarchy_map: dict, pdk_name: str,
+                    finger_split: str = "off") -> tuple:
     """(blocks, netlist, symmetry_constraints) — same steps as 011's
     wmi_generate_netlist_blocks, sizes from the netlist, shapes from pdk.json."""
     all_nets = {n for d in devices for n in d["terminals"].values() if n}
@@ -321,7 +361,7 @@ def generate_blocks(devices: list, pdk: dict, top_ports: list, hierarchy_map: di
 
     blocks = []
     for dev in collapsed:
-        block = _device_block(dev, pdk, hierarchy_map, pdk_name)
+        block = _device_block(dev, pdk, hierarchy_map, pdk_name, finger_split)
         if "error" in block:
             logger.warning("Block %d (%s): %s", dev["block_id"], dev["inst"], block["error"])
         else:
@@ -490,6 +530,44 @@ def _well_structures(pdk: dict, wells: list, by_id: dict, kind: str, ar: tuple, 
     return variants
 
 
+def _group_splits(pdk: dict, mem: list, kind: str) -> list:
+    """[(nf', {block_id: (M'_i, pcell)})] of a MOS group (plan nf_m_split.md D2–D4): every
+    member gets the same nf', which must be a finger_splits candidate of each member; "cc"
+    keeps M'_i >= 2; none when a member has nf * M <= _SPLIT_N_MAX_KEEP or only the
+    netlist's own split is left. The netlist's own nf first."""
+    if any(m["parameters"]["num_fingers"] * m["parameters"]["multiplier"] <= _SPLIT_N_MAX_KEEP for m in mem):
+        return []
+    cands = [{k: (c, w) for k, c, w in finger_splits(m["parameters"]["num_fingers"], m["parameters"]["multiplier"],
+                                                     m["parameters"]["width"],
+                                                     pdk["devices"][m["device_type"]].get("limits", {}))}
+             for m in mem]
+    own = mem[0]["parameters"]["num_fingers"]
+    out = []
+    for k in sorted(set.intersection(*(set(c) for c in cands)), key=lambda k: (k != own, k)):
+        if kind == "cc" and any(c[k][0] < 2 for c in cands):
+            continue
+        out.append((k, {m["block_id"]: (c[k][0], pcell.pcell_params(pdk, m["device_type"],
+                                                                   {"W": c[k][1], "L": m["parameters"]["length"], "nf": k}))
+                        for m, c in zip(mem, cands)}))
+    return out if len(out) > 1 else []
+
+
+def _split_structures(pdk: dict, g: dict, by_id: dict, splits: list, kind: str, ar: tuple, top_ports: list,
+                      dnw_net: str | None) -> list:
+    """_well_structures once per group split, its members at that split's copies and PCell;
+    every variant records its split. The first variant (netlist's own split) is_used."""
+    variants = []
+    for k, sub in splits:
+        split_by_id = {**by_id, **{b: dict(by_id[b], parameters=dict(by_id[b]["parameters"], multiplier=c, pcell=pc))
+                                   for b, (c, pc) in sub.items()}}
+        for v in _well_structures(pdk, g["wells"], split_by_id, kind, ar, top_ports, dnw_net):
+            v["split"] = {"nf": k, "copies": {b: c for b, (c, _) in sub.items()}}
+            variants.append(v)
+    for i, v in enumerate(variants):
+        v["is_used"] = i == 0
+    return variants
+
+
 def _sensitive_nets(sym_constraints: dict) -> set:
     nets = {n for cg in sym_constraints["groups"] for n in cg.get("core_nets", [])}
     nets |= {p[k] for p in sym_constraints["symmetric_net_pairs"] for k in ("net_a", "net_b")}
@@ -615,10 +693,11 @@ def _built(g: dict, variants: list) -> dict:
 
 
 def add_structures(groups: list, blocks: list, sym_constraints: dict, top_ports: list, pdk: dict,
-                   dnw_net: str | None) -> list:
+                   dnw_net: str | None, finger_split: str = "off") -> list:
     """Structure variants for every group the pdk.json back end can build (a group it cannot
     build keeps no matching_variants); new groups for sensitive single transistors, isolated
-    NMOS (deep n-well on dnw_net) and resistor chains (replacing their passive groups)."""
+    NMOS (deep n-well on dnw_net) and resistor chains (replacing their passive groups).
+    finger_split "nfm": MOS groups also get variants per nf x M split (_group_splits)."""
     by_id = {b["block_id"]: b for b in blocks if "error" not in b}
     ar = (_AR_MIN, _AR_MAX)
     in_active = set()
@@ -637,7 +716,10 @@ def add_structures(groups: list, blocks: list, sym_constraints: dict, top_ports:
             g = _built(g, [structure_placer.digital_variant(pdk, [r for r in rows if r])])
         elif mem and all(m["device_class"] in _MOS_CLASSES for m in mem):
             kind = "cc" if g["topology_type"] in _CC_TOPOLOGIES else "mirror"
-            g = _built(g, _well_structures(pdk, g["wells"], by_id, kind, ar, top_ports, dnw_net if framed else None))
+            splits = _group_splits(pdk, mem, kind) if finger_split == "nfm" else []
+            g = _built(g, _split_structures(pdk, g, by_id, splits, kind, ar, top_ports, dnw_net if framed else None)
+                       if splits else _well_structures(pdk, g["wells"], by_id, kind, ar, top_ports,
+                                                       dnw_net if framed else None))
             if framed:
                 _frame_group(g, by_id)
         elif _matched_passive(mem):
@@ -688,15 +770,17 @@ def _load_params(paths) -> dict:
 
 
 class Backend:
-    def __init__(self, pdk_name: str, params_paths=()):
+    def __init__(self, pdk_name: str, params_paths=(), finger_split: str = "off"):
         self.pdk_name, self.pdk = pdk_name, pcell.load_pdk(pdk_name)
+        self.finger_split = finger_split
         for key in ("pdk", "grid", "devices", "netlist_defaults", "netlist_copies", "structure_gap",
                     "guard_rings", "tracks", "layout_policy"):
             if key not in self.pdk:
                 raise KeyError(f"run: pdk.json missing {key!r}")
         self.params = _load_params(params_paths)
         self.technology = self.pdk["pdk"]
-        self.generation_params = {"pdk": pdk_name, "params_files": [Path(p).name for p in params_paths]}
+        self.generation_params = {"pdk": pdk_name, "params_files": [Path(p).name for p in params_paths],
+                                  **({"finger_split": finger_split} if finger_split != "off" else {})}
 
     def read(self, path: Path, instances: dict, top: str = "") -> tuple:
         top_ports, devices, hierarchy_map = netlist_devices(path, self.pdk, self.params, instances, top)
@@ -713,7 +797,7 @@ class Backend:
         self.dnw_net = data["dnw_net"]
 
     def blocks(self, devices: list, top_ports: list, hierarchy_map: dict, seed: int) -> tuple:
-        return generate_blocks(devices, self.pdk, top_ports, hierarchy_map, self.pdk_name)
+        return generate_blocks(devices, self.pdk, top_ports, hierarchy_map, self.pdk_name, self.finger_split)
 
     def random_size(self, devices: list, rng) -> dict:
         raise ValueError(f"{self.pdk_name}: no size ranges in pdk.json; --random-sizes is gpdk090 only")
@@ -721,7 +805,7 @@ class Backend:
     def structures(self, groups: list, blocks: list, sym_constraints: dict, top_ports: list,
                    placement_config: dict) -> tuple:
         """(groups, ids of the groups it cannot build: no variants, not passive_free, a valid member)."""
-        groups = add_structures(groups, blocks, sym_constraints, top_ports, self.pdk, self.dnw_net)
+        groups = add_structures(groups, blocks, sym_constraints, top_ports, self.pdk, self.dnw_net, self.finger_split)
         valid = {b["block_id"] for b in blocks if "error" not in b}
         return groups, [g["group_id"] for g in groups if g["topology_type"] != "passive_free"
                         and not g.get("matching_variants") and set(g["block_ids"]) & valid]
