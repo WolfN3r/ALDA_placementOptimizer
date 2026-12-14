@@ -15,6 +15,9 @@ a generous ring, or bare) are ignored in every fixture holding that model.
 Inputs: alda_<pdk>.json (classes, devices, rings, sd_via, block_edge, structure_gap_range).
 
 characterize(pdk) -> {"devices", "structure_gap", "block_gap", "errors"}
+                     (+ "intrinsic": {model: rules it breaks alone})
+CLI: .venv/bin/python WorkDir/scripts/lib/pdk_gaps.py <pdk> ...  writes WorkDir/pdk/<pdk>/gaps_<pdk>.json
+     (generated, read by pdk_model; re-run when rules, rings or alda_<pdk>.json change)
 """
 from __future__ import annotations
 
@@ -364,4 +367,20 @@ def characterize(pdk: str) -> dict:
             out[sec][f"{sa}|{sb}"] = r
             take(f"{sec}/{sa}|{sb}", r)
             logger.info("%s %s %s|%s: %s", pdk, sec, sa, sb, r.get("min", r.get("error")))
+    out["intrinsic"] = {m: sorted(intrinsic(pdk, m)) for m in a["devices"] if intrinsic(pdk, m)}
     return out
+
+
+def main_standalone(argv: list) -> None:
+    for pdk in argv:
+        r = characterize(pdk)
+        if r["errors"]:
+            raise RuntimeError(f"{pdk}: scans without a minimum: {r['errors']}")
+        path = pdk_cells.PDK_DIR / pdk / f"gaps_{pdk}.json"
+        path.write_text(json.dumps({k: v for k, v in r.items() if k != "errors"}, indent=1) + "\n")
+        logger.info("wrote %s", path)
+
+
+if __name__ == "__main__":
+    import sys
+    main_standalone(sys.argv[1:])

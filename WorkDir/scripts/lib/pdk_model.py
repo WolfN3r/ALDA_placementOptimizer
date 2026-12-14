@@ -1,0 +1,73 @@
+"""
+One loader for a PDK of the pCell model (plan pce_model_devices.md, §7 Q3): devices_<pdk>.json
+(szaboga1's model structure), alda_<pdk>.json (our additions) and gaps_<pdk>.json (pdk_gaps scans)
+merged into the spacing and ring parts of a pdk.json-shaped dict, so pdk.json readers work on it.
+Phase 3d: classes, groups, rings, gaps; footprint and pins come with phase 2b.
+
+load(pdk) -> {"pdk", "grid", "devices", "guard_rings", "structure_gap", "block_gap",
+              "intrinsic_violations"}
+  devices[m]: class, device_group, ring, merge_layers ([layer, datatype]), clearance + gap (ringed)
+  guard_rings[kind]: generator "pdk_rings", grw_min, tap_inset (implant enclosure of the tap),
+      fill [{name, layer, enclosure}], footprint (tap band + implant, linear in IW, IL, GRW), for_class
+  structure_gap / block_gap: the scans, "min" raised to the hand floor (structure_gap_min, "floor")
+"""
+from __future__ import annotations
+
+import functools
+import json
+
+import pdk_cells
+import pdk_gaps
+import pdk_rings
+from log_setup import get_logger
+
+# =============================================================================
+# CONSTANTS
+# =============================================================================
+DEBUG = False
+
+logger = get_logger(__name__, DEBUG)
+
+# =============================================================================
+# ALGORITHM
+# =============================================================================
+
+
+def _ring(pdk: str, kind: str, classes: dict) -> dict:
+    r = pdk_rings._recipes(pdk)[kind]
+    lmap = pdk_cells._layermap(pdk)
+    ti = pdk_rings._v(pdk, r["implant"][1])
+    return {"generator": "pdk_rings", "grw_min": pdk_rings.grw_min(pdk, kind), "tap_inset": ti,
+            "fill": [{"name": n, "layer": list(lmap[f"{n} drawing"]), "enclosure": pdk_rings._v(pdk, e)}
+                     for n, e in r["fills"]],
+            "footprint": {"w": {"1": 2 * ti, "IW": 1.0, "GRW": 2.0}, "h": {"1": 2 * ti, "IL": 1.0, "GRW": 2.0},
+                          "x0": {"1": -ti, "GRW": -1.0}, "y0": {"1": -ti, "GRW": -1.0}},
+            "for_class": [c for c, v in classes.items() if v.get("ring") == kind]}
+
+
+def _floored(scans: dict, floors: dict) -> dict:
+    by_pair = {frozenset(k.split("|")): v for k, v in floors.items()}
+    out = {}
+    for k, r in scans.items():
+        f = by_pair.get(frozenset(k.split("|")))
+        out[k] = {**r, "min": max(r["min"], f), "floor": f} if f is not None else r
+    return out
+
+
+@functools.cache
+def load(pdk: str) -> dict:
+    alda = pdk_gaps._alda(pdk)
+    gaps = json.loads((pdk_cells.PDK_DIR / pdk / f"gaps_{pdk}.json").read_text())
+    lmap = pdk_cells._layermap(pdk)
+    devices = {}
+    for m in pdk_cells.load_devices(pdk)["devices"]:
+        d = alda["devices"][m]
+        devices[m] = {"class": d["class"], "device_group": d["device_group"], "ring": pdk_gaps.ring_of(pdk, m),
+                      "merge_layers": [list(lmap[f"{n} drawing"]) for n in d.get("merge_layers", [])],
+                      **gaps["devices"].get(m, {})}
+    floors = alda["structure_gap_min"]
+    return {"pdk": pdk, "grid": pdk_gaps._grid(pdk), "devices": devices,
+            "guard_rings": {k: _ring(pdk, k, alda["classes"]) for k in pdk_rings.kinds(pdk)},
+            "structure_gap": _floored(gaps["structure_gap"], floors),
+            "block_gap": _floored(gaps["block_gap"], floors),
+            "intrinsic_violations": gaps["intrinsic"]}

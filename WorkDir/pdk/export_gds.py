@@ -21,7 +21,8 @@ instance 1 name (netlist), 2 model, 3 sizes {W, L, nf, m}, 4 terminal -> net,
 5 symmetry {axis, partner | self}; a dummy 1 "dummy", 2, 3 its PCell parameters,
 4 every terminal on its well's bulk (substrate) net, none without one. Every block
 instance in TOP: 1 block name, 5 its group's symmetry, 6 variant {index, rows,
-cols, dummies, rotation_deg, orient}. Values that are no string are JSON.
+cols, dummies, rotation_deg, orient}. A generated ring (lib/pdk_rings) 7 ring kind, 8 grw.
+Values that are no string are JSON.
 TOP also holds the net of every pin of a block without in-block routing as a
 text, and the airwires of every net but the power nets (minimum spanning tree over the pin
 centres, one zero-width path per edge), both on the annotation_layer.
@@ -63,6 +64,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "lib"))
 import drc_tools
 import klayout_job
 import pcell
+import pdk_rings
 import pdk_tree
 
 # =============================================================================
@@ -77,7 +79,7 @@ _ORIENT_CODE = {"R0": 0, "R180": 2}
 # MX y -> H - y, R180 both
 _ORIENT_TRANS = {"R0": (0, False, 0, 0), "MY": (2, True, 1, 0), "MX": (0, True, 0, 1), "R180": (2, False, 1, 1)}
 # Instance property keys (GDS: integer keys only; OASIS: the names too)
-_PROP_KEYS = {"name": 1, "model": 2, "sizes": 3, "nets": 4, "symmetry": 5, "variant": 6}
+_PROP_KEYS = {"name": 1, "model": 2, "sizes": 3, "nets": 4, "symmetry": 5, "variant": 6, "ring": 7, "grw": 8}
 _SIZE_PARAMS = (("W", "width"), ("L", "length"), ("nf", "num_fingers"), ("m", "multiplier"))
 _MARGIN_UM = 0.5                    # a DRC marker this close to a block belongs to it
 
@@ -210,6 +212,32 @@ def row_key(slot: dict) -> tuple:
     return slot.get("part"), slot["row"]
 
 
+def draw_ring(ly, cell, cells: _Cells | None, pdk: dict, ring: dict):
+    """One guard ring of a variant (structure_placer's ring record) into cell. A ring of a pCell-model
+    PDK (generator "pdk_rings", lib/pdk_model) is drawn by lib/pdk_rings into a cell of its own,
+    placed with properties ring and grw; else the PDK's ring PCell plus its fills."""
+    r = pdk["guard_rings"][ring["ring"]]
+    o = ring["opening"]
+    if r.get("generator") == "pdk_rings":
+        sub = ly.create_cell(f"{cell.name}_RING{sum(1 for _ in cell.each_inst())}")
+        pdk_rings.draw(pdk["pdk"], ring["ring"], (o["x_min"], o["y_min"], o["x_max"], o["y_max"]), ly, sub, ring["grw"])
+        inst = cell.insert(pya.DCellInstArray(sub.cell_index(), pya.DTrans()))
+        _set_props(inst, {"ring": ring["ring"], "grw": ring["grw"]})
+        return inst
+    env = {"IW": ring["in_w"], "IL": ring["in_l"], "GRW": ring["grw"]}
+    rid = cells.get(r["pcell"], {**r["fixed"], **{k: round(_ev(v, env), 6) for k, v in r["map"].items()}})
+    t = pya.DTrans(o["x_min"] - _ev(r["opening"]["x0"], env), o["y_min"] - _ev(r["opening"]["y0"], env))
+    inst = cell.insert(pya.DCellInstArray(rid, t))
+    tap = pya.Region(ly.cell(rid).begin_shapes_rec(ly.layer(*r["tap_layer"]))).bbox().to_dtype(ly.dbu).transformed(t)
+    for f in r["fill"]:
+        area = pya.Region(tap.enlarged(f["enclosure"], f["enclosure"]).to_itype(ly.dbu))
+        if f.get("holes"):              # deep n-well frame: the p-wells inside
+            for h in ring["holes"]:
+                area -= pya.Region(pya.DBox(h["x_min"], h["y_min"], h["x_max"], h["y_max"]).to_itype(ly.dbu))
+        cell.shapes(ly.layer(*f["layer"])).insert(area)
+    return inst
+
+
 def build_block(ly, cells: _Cells, pdk: dict, variant: dict, by_id: dict, name: str, text_layer: list,
                 blockage_layer: list, sym: dict):
     """One cell in the variant's own (unrotated) frame, origin at its bbox corner; the device
@@ -249,19 +277,7 @@ def build_block(ly, cells: _Cells, pdk: dict, variant: dict, by_id: dict, name: 
             if not b.empty():
                 cell.shapes(ly.layer(*layer)).insert(b.to_dtype(ly.dbu))
     for ring in filter(None, variant.get("guard_rings") or [variant.get("guard_ring")]):
-        r = pdk["guard_rings"][ring["ring"]]
-        env = {"IW": ring["in_w"], "IL": ring["in_l"], "GRW": ring["grw"]}
-        rid = cells.get(r["pcell"], {**r["fixed"], **{k: round(_ev(v, env), 6) for k, v in r["map"].items()}})
-        o = ring["opening"]
-        t = pya.DTrans(o["x_min"] - _ev(r["opening"]["x0"], env), o["y_min"] - _ev(r["opening"]["y0"], env))
-        cell.insert(pya.DCellInstArray(rid, t))
-        tap = pya.Region(ly.cell(rid).begin_shapes_rec(ly.layer(*r["tap_layer"]))).bbox().to_dtype(ly.dbu).transformed(t)
-        for f in r["fill"]:
-            area = pya.Region(tap.enlarged(f["enclosure"], f["enclosure"]).to_itype(ly.dbu))
-            if f.get("holes"):              # deep n-well frame: the p-wells inside
-                for h in ring["holes"]:
-                    area -= pya.Region(pya.DBox(h["x_min"], h["y_min"], h["x_max"], h["y_max"]).to_itype(ly.dbu))
-            cell.shapes(ly.layer(*f["layer"])).insert(area)
+        draw_ring(ly, cell, cells, pdk, ring)
     routing = variant.get("routing")
     if routing:                         # lib/block_router: shapes in the variant frame, pins with net labels
         rl = pdk["routing"]
