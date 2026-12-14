@@ -9,21 +9,21 @@ module GF180DRC
   # Provides access functions to options. This is used in the Option class,
   # and is expected to be used to extend the Context.
   module OptionHelpers
-    def metal_level = @options[:metal_level]
-    def metal_top = @options[:metal_top]
-    def mim_option = @options[:mim_option]
-    def metal_level_numerical = @options[:metal_level_numerical]
+    def metal_level; @options[:metal_level]; end
+    def metal_top; @options[:metal_top]; end
+    def mim_option; @options[:mim_option]; end
+    def metal_level_numerical; @options[:metal_level_numerical]; end
 
-    def verbose? = !!@options[:verbose]
-    def workers = @options[:workers]
-    def threads = @options[:threads]
-    def run_mode = @options[:run_mode]
-    def variant = @options[:variant]
-    def decks = @options[:decks]
+    def verbose?; !!@options[:verbose]; end
+    def workers; @options[:workers]; end
+    def threads; @options[:threads]; end
+    def run_mode; @options[:run_mode]; end
+    def variant; @options[:variant]; end
+    def decks; @options[:decks]; end
 
-    def input = @options[:input]
-    def report = @options[:report]
-    def topcell = @options[:topcell]
+    def input; @options[:input]; end
+    def report; @options[:report]; end
+    def topcell; @options[:topcell]; end
   end
 
   # Holds shared variables

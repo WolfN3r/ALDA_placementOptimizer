@@ -51,10 +51,10 @@ module RuleFramework
       @ctx = ctx
     end
 
-    def drc = ctx.drc
+    def drc; ctx.drc; end
 
     # Common “globals” from old style decks
-    def logger = @ctx.logger
+    def logger; @ctx.logger; end
 
     def method_missing(name, *args, &block)
       # First: layer access (only for zero-arg calls)
@@ -148,7 +148,7 @@ module RuleFramework
         @ctx = ctx
       end
 
-      def logger = ctx.logger
+      def logger; ctx.logger; end
     end
 
     # Runs the deck one by one, single threaded.
@@ -312,8 +312,8 @@ module RuleFramework
       @rdb = nil
     end
 
-    def logger = ctx.logger
-    def report_file = ctx.options.report
+    def logger; ctx.logger; end
+    def report_file; ctx.options.report; end
 
     # Loads and parses the RDB report file
     def parse_report

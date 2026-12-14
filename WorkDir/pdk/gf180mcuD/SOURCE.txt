@@ -13,6 +13,9 @@ PDK files copied unchanged from the same directory (2026-12-14, phase 1):
   Left out: the KLayout GUI setup files (tech/d25, tech/macros, gf180mcu.lyp/.lyt/.map,
   tech/pymacros/gf180mcu.lym: layer colours, technology, 3-D view, menus); ALDA uses only
   the pCell code and the DRC/LVS decks.
+  ALDA patch (2026-12-14): libs.tech/klayout/tech/drc/options.rb (13 lines) and rule_framework.rb
+  (5 lines), Ruby 3 one-line methods `def x = expr` written as `def x; expr; end`, so the DRC deck
+  runs on KLayout builds with Ruby 2.6 (macOS Homebrew KLayout 0.30.9). Same behaviour.
 
 Derived (2026-12-14):
   devices_gf180mcuD.json — written by WorkDir/pdk/make_devices_json.py from szaboga1's
