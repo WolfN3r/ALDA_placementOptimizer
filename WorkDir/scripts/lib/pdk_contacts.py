@@ -9,6 +9,8 @@ to the contact is scanned by lib/pdk_gaps (gaps_<pdk>.json devices[m]["gate_cont
 
 geometry(pdk, device, params, dy=None) -> pdk_cells.device_geometry with the landings drawn
     (dy None: the scanned one; a device without a recipe: the plain pCell)
+draw_into(pdk, device, params, layout, cell) -> the landings into cell, in the pCell's frame
+    (export_gds: next to the pCell instance)
 """
 from __future__ import annotations
 
@@ -77,3 +79,9 @@ def geometry(pdk: str, device: str, params: dict, dy: float | None = None) -> di
     if r is None:
         return pdk_cells.device_geometry(pdk, device, params)
     return pdk_cells.device_geometry(pdk, device, params, _draw(pdk, r, _scanned(pdk)[device] if dy is None else dy))
+
+
+def draw_into(pdk: str, device: str, params: dict, ly: pya.Layout, cell: pya.Cell) -> None:
+    r = recipe(pdk, device)
+    if r is not None:
+        _draw(pdk, r, _scanned(pdk)[device])(ly, cell, pdk_cells.device_geometry(pdk, device, params)["pins"])

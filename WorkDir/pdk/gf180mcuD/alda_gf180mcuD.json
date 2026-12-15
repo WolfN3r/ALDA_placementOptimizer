@@ -102,12 +102,20 @@
     "pcap": {"sample": "cap_pmos_03v3", "params": {}},
     "ncap_b": {"sample": "cap_nmos_03v3_b", "params": {}},
     "pcap_b": {"sample": "cap_pmos_03v3_b", "params": {}},
-    "cap": {"sample": "cap_mim_2f0_m4m5_noshield", "params": {}},
+    "cap": {
+      "sample": "cap_mim_2f0_m4m5_noshield",
+      "params": {"w": 11.0, "l": 11.0},
+      "_about_params": "wide sample: Metal4/Metal5 plates over 10.005 so M4.2b / MT.2b (0.30 / 0.60) are measured (user 2026-12-15)"
+    },
     "rdiff_n": {"sample": "nplus_s", "params": {}},
     "rdiff_p": {"sample": "pplus_s", "params": {}},
     "rwell": {"sample": "nwell", "params": {}},
     "rpwell": {"sample": "pwell_resistor", "params": {}},
-    "rmetal": {"sample": "rm1", "params": {}},
+    "rmetal": {
+      "sample": "rm1",
+      "params": {"w": 10.5, "l": 10.5},
+      "_about_params": "wide sample: over 10.005 so M1.2b 0.30 is measured (user 2026-12-15)"
+    },
     "efuse": {"sample": "efuse", "params": {}}
   },
   "devices": {
@@ -243,7 +251,8 @@
         "above": "met2",
         "cut": "V1.1",
         "enc_below": "V1.3a,V1.3c",
-        "enc_above": "V1.4a,V1.4b"
+        "enc_above": "V1.4a,V1.4b",
+        "space": "V1.2a"
       },
       "via2": {
         "layer": "Via2",
@@ -259,6 +268,8 @@
   "_about_tracks": "Channel tracks along a row: the routing layer they run on; width and space from it, pitch = width + space.",
   "tracks": {"layer": "met2"},
   "channel_layer": "Poly2",
+  "_about_export_layers": "export_gds: annotation = non-mask layer of the slot names (VTEXT drawing); blockage = the outer-router blockage boxes, viewing only (250/0: in no layer map, no rule reads it).",
+  "export_layers": {"annotation": [63, 63], "blockage": [250, 0]},
   "_about_layout_policy": "Layout choices, not DRC (user 2026-11-04, as sky130 pdk.json): poly-to-poly row gap at least row_gap_poly_min and the channel tracks' need, rounded up to row_gap_round; tap_distance_max: largest distance of diffusion to the guard-ring tap (latch-up). channel_layer: row gaps are poly to poly.",
   "layout_policy": {
     "row_gap_poly_min": 1.0,
@@ -268,7 +279,7 @@
       "source": "no latch-up rule in the gf180 KLayout deck; sky130's LU.2/LU.3 value (user 2026-12-15)"
     }
   },
-  "_about_gate_contact": "lib/pdk_contacts: the MOS pCell leaves the gates on poly; above every finger a pad of pad (encloses the cut by pad_enclosure), one cut (cut_size) and a square metal pad (metal_enclosure, its larger value on every side), joined to the finger end by a neck of finger width; dy scanned by pdk_gaps at the sample and with scan_min params at their minimum (a short finger brings the pad next to the S/D metal; phase 4a).",
+  "_about_gate_contact": "lib/pdk_contacts: the MOS pCell leaves the gates on poly; above every finger a pad of pad (encloses the cut by pad_enclosure), one cut (cut_size) and a square metal pad (metal_enclosure, its larger value on every side), joined to the finger end by a neck of finger width; dy scanned by pdk_gaps at the sample and with each scan_min set at its minimum (a short finger brings the pad next to the S/D metal, a narrow one the S/D metal closer to the finger end; phases 4a, 4c).",
   "gate_contact": {
     "for_class": ["nmos", "pmos", "nvt"],
     "terminal": "G",
@@ -278,6 +289,6 @@
     "cut_size": "CO.1",
     "pad_enclosure": "CO.3",
     "metal_enclosure": "CO.6,CO.6a",
-    "scan_min": ["l", "ld"]
+    "scan_min": [["l", "ld"], ["l", "ld", "w"]]
   }
 }

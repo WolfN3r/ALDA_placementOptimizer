@@ -70,6 +70,9 @@ KNOWN: dict = {
     # approved 2026-12-14 (phase 3b-2: frames scanned): the same hvi.5 hand floor
     "structure_gap/p_ring_hv|dnw_frame": "hvi.5 hand floor 0.70",
     "block_gap/p_ring_hv|dnw_frame": "hvi.5 hand floor 0.70",
+    # approved 2026-12-15 (phase 4c: every facing side pair scanned): a mirrored MIM cap's met3 edge
+    # faces the other's capm plate; the old one-sided scan missed it (sky01 export broke capm.2a at 0.4)
+    "structure_gap/cap|cap": "capm.2a 0.44 with one cap mirrored",
 }
 
 

@@ -64,7 +64,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "lib"))
 import drc_tools
 import klayout_job
 import pcell
+import pdk_cells
+import pdk_contacts
 import pdk_rings
+import pdk_rules
 import pdk_tree
 
 # =============================================================================
@@ -101,6 +104,23 @@ class _Cells:
 
     def __init__(self, ly, lib):
         self.ly, self.lib, self._cache = ly, lib, {}
+
+    def device(self, pdk: dict, model: str, params: dict) -> int:
+        """The device's cell: a pdk.json PCell variant; for a pCell-model PDK (lib/pdk_model) a cell
+        holding the PDK's pCell and its gate landings (lib/pdk_contacts), as 013 measured it."""
+        if pdk.get("source") != "pce":
+            d = pdk["devices"][model]
+            return self.get(d["pcell"], {**d["fixed"], **params})
+        key = ("pce", model, tuple(sorted((k, str(v)) for k, v in params.items())))
+        if key not in self._cache:
+            doc = pdk_cells.load_devices(pdk["pdk"])
+            values, _ = pdk_cells._pcell_values(doc["devices"][model], params)
+            proxy = self.ly.create_cell(doc["devices"][model]["pcell"], doc["library"], values)
+            cell = self.ly.create_cell(f"{model}_{sum(1 for k in self._cache if k[0] == 'pce')}")
+            cell.insert(pya.CellInstArray(proxy.cell_index(), pya.Trans()))
+            pdk_contacts.draw_into(pdk["pdk"], model, params, self.ly, cell)
+            self._cache[key] = cell.cell_index()
+        return self._cache[key]
 
     def get(self, pcell: str, params: dict) -> int:
         key = (pcell, tuple(sorted((k, str(v)) for k, v in params.items())))
@@ -268,9 +288,7 @@ def build_block(ly, cells: _Cells, pdk: dict, variant: dict, by_id: dict, name: 
             rail = well["terminals"].get("bulk") or well["terminals"].get("substrate")
             props = {"name": label, "model": model, "sizes": params,
                      "nets": {t: rail for t in pdk["devices"][model]["terminals"]} if rail else None}
-        d = pdk["devices"][model]
-        inst, box = _place_centred(ly, cell, cells.get(d["pcell"], {**d["fixed"], **params}),
-                                   s["x"], s["y"], s["orient"])
+        inst, box = _place_centred(ly, cell, cells.device(pdk, model, params), s["x"], s["y"], s["orient"])
         _set_props(inst, props)
         texts.append(pya.DText(label, s["x"], s["y"]))
         row = rows.setdefault(row_key(s), [model, None])
@@ -339,12 +357,15 @@ def airwire_edges(points: list) -> list:
     return edges
 
 
-def build(data: dict, pdk: dict, text_layer: list, blockage_layer: list):
-    """(layout, top cell, {block title: absolute DBox})."""
+def build(data: dict, pdk: dict, text_layer: list, blockage_layer: list, lib=None):
+    """(layout, top cell, {block title: absolute DBox}); lib: the pCell library of a pCell-model PDK."""
     ly = pya.Layout()
-    ly.dbu = pdk["dbu"]
-    lib = (pya.Library.library_by_name(pdk["library"], pdk["technology"])
-           if pdk.get("technology") else pya.Library.library_by_name(pdk["library"]))
+    if lib is None:
+        ly.dbu = pdk["dbu"]
+        lib = (pya.Library.library_by_name(pdk["library"], pdk["technology"])
+               if pdk.get("technology") else pya.Library.library_by_name(pdk["library"]))
+    else:
+        ly.dbu = lib.layout().dbu
     if lib is None:
         raise RuntimeError(f"PCell library {pdk['library']!r} not loaded (pcell_macro?)")
     cells = _Cells(ly, lib)
@@ -398,6 +419,11 @@ def drc_report(spec: dict, pdk: dict, ly, top, boxes: dict, work: str) -> dict:
     gds = os.path.join(work, "flat_for_drc.gds")
     flat.write(gds)
     markers = drc_tools.all_markers(spec["container"]["drc"], gds, flat_top.name, "export", work)
+    return _report(pdk, markers, boxes)
+
+
+def _report(pdk: dict, markers: list, boxes: dict) -> dict:
+    """Violations per rule and the block they are in; the PDK's intrinsic PCell rules apart."""
     intrinsic = {r for rules in pdk.get("intrinsic_violations", {}).values() for r in rules}
     out = {"clean": True, "violations": {}, "intrinsic": {}}
     for rule, x1, y1, x2, y2 in markers:
@@ -435,12 +461,51 @@ def export(placement_json: str, out_gds: str, drc: bool = False, netlist=None) -
     return export_data(data, out_gds, drc, netlist)
 
 
+def pce_drc_report(pdk: dict, ly, top, boxes: dict) -> dict:
+    """drc_report on the host for a pCell-model PDK: lib/pdk_rules (the pCell model's rule set) on a
+    flat copy."""
+    flat = pya.Layout()
+    flat.assign(ly)
+    flat_top = flat.cell(top.name)
+    flat_top.flatten(True)
+    marks = pdk_rules.markers(pdk["pdk"], flat, flat_top)
+    return _report(pdk, [(r, b.left, b.bottom, b.right, b.top) for r, b in marks], boxes)
+
+
+def _export_pce(data: dict, out_gds: Path, drc: bool, netlist, pdk_name: str) -> dict | None:
+    pdk = pcell.load_pdk(pdk_name)
+    lib = pdk_cells.load_library(pdk_cells.PDK_DIR / pdk_name, pdk_cells.load_devices(pdk_name))
+    rep_path = out_gds.with_suffix(".drc.json")
+    rep_path.unlink(missing_ok=True)
+    lay = pdk["export_layers"]
+    ly, top, boxes = build(data, pdk, lay["annotation"], lay["blockage"], lib)
+    _write(ly, data, out_gds, netlist, boxes)
+    if not drc:
+        return None
+    rep = pce_drc_report(pdk, ly, top, boxes)
+    rep_path.write_text(json.dumps(rep, indent=1), encoding="utf-8")
+    return rep
+
+
+def _write(ly, data: dict, out_gds: Path, netlist, boxes: dict) -> None:
+    # JSON text, not a dict: the meta info keeps doubles to ~15 digits only (0.945 -> 0.9450000000000001)
+    ly.add_meta_info(pya.LayoutMetaInfo("alda_placement", json.dumps(_drawn_run_only(data)),
+                                        "ALDA py101 JSON, placement.runs = the drawn run", True))
+    ly.add_meta_info(pya.LayoutMetaInfo("alda_netlist", json.dumps(_netlist_meta(data, netlist)),
+                                        "netlist of the run", True))
+    ly.write(str(out_gds))
+    logger.info("wrote %s: %d blocks", out_gds, len(boxes))
+
+
 def export_data(data: dict, out_gds: str, drc: bool = False, netlist=None) -> dict | None:
-    """Build the GDS (.oas: OASIS) in this process. Returns the DRC report (drc=True)."""
+    """Build the GDS (.oas: OASIS) in this process. Returns the DRC report (drc=True). A pCell-model
+    PDK (WorkDir/pdk/<name>/devices_<name>.json): its pCells on the host, DRC by lib/pdk_rules."""
     out_gds = Path(out_gds).resolve()
     pdk_name = data.get("generation_params", {}).get("pdk")
     if not pdk_name:
         raise KeyError("export: placement JSON has no generation_params.pdk (not a --pdk run)")
+    if (pdk_cells.PDK_DIR / pdk_name / f"devices_{pdk_name}.json").exists():
+        return _export_pce(data, out_gds, drc, netlist, pdk_name)
     pdk_dir = pcell.pdk_dirs().get(pdk_name)
     if pdk_dir is None:
         raise FileNotFoundError(f"export: no {pdk_name}/pdk.json in {', '.join(map(str, pcell.PDK_ROOTS))}")
@@ -451,13 +516,7 @@ def export_data(data: dict, out_gds: str, drc: bool = False, netlist=None) -> di
     rep_path = out_gds.with_suffix(".drc.json")
     rep_path.unlink(missing_ok=True)
     ly, top, boxes = build(data, pdk, spec["annotation_layer"], spec["blockage_layer"])
-    # JSON text, not a dict: the meta info keeps doubles to ~15 digits only (0.945 -> 0.9450000000000001)
-    ly.add_meta_info(pya.LayoutMetaInfo("alda_placement", json.dumps(_drawn_run_only(data)),
-                                        "ALDA py101 JSON, placement.runs = the drawn run", True))
-    ly.add_meta_info(pya.LayoutMetaInfo("alda_netlist", json.dumps(_netlist_meta(data, netlist)),
-                                        "netlist of the run", True))
-    ly.write(str(out_gds))
-    logger.info("wrote %s: %d blocks", out_gds, len(boxes))
+    _write(ly, data, out_gds, netlist, boxes)
     if not drc:
         return None
     with tempfile.TemporaryDirectory(prefix="alda_gds_") as work:

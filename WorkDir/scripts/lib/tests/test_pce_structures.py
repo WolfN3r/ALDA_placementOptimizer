@@ -37,6 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import pcell                 # noqa: E402
 import pdk_cells             # noqa: E402
 import pdk_contacts          # noqa: E402
+import pdk_gaps              # noqa: E402
 import pdk_rules             # noqa: E402
 
 _WORKDIR = Path(__file__).resolve().parents[3]
@@ -101,8 +102,12 @@ def _region(g, name):
 
 
 def _new_hits(dy):
+    # with the router's metal (S/D straps, gate via landings), as pdk_gaps scans dy (approved 2026-12-15:
+    # gf180 M2.2a between the S/D strap and the gate's via landing sets dy, phase 4c)
     bare = pdk_cells.device_geometry("gf180mcuD", "nfet_03v3", NFET)
+    pdk_gaps._straps("gf180mcuD", bare)
     g = pdk_contacts.geometry("gf180mcuD", "nfet_03v3", NFET, dy)
+    pdk_gaps._router_metal("gf180mcuD", "nfet_03v3", g)
     base = {k for k, n in pdk_rules.violations("gf180mcuD", bare["layout"], bare["cell"]).items() if n}
     return {k for k, n in pdk_rules.violations("gf180mcuD", g["layout"], g["cell"]).items() if n} - base
 

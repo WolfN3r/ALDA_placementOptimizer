@@ -8,7 +8,8 @@ no DRC deck, no Docker. Same scans and the same min semantics as WorkDir/pdk/cha
   gap        two copies of a device in one ring: x (r0 r0, implants merged over the row),
              x_routed (MOS: a via on every S/D column), y per (lower, upper) orientation pair
   structure_gap / block_gap   between structures (a class sample in its ring at its clearances, or a
-             bare ringless class sample); block_gap with a wire along each ringed structure's edge
+             bare ringless class sample); block_gap with a wire along each ringed structure's edge;
+             every side pair that can face (FACING), the largest kept
 
 A scan samples every COARSE step, then every grid step between two samples whose pass/fail differ;
 min = smallest sample from which every larger one passes. Rules a model breaks on its own (alone in
@@ -47,6 +48,9 @@ RANGE_DEVICE_GAP = (-1.00, GENEROUS)
 SIDES = ("left", "right", "bottom", "top")
 ORIENT = {"r0": 0, "r90": 1, "r180": 2, "r270": 3, "m0": 4, "m45": 5, "m90": 6, "m135": 7}
 Y_PAIRS = (("r0", "r0"), ("r0", "r180"), ("m0", "r0"))     # (lower, upper) row orientations
+# structure gaps: (axis, a, b) with each structure as drawn or mirrored across the axis (m90: x flipped)
+FACING = tuple(("x", oa, ob) for oa in ("r0", "m90") for ob in ("r0", "m90")) + \
+    tuple(("y", oa, ob) for oa in ("r0", "m0") for ob in ("r0", "m0"))
 EPS = 1e-9
 
 logger = get_logger(__name__, DEBUG)
@@ -125,12 +129,37 @@ def _sample(pdk: str, model: str) -> dict:
     return {**_class(pdk, model)["params"], **_alda(pdk)["devices"][model].get("params", {})}
 
 
+def _straps(pdk: str, g: dict):
+    """The via-above metal (sd_via pads[-1]) as a strap over every S/D pin; returns its shapes."""
+    sh = g["cell"].shapes(g["layout"].layer(*pdk_cells._layermap(pdk)[f"{_alda(pdk)['sd_via']['pads'][-1][0]} drawing"]))
+    for t in ("S", "D"):
+        for _, r in g["pins"].get(t, []):
+            sh.insert(pya.DBox(*r))
+    return sh
+
+
+def _router_metal(pdk: str, model: str, g: dict) -> None:
+    """What the in-block router (lib/block_router) puts on a MOS: the S/D straps, and a via landing of the
+    same metal (long side along x) on every gate pin, at the pin's bottom edge."""
+    sv = _alda(pdk)["sd_via"]
+    sh = _straps(pdk, g)
+    h = _rule(pdk, sv["cut_size"]) / 2
+    ey, ex = sorted(_rule(pdk, sv["pads"][-1][1]))
+    for _, r in g["pins"].get(pdk_contacts.recipe(pdk, model)["terminal"], []):
+        cx = (r[0] + r[2]) / 2           # the router's pad-row track may sit low on the pad: at its bottom edge
+        sh.insert(pya.DBox(cx - h - ex, r[1], cx + h + ex, r[1] + 2 * (h + ey)))
+
+
 def _gate_contact_scan(pdk: str, model: str, params: dict) -> dict:
+    """Rules the bare pCell with its S/D straps does not break; the router's metal on the landings too
+    (gf180: M2.2a 0.28 is wider than M1.2a 0.23 between the S/D strap and the gate's via landing)."""
     bare = pdk_cells.device_geometry(pdk, model, params)
+    _straps(pdk, bare)
     base = frozenset(_hits(pdk, bare["layout"], bare["cell"]))
 
     def check(v):
         g = pdk_contacts.geometry(pdk, model, params, v)
+        _router_metal(pdk, model, g)
         return _hits(pdk, g["layout"], g["cell"], base)
     return scan(*RANGE_CLEARANCE, check, _grid(pdk))
 
@@ -138,13 +167,15 @@ def _gate_contact_scan(pdk: str, model: str, params: dict) -> dict:
 @functools.cache
 def gate_contact(pdk: str, model: str) -> dict:
     """Scan of dy (finger end to gate contact, lib/pdk_contacts): rules the bare pCell does not break,
-    at the sample size and with the recipe's scan_min params at their minimum and two fingers (a short
-    finger brings the pad next to the S/D metal); the larger minimum."""
+    at the sample size and with each of the recipe's scan_min sets at its minimum and two fingers (a short
+    finger brings the pad next to the S/D metal, a narrow one the S/D metal closer to the finger end);
+    the largest minimum."""
     entry = pdk_cells.load_devices(pdk)["devices"][model]
-    low = set(pdk_contacts.recipe(pdk, model)["scan_min"])
-    small = {**_sample(pdk, model), **{p["name"]: p["range"][0] for p in entry["params"] if p["name"] in low},
-             "nf": 2}
-    rs = [_gate_contact_scan(pdk, model, _sample(pdk, model)), _gate_contact_scan(pdk, model, small)]
+    rs = [_gate_contact_scan(pdk, model, _sample(pdk, model))]
+    for low in pdk_contacts.recipe(pdk, model)["scan_min"]:
+        small = {**_sample(pdk, model), **{p["name"]: p["range"][0] for p in entry["params"] if p["name"] in low},
+                 "nf": 2}
+        rs.append(_gate_contact_scan(pdk, model, small))
     bad = [r for r in rs if "min" not in r]
     return bad[0] if bad else max(rs, key=lambda r: r["min"])
 
@@ -171,9 +202,8 @@ def _ring_sample(pdk: str, ring: str) -> str:
 
 
 def structures(pdk: str) -> list:
-    """Ring kinds (their sample inside), the deep n-well frames, then the classes without a ring. A pair
-    is measured in this order, left to right (a gap may differ by side: the sky130 MIM cap's plate is
-    1.14 from a ring on its left, capm.2b_a, but far from its right edge)."""
+    """Ring kinds (their sample inside), the deep n-well frames, then the classes without a ring (pairs
+    in this order; structure_gap_all measures every side pair of them)."""
     a = _alda(pdk)
     return pdk_rings.kinds(pdk) + pdk_rings.frames(pdk) + [c for c, v in a["classes"].items() if not v.get("ring")]
 
@@ -377,6 +407,22 @@ def structure_gap(pdk: str, a: tuple, b: tuple, lo: float, hi: float, ignore: fr
     return scan(lo, hi, check, _grid(pdk))
 
 
+def structure_gap_all(pdk: str, a: tuple, b: tuple, lo: float, hi: float, ignore: frozenset = frozenset()) -> dict:
+    """Every side pair that can face (101 mirrors blocks): b right of a and b above a, each of them as
+    drawn or mirrored across that axis; the largest min, "facing" names its pair (user 2026-12-15:
+    sky130 MIM caps on their narrow met3 sides broke capm.2a in y)."""
+    out = []
+    for axis, oa, ob in FACING:
+        def check(v, axis=axis, oa=oa, ob=ob):
+            fx = _Fx()
+            r = fx.place(a, 0.0, 0.0, oa)
+            fx.place(b, r.right + v, 0.0, ob) if axis == "x" else fx.place(b, 0.0, r.top + v, ob)
+            return _hits(pdk, fx.ly, fx.top, ignore)
+        out.append({**scan(lo, hi, check, _grid(pdk)), "facing": f"{axis} {oa} {ob}"})
+    bad = [r for r in out if "min" not in r]
+    return bad[0] if bad else max(out, key=lambda r: r["min"])
+
+
 def clearance(pdk: str, kind: str, dev: tuple, side: str, lo: float, hi: float,
               ignore: frozenset = frozenset(), frame: str | None = None) -> dict:
     """frame: the ring sits in this deep n-well frame (rules inside a deep n-well differ, gf180 NP.3bi)."""
@@ -456,7 +502,7 @@ def characterize(pdk: str) -> dict:
             if edge and not ({sa, sb} & rings):
                 continue
             (ca, ma), (cb, mb) = _structure(pdk, sa, edge), _structure(pdk, sb, edge)
-            r = structure_gap(pdk, ca, cb, lo, hi, _ignore(pdk, ma | mb))
+            r = structure_gap_all(pdk, ca, cb, lo, hi, _ignore(pdk, ma | mb))
             out[sec][f"{sa}|{sb}"] = r
             take(f"{sec}/{sa}|{sb}", r)
             logger.info("%s %s %s|%s: %s", pdk, sec, sa, sb, r.get("min", r.get("error")))

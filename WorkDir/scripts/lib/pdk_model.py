@@ -5,7 +5,7 @@ merged into the spacing and ring parts of a pdk.json-shaped dict, so pdk.json re
 Phase 3d: classes, groups, rings, gaps; footprint and pins come with phase 2b.
 
 load(pdk) -> {"pdk", "source": "pce", "grid", "devices", "guard_rings", "structure_gap", "block_gap",
-              "intrinsic_violations", "routing", "tracks", "layout_policy", "channel_layer"}
+              "intrinsic_violations", "routing", "tracks", "layout_policy", "channel_layer", "export_layers"}
   devices[m]: class, device_group, ring, merge_layers ([layer, datatype]), clearance + gap (ringed),
       terminals (the engine's names, alda terminal_names), pdk_terminals {engine name: PDK name},
       pin_groups {group: [engine names]} (alda pin_groups, else one group per terminal)
@@ -18,6 +18,7 @@ load(pdk) -> {"pdk", "source": "pce", "grid", "devices", "guard_rings", "structu
       below, above, enc_below, enc_above [short, long], space}}, tracks {layer, width, space, pitch},
       layout_policy, channel_layer ([layer, datatype]): alda routing / tracks / layout_policy with
       the rule IDs read (phase 4a; the pdk.json shape block_router and structure_placer read)
+  export_layers {annotation, blockage}: export_gds's non-mask layers (phase 4c)
 """
 from __future__ import annotations
 
@@ -117,4 +118,5 @@ def load(pdk: str) -> dict:
             "structure_gap": _floored(gaps["structure_gap"], floors),
             "block_gap": _floored(gaps["block_gap"], floors),
             "intrinsic_violations": gaps["intrinsic"], "routing": routing, "tracks": tracks,
-            "layout_policy": policy, "channel_layer": list(lmap[f"{alda['channel_layer']} drawing"])}
+            "layout_policy": policy, "channel_layer": list(lmap[f"{alda['channel_layer']} drawing"]),
+            "export_layers": alda["export_layers"]}

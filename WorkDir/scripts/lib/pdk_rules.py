@@ -8,6 +8,7 @@ their layermap name "<name> drawing".
 
 checked_ids(pdk)                -> the rule IDs this module checks
 violations(pdk, layout, cell)   -> {rule ID: number of error edge pairs}, rules with errors only
+markers(pdk, layout, cell)      -> [(rule ID, error box in µm)] (export_gds --drc)
 Not checked: area, density, pitch and offset rules (they decide no spacing).
 """
 from __future__ import annotations
@@ -95,68 +96,76 @@ def _options(rule: dict) -> tuple[dict, dict]:
     return p, kw
 
 
-def _spacing_table(r: pya.Region, value, dbu: float, kw: dict) -> int:
+def _boxes(ep: pya.EdgePairs) -> list:
+    return [e.bbox() for e in ep.each()]
+
+
+def _spacing_table(r: pya.Region, value, dbu: float, kw: dict) -> list:
     """Width-dependent spacing [[header, default], [[w, l], s, ...]]: s applies next to shapes at
     least w wide."""
     (_, default), entries = value
     steps = [(entries[i][0], entries[i + 1]) for i in range(0, len(entries), 2)]
     base = max([default] + [s for w, s in steps if w == 0.0])
-    n = r.space_check(round(base / dbu), **kw).count()
+    out = _boxes(r.space_check(round(base / dbu), **kw))
     for w, s in steps:
         if w > 0.0 and s > base:
             half = (round(w / dbu) - 1) // 2
             wide = r.sized(-half).sized(half)
-            n += r.space_check(round(s / dbu), **kw).interacting(wide).count()
-    return n
+            out += _boxes(r.space_check(round(s / dbu), **kw).interacting(wide))
+    return out
 
 
-def _opp_extension(outer: pya.Region, inner: pya.Region, value, dbu: float) -> int:
+def _opp_extension(outer: pya.Region, inner: pya.Region, value, dbu: float) -> list:
     """LEF-style enclosure (a, b): a on one pair of opposite sides and b on the other."""
     a, b = (round(v / dbu) for v in value)
-    n = 0
+    out = []
     for poly in inner.overlapping(outer).each():
         box = pya.Region(poly.bbox())
         if (box.sized(a, b, 2) - outer).is_empty() or (box.sized(b, a, 2) - outer).is_empty():
             continue
-        n += 1
-    return n
+        out.append(poly.bbox())
+    return out
 
 
-def _count(rule: dict, layer, dbu: float) -> int:
+def _marks(rule: dict, layer, dbu: float) -> list:
+    """Error boxes (dbu) of one rule."""
     p, kw = _options(rule)
     check, names, value = p.get("check"), rule["layers"], rule["value"]
     kind = rule["defName"]
     if kind == "minWidth":
-        return layer(names[0]).width_check(round(value / dbu), **kw).count()
+        return _boxes(layer(names[0]).width_check(round(value / dbu), **kw))
     if kind == "minOppExtension":
         return _opp_extension(layer(names[0]), layer(names[1]), value, dbu)
     d = round(value / dbu) if not isinstance(value, list) else None
     if kind == "minOverlapDistance":
-        return layer(names[0]).overlap_check(layer(names[1]), d, **kw).count()
+        return _boxes(layer(names[0]).overlap_check(layer(names[1]), d, **kw))
     if kind == "minExtensionDistance":
         outer, inner = layer(names[0]), layer(names[1])
         if check == "enclosed":
-            return inner.enclosed_check(outer, d, **kw).count()
-        return outer.enclosing_check(inner, d, **kw).count()
+            return _boxes(inner.enclosed_check(outer, d, **kw))
+        return _boxes(outer.enclosing_check(inner, d, **kw))
     if len(names) == 2:
-        return layer(names[0]).separation_check(layer(names[1]), d, **kw).count()
+        return _boxes(layer(names[0]).separation_check(layer(names[1]), d, **kw))
     r = layer(names[0])
     if d is None:
         return _spacing_table(r, value, dbu, kw)
     if check == "notch":
-        return r.notch_check(d, **kw).count()
+        return _boxes(r.notch_check(d, **kw))
     if check == "isolated":
-        return r.isolated_check(d, **kw).count()
-    return r.space_check(d, **kw).count()
+        return _boxes(r.isolated_check(d, **kw))
+    return _boxes(r.space_check(d, **kw))
+
+
+def markers(pdk: str, layout: pya.Layout, cell: pya.Cell) -> list:
+    """[(rule ID, error box in µm)] of every checked rule."""
+    layer = _layers(pdk, layout, cell)
+    return [(rule["ID"] or rule["name"], b.to_dtype(layout.dbu))
+            for rule in _rules(pdk) for b in _marks(rule, layer, layout.dbu)]
 
 
 def violations(pdk: str, layout: pya.Layout, cell: pya.Cell) -> dict:
-    layer = _layers(pdk, layout, cell)
     out: dict = {}
-    for rule in _rules(pdk):
-        n = _count(rule, layer, layout.dbu)
-        if n:
-            key = rule["ID"] or rule["name"]
-            out[key] = out.get(key, 0) + n
+    for key, _ in markers(pdk, layout, cell):
+        out[key] = out.get(key, 0) + 1
     logger.debug("%s %s: %s", pdk, cell.name, out)
     return out

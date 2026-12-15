@@ -193,8 +193,11 @@ def _rules(pdk: dict) -> dict:
             "pitch2": pitch2,
             "cut2_pitch": round(cut2 + v2_space, _ROUND),
             "enc2_x": round((v2m2[0] - cut2) / 2, _ROUND),   # met2 around a via2 cut along a merged bar
-            "pitch3": round(trunk_w + lay["met3"]["space"], _ROUND),
-            "v1_pitch": v1m1[1],            # adjacent via1 landings abut along a strip
+            # stubs from the rows below and above land on neighbouring tracks at one x: their via2 M2
+            # landings need the M2 space too (gf180: 0.38 + M2.2a 0.28 > 0.28 + M3.2a 0.28)
+            "pitch3": round(max(trunk_w + lay["met3"]["space"], v2m2[1] + lay["met2"]["space"]), _ROUND),
+            # adjacent via1 landings abut along a strip, cuts at least the via1 space apart (gf180 V1.2a)
+            "v1_pitch": max(v1m1[1], up(v1["cut"]) + v1.get("space", 0.0)),
             "track_need": max(v2m2[1], trunk_w),
             # gate via stack on the pad row: its M2 landing (long side along the row) vs an S/D stub
             "gate_keep": round(max(v1m2[1], v2m2[1]) / 2 + lay["met2"]["space"] + stub_w / 2, _ROUND)}
@@ -579,7 +582,7 @@ def _realize(v: dict, rows: list, plan: dict, rail: str, external: set, ru: dict
         w, h = ru["v2m2"] if not along_x else ru["v2m2"][::-1]
         add(net, "via2", _box(x, y, ru["cut2"], ru["cut2"]))
         add(net, "met2", _box(x, y, w, h))
-        add(net, "met3", _box(x, y, *ru["v2m3"]))
+        add(net, "met3", _box(x, y, *ru["v2m3"][::-1]))     # long side along the horizontal trunk
 
     # trunk y: channel tracks centred in their region, pad-row trunks on the pad row
     track_y = {}
@@ -628,7 +631,7 @@ def _realize(v: dict, rows: list, plan: dict, rail: str, external: set, ru: dict
                 via1(net, x, y, along_x=True)
                 add(net, "met2", _box(x, y, max(ru["v1m2"][1], ru["v2m2"][1]), max(ru["v1m2"][0], ru["v2m2"][0])))
                 add(net, "via2", _box(x, y, ru["cut2"], ru["cut2"]))
-                add(net, "met3", _box(x, y, *ru["v2m3"]))
+                add(net, "met3", _box(x, y, *ru["v2m3"][::-1]))
                 trunk_x[("p", r, net)].append(x)
                 add(net, "met1", (min(xs), py0, max(xs), py1))
                 continue
@@ -746,7 +749,7 @@ def _realize(v: dict, rows: list, plan: dict, rail: str, external: set, ru: dict
         xs = _cut_xs(lo, hi, ru)
         for x in xs:
             add(net, "via2", _box(x, ty, ru["cut2"], ru["cut2"]))
-        add(net, "met3", (xs[0] - ru["v2m3"][0] / 2, ty - ru["v2m3"][1] / 2, xs[-1] + ru["v2m3"][0] / 2, ty + ru["v2m3"][1] / 2))
+        add(net, "met3", (xs[0] - ru["v2m3"][1] / 2, ty - ru["v2m3"][0] / 2, xs[-1] + ru["v2m3"][1] / 2, ty + ru["v2m3"][0] / 2))
         trunk_x[k] += xs
 
     trunks = [{"net": k[2], "key": [k[0], k[1]], "y": track_y[k], "x0": min(xs), "x1": max(xs)}

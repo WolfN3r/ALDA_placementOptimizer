@@ -85,7 +85,11 @@
     },
     "res": {"sample": "sky130_fd_pr__res_xhigh_po_0p35", "params": {"gr": false, "len": 1.03}, "ring": "p_ring"},
     "cap": {"sample": "sky130_fd_pr__model__cap_mim", "params": {"w": 5.0, "l": 5.0}},
-    "rmetal": {"sample": "sky130_fd_pr__res_generic_m1", "params": {"gr": false, "w": 0.28, "len": 0.28}},
+    "rmetal": {
+      "sample": "sky130_fd_pr__res_generic_m1",
+      "params": {"gr": false, "w": 3.5, "len": 3.5},
+      "_about_params": "wide sample: over 3.001 so m1.3ab 0.28 is measured (user 2026-12-15)"
+    },
     "riso": {"sample": "sky130_fd_pr__res_iso_pw", "params": {"gr": true, "w": 2.65, "len": 26.5}},
     "var": {"sample": "sky130_fd_pr__cap_var_lvt", "params": {"gr": false, "w": 2.0, "l": 0.5}},
     "ndiode": {"sample": "sky130_fd_pr__diode_pw2nd_05v5", "params": {"w": 2.0, "l": 2.0}},
@@ -268,6 +272,8 @@
   "_about_tracks": "Channel tracks along a row: the routing layer they run on; width and space from it, pitch = width + space.",
   "tracks": {"layer": "met2"},
   "channel_layer": "poly",
+  "_about_export_layers": "export_gds: annotation = non-mask layer of the slot names (prBoundary boundary, as sky130 characterize.json); blockage = the outer-router blockage boxes, viewing only (250/0: in no layer map, no rule reads it).",
+  "export_layers": {"annotation": [235, 4], "blockage": [250, 0]},
   "_about_layout_policy": "Layout choices, not DRC (user 2026-11-04, as sky130 pdk.json): poly-to-poly row gap at least row_gap_poly_min and the channel tracks' need, rounded up to row_gap_round; tap_distance_max: largest distance of diffusion to the guard-ring tap (latch-up). channel_layer: row gaps are poly to poly.",
   "layout_policy": {
     "row_gap_poly_min": 1.0,
