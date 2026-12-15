@@ -70,7 +70,10 @@ def _load_rules() -> dict:
 # =============================================================================
 
 def pdk_grid(technology: str) -> float:
-    """Manufacturing grid (µm) of the PDK named in the blocks JSON (`technology`)."""
+    """Manufacturing grid (µm) of the PDK named in the blocks JSON (`technology`); a pCell-model
+    PDK (WorkDir/pdk/<name>/devices_<name>.json) first."""
+    if (pcell._PDK_ROOT / technology / f"devices_{technology}.json").exists():
+        return pcell.load_pdk(technology)["grid"]
     for folder in pcell.pdk_dirs().values():
         pdk = json.loads((folder / "pdk.json").read_text(encoding="utf-8"))
         if pdk["pdk"] == technology:
