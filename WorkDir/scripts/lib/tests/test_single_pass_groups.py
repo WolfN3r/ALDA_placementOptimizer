@@ -2,14 +2,11 @@
 [C] builds groups without variants (plan single_pass_device_generation.md, Phase 1).
 Proposed 2026-12-02, for approval.
 
-  [GOLD]  input and expected groups from data/golden_single_pass/<netlist>.json.gz (011 runs,
-          hier-placement 3d8d8ee): hierarchy_builder.group_blocks(symmetry_constraints, blocks,
-          placement_config) gives the golden groups without matching_variants / intra_spacing
-          (those move to the gpdk090 back end, matching_engine.gpdk090_group_variants).
   [PLAN]  group_blocks knows no PDK: no group carries matching_variants or intra_spacing, and
           it calls none of topology_library.get_topology_rules,
-          matching_engine.compute_matching_variants, spacing.compute_block_spacing; also on the
-          sky130 inputs of the 012 goldens.
+          matching_engine.compute_matching_variants, spacing.compute_block_spacing; on the inputs
+          of data/golden_single_pass (013, sky130A). [GOLD] (equal to 011's groups) removed
+          2026-12-15 with 011's goldens (plan remove_gpdk090_sky130_pdkjson 6c).
 """
 import gzip
 import importlib
@@ -33,13 +30,6 @@ def _gold(name: str) -> dict:
 
 def _group_blocks(gold: dict) -> list:
     return hierarchy_builder.group_blocks(gold["symmetry_constraints"], gold["blocks"], gold["placement_config"])
-
-
-@pytest.mark.parametrize("name", sorted(p.name.split(".")[0] for p in _GOLDEN.glob("[am]*.json.gz")))
-def test_groups_equal_golden_without_variants(name):
-    gold = _gold(name)
-    want = [{k: v for k, v in g.items() if k not in _BACK_END_KEYS} for g in gold["groups"]]
-    assert json.loads(json.dumps(_group_blocks(gold))) == want
 
 
 @pytest.mark.parametrize("name", sorted(p.name.split(".")[0] for p in _GOLDEN.glob("*.json.gz")))

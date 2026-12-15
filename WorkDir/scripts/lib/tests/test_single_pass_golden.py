@@ -2,14 +2,12 @@
 The device generators' output is the contract of the single-pass rework
 (plan single_pass_device_generation.md, Phase 0). Proposed 2026-12-02, for approval.
 
-  [GOLD]  data/golden_single_pass/<netlist>.json.gz: the full run() output of 011 (gpdk090,
-          a*/m* netlists) and 012 (sky130, sky* netlists) at hier-placement 3d8d8ee, seed 42,
-          sym_mode balanced, netlist sizes. Every key must stay equal, except the values the
-          plan names as wrong today (012 runs only):
-          - every group's intra_spacing (gpdk090 -0.24 µm on MOS groups; checked by
-            test_pdk_leaks.py [OUT]),
-          - matching_variants of the passive pairs (the groups whose variants have no slots:
-            gpdk090 summary variants, OPEN-008 / OPEN-054).
+  [GOLD]  data/golden_single_pass/<netlist>.json.gz: the full run() output of 013 on sky130A,
+          seed 42, sym_mode balanced, netlist sizes; every key must stay equal. Frozen 2026-12-15
+          (plan remove_gpdk090_sky130_pdkjson 6c, D1) only for netlists whose variants pass the PDK's
+          own DRC and LVS decks (test_klayout_oracle K1, K2): a06, a08, sky01, sky10, sky12, sky13,
+          sky14, sky15, sky17. The other netlists of the 011/012 goldens get one once their
+          OPEN items (OPEN-001, 050, 052, 063-065) are fixed.
 
   [PAIR]  the 11 passive pairs of sky03 / sky22 get a sky130 structure (plan Phase 2; fails
           until then). Approved 2026-12-02: four checks per pair, sizes by hand from
@@ -53,18 +51,8 @@ import pdk_detect
 @functools.lru_cache(maxsize=None)
 def _generate(netlist: Path) -> dict:
     """The only place that names the generator: 013 with the PDK detected from the netlist (Phase 4)."""
-    pdk, _ = pdk_detect.detect(pdk_detect.models_in(netlist), _SCRIPTS.parent / "pdk")
+    pdk, _ = pdk_detect.detect(pdk_detect.models_in(netlist))
     return g013.run(str(netlist), 42, pdk=pdk)
-
-
-def _contract(data: dict, passive_pairs: set) -> dict:
-    """data without the values the plan names as wrong today (012 runs only)."""
-    if data["generation_params"]["source_netlist"].startswith("sky"):
-        for g in data["groups"]:
-            g.pop("intra_spacing", None)
-            if g["group_id"] in passive_pairs:
-                g.pop("matching_variants", None)
-    return data
 
 
 def _diff(a, b, path: str, out: list) -> None:
@@ -86,11 +74,9 @@ def _diff(a, b, path: str, out: list) -> None:
 @pytest.mark.parametrize("golden", sorted(_GOLDEN.glob("*.json.gz")), ids=lambda p: p.name.split(".")[0])
 def test_output_equals_golden(golden):
     gold = json.loads(gzip.decompress(golden.read_bytes()))
-    passive_pairs = {g["group_id"] for g in gold["groups"]
-                     if any("slots" not in v for v in g.get("matching_variants", []))}
     now = json.loads(json.dumps(_generate(_NETLISTS / f"{golden.name.split('.')[0]}.sp")))
     diffs: list = []
-    _diff(_contract(gold, passive_pairs), _contract(now, passive_pairs), "", diffs)
+    _diff(gold, now, "", diffs)
     assert not diffs, "\n".join(diffs)
 
 
