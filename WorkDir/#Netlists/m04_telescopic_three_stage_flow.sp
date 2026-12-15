@@ -1,3 +1,4 @@
+* converted from gpdk090 2026-12-15 (plans/remove_gpdk090_sky130_pdkjson.md §3)
 * ============================================================
 * Circuit : telescopic_three_stage_flow
 * Source  : MAGICAL analog layout examples
@@ -6,7 +7,7 @@
 * Stats:
 *   Subcircuits  : 1
 *   Devices (M)  : 32
-*   Device types : nmos_rvt pmos_rvt
+*   Device types : sky130_fd_pr__cap_mim_m3_1 sky130_fd_pr__nfet_01v8 sky130_fd_pr__pfet_01v8 sky130_fd_pr__res_xhigh_po_0p35
 *   Passives     : 6 resistors, 4 capacitors
 * Note: Converted from Spectre/HSPICE format to ALIGN SPICE format.
 * SIZES CONVERTED 2026-07-10 scale=2.5 source_L_ref=0.04um
@@ -15,16 +16,16 @@
 * ============================================================
 
 * --- DEVICE PARAMETERS ---
-.param cap_xC7_L=6.481 cap_xC7_W=6.481
-.param cap_xC6_L=6.481 cap_xC6_W=6.481
+.param cap_xC7_L=6.485 cap_xC7_W=6.485
+.param cap_xC6_L=6.485 cap_xC6_W=6.485
 .param cap_xC5_L=11.1 cap_xC5_W=11.1
 .param cap_xC1_L=11.1 cap_xC1_W=11.1
-.param res_xR8_L=25 res_xR8_W=1
-.param res_xR4_L=25 res_xR4_W=1
-.param res_xR9_L=20 res_xR9_W=1
-.param res_xR6q_L=25 res_xR6q_W=1
-.param res_xR10_L=20 res_xR10_W=1
-.param res_xR7_L=25 res_xR7_W=1
+.param res_xR8_L=25
+.param res_xR4_L=100.12
+.param res_xR9_L=20
+.param res_xR6q_L=100.12
+.param res_xR10_L=20
+.param res_xR7_L=25
 .param M60_L=0.5 M60_W=22 M60_M=1 M60_Nf=4
 .param M105_L=1 M105_W=55 M105_M=4 M105_Nf=8
 .param M93_L=0.5 M93_W=22 M93_M=1 M93_Nf=4
@@ -83,128 +84,128 @@
 .subckt Telescopic_Three_stage_flow INM INP OUTM OUTP VBN1 VDDA VREF VSSA
 
 * nch Instance M60 = spectre device M60
-M60 net057 net056 net058 VSSA nmos_rvt L={M60_L} W={M60_W} M={M60_M} Nf={M60_Nf}
+XM60 net057 net056 net058 VSSA sky130_fd_pr__nfet_01v8 L={M60_L} W={M60_W} nf={M60_Nf} mult={M60_M} m={M60_M}
 
 * nch Instance M105 = spectre device M105
-M105 net058 VBN VSSA VSSA nmos_rvt L={M105_L} W={M105_W} M={M105_M} Nf={M105_Nf}
+XM105 net058 VBN VSSA VSSA sky130_fd_pr__nfet_01v8 L={M105_L} W={M105_W} nf={M105_Nf} mult={M105_M} m={M105_M}
 
 * nch Instance M93 = spectre device M93
-M93 VCMFB3 VREF net058 VSSA nmos_rvt L={M93_L} W={M93_W} M={M93_M} Nf={M93_Nf}
+XM93 VCMFB3 VREF net058 VSSA sky130_fd_pr__nfet_01v8 L={M93_L} W={M93_W} nf={M93_Nf} mult={M93_M} m={M93_M}
 
 * nch Instance M110 = spectre device M110
-M110 VOM2 VCMFB2 VSSA VSSA nmos_rvt L={M110_L} W={M110_W} M={M110_M} Nf={M110_Nf}
+XM110 VOM2 VCMFB2 VSSA VSSA sky130_fd_pr__nfet_01v8 L={M110_L} W={M110_W} nf={M110_Nf} mult={M110_M} m={M110_M}
 
 * nch Instance M75 = spectre device M75
-M75 VOP2 VCMFB2 VSSA VSSA nmos_rvt L={M75_L} W={M75_W} M={M75_M} Nf={M75_Nf}
+XM75 VOP2 VCMFB2 VSSA VSSA sky130_fd_pr__nfet_01v8 L={M75_L} W={M75_W} nf={M75_Nf} mult={M75_M} m={M75_M}
 
 * nch Instance M97 = spectre device M97
-M97 VBP VBN VSSA VSSA nmos_rvt L={M97_L} W={M97_W} M={M97_M} Nf={M97_Nf}
+XM97 VBP VBN VSSA VSSA sky130_fd_pr__nfet_01v8 L={M97_L} W={M97_W} nf={M97_Nf} mult={M97_M} m={M97_M}
 
 * nch Instance M24 = spectre device M24
-M24 VBN1 VBN1 VBN VSSA nmos_rvt L={M24_L} W={M24_W} M={M24_M} Nf={M24_Nf}
+XM24 VBN1 VBN1 VBN VSSA sky130_fd_pr__nfet_01v8 L={M24_L} W={M24_W} nf={M24_Nf} mult={M24_M} m={M24_M}
 
 * nch Instance M96 = spectre device M96
-M96 VBP1 VBN VSSA VSSA nmos_rvt L={M96_L} W={M96_W} M={M96_M} Nf={M96_Nf}
+XM96 VBP1 VBN VSSA VSSA sky130_fd_pr__nfet_01v8 L={M96_L} W={M96_W} nf={M96_Nf} mult={M96_M} m={M96_M}
 
 * nch Instance M21 = spectre device M21
-M21 VBN VBN VSSA VSSA nmos_rvt L={M21_L} W={M21_W} M={M21_M} Nf={M21_Nf}
+XM21 VBN VBN VSSA VSSA sky130_fd_pr__nfet_01v8 L={M21_L} W={M21_W} nf={M21_Nf} mult={M21_M} m={M21_M}
 
 * nch Instance M113 = spectre device M113
-M113 OUTP VOM2 VSSA VSSA nmos_rvt L={M113_L} W={M113_W} M={M113_M} Nf={M113_Nf}
+XM113 OUTP VOM2 VSSA VSSA sky130_fd_pr__nfet_01v8 L={M113_L} W={M113_W} nf={M113_Nf} mult={M113_M} m={M113_M}
 
 * nch Instance M13 = spectre device M13
-M13 OUTM VOP2 VSSA VSSA nmos_rvt L={M13_L} W={M13_W} M={M13_M} Nf={M13_Nf}
+XM13 OUTM VOP2 VSSA VSSA sky130_fd_pr__nfet_01v8 L={M13_L} W={M13_W} nf={M13_Nf} mult={M13_M} m={M13_M}
 
 * nch Instance M102 = spectre device M102
-M102 VOM2 VBN VSSA VSSA nmos_rvt L={M102_L} W={M102_W} M={M102_M} Nf={M102_Nf}
+XM102 VOM2 VBN VSSA VSSA sky130_fd_pr__nfet_01v8 L={M102_L} W={M102_W} nf={M102_Nf} mult={M102_M} m={M102_M}
 
 * nch Instance M18 = spectre device M18
-M18 VOP2 VBN VSSA VSSA nmos_rvt L={M18_L} W={M18_W} M={M18_M} Nf={M18_Nf}
+XM18 VOP2 VBN VSSA VSSA sky130_fd_pr__nfet_01v8 L={M18_L} W={M18_W} nf={M18_Nf} mult={M18_M} m={M18_M}
 
 * nch Instance M106 = spectre device M106
-M106 VOP1 VBN1 net2 VSSA nmos_rvt L={M106_L} W={M106_W} M={M106_M} Nf={M106_Nf}
+XM106 VOP1 VBN1 net2 VSSA sky130_fd_pr__nfet_01v8 L={M106_L} W={M106_W} nf={M106_Nf} mult={M106_M} m={M106_M}
 
 * nch Instance M4 = spectre device M4
-M4 net1 VBN VSSA VSSA nmos_rvt L={M4_L} W={M4_W} M={M4_M} Nf={M4_Nf}
+XM4 net1 VBN VSSA VSSA sky130_fd_pr__nfet_01v8 L={M4_L} W={M4_W} nf={M4_Nf} mult={M4_M} m={M4_M}
 
 * nch Instance M3 = spectre device M3
-M3 VOM1 VBN1 net4 VSSA nmos_rvt L={M3_L} W={M3_W} M={M3_M} Nf={M3_Nf}
+XM3 VOM1 VBN1 net4 VSSA sky130_fd_pr__nfet_01v8 L={M3_L} W={M3_W} nf={M3_Nf} mult={M3_M} m={M3_M}
 
 * pch Instance M63 = spectre device M63
-M63 net057 net057 VDDA VDDA pmos_rvt L={M63_L} W={M63_W} M={M63_M} Nf={M63_Nf}
+XM63 net057 net057 VDDA VDDA sky130_fd_pr__pfet_01v8 L={M63_L} W={M63_W} nf={M63_Nf} mult={M63_M} m={M63_M}
 
 * pch Instance M112 = spectre device M112
-M112 OUTP VCMFB3 VDDA VDDA pmos_rvt L={M112_L} W={M112_W} M={M112_M} Nf={M112_Nf}
+XM112 OUTP VCMFB3 VDDA VDDA sky130_fd_pr__pfet_01v8 L={M112_L} W={M112_W} nf={M112_Nf} mult={M112_M} m={M112_M}
 
 * pch Instance M73 = spectre device M73
-M73 OUTM VCMFB3 VDDA VDDA pmos_rvt L={M73_L} W={M73_W} M={M73_M} Nf={M73_Nf}
+XM73 OUTM VCMFB3 VDDA VDDA sky130_fd_pr__pfet_01v8 L={M73_L} W={M73_W} nf={M73_Nf} mult={M73_M} m={M73_M}
 
 * pch Instance M114 = spectre device M114
-M114 VCMFB3 net057 VDDA VDDA pmos_rvt L={M114_L} W={M114_W} M={M114_M} Nf={M114_Nf}
+XM114 VCMFB3 net057 VDDA VDDA sky130_fd_pr__pfet_01v8 L={M114_L} W={M114_W} nf={M114_Nf} mult={M114_M} m={M114_M}
 
 * pch Instance M26 = spectre device M26
-M26 VBP1 VBP1 VDDA VDDA pmos_rvt L={M26_L} W={M26_W} M={M26_M} Nf={M26_Nf}
+XM26 VBP1 VBP1 VDDA VDDA sky130_fd_pr__pfet_01v8 L={M26_L} W={M26_W} nf={M26_Nf} mult={M26_M} m={M26_M}
 
 * pch Instance M90 = spectre device M90
-M90 VBP VBP VDDA VDDA pmos_rvt L={M90_L} W={M90_W} M={M90_M} Nf={M90_Nf}
+XM90 VBP VBP VDDA VDDA sky130_fd_pr__pfet_01v8 L={M90_L} W={M90_W} nf={M90_Nf} mult={M90_M} m={M90_M}
 
 * pch Instance M111 = spectre device M111
-M111 OUTP VBP VDDA VDDA pmos_rvt L={M111_L} W={M111_W} M={M111_M} Nf={M111_Nf}
+XM111 OUTP VBP VDDA VDDA sky130_fd_pr__pfet_01v8 L={M111_L} W={M111_W} nf={M111_Nf} mult={M111_M} m={M111_M}
 
 * pch Instance M14 = spectre device M14
-M14 OUTM VBP VDDA VDDA pmos_rvt L={M14_L} W={M14_W} M={M14_M} Nf={M14_Nf}
+XM14 OUTM VBP VDDA VDDA sky130_fd_pr__pfet_01v8 L={M14_L} W={M14_W} nf={M14_Nf} mult={M14_M} m={M14_M}
 
 * pch Instance M109 = spectre device M109
-M109 VOM2 VOP1 VDDA VDDA pmos_rvt L={M109_L} W={M109_W} M={M109_M} Nf={M109_Nf}
+XM109 VOM2 VOP1 VDDA VDDA sky130_fd_pr__pfet_01v8 L={M109_L} W={M109_W} nf={M109_Nf} mult={M109_M} m={M109_M}
 
 * pch Instance M9 = spectre device M9
-M9 VOP2 VOM1 VDDA VDDA pmos_rvt L={M9_L} W={M9_W} M={M9_M} Nf={M9_Nf}
+XM9 VOP2 VOM1 VDDA VDDA sky130_fd_pr__pfet_01v8 L={M9_L} W={M9_W} nf={M9_Nf} mult={M9_M} m={M9_M}
 
 * pch Instance M7 = spectre device M7
-M7 net07 VCMFB1 VDDA VDDA pmos_rvt L={M7_L} W={M7_W} M={M7_M} Nf={M7_Nf}
+XM7 net07 VCMFB1 VDDA VDDA sky130_fd_pr__pfet_01v8 L={M7_L} W={M7_W} nf={M7_Nf} mult={M7_M} m={M7_M}
 
 * pch Instance M6 = spectre device M6
-M6 VOM1 VBP1 net07 VDDA pmos_rvt L={M6_L} W={M6_W} M={M6_M} Nf={M6_Nf}
+XM6 VOM1 VBP1 net07 VDDA sky130_fd_pr__pfet_01v8 L={M6_L} W={M6_W} nf={M6_Nf} mult={M6_M} m={M6_M}
 
 * pch Instance M107 = spectre device M107
-M107 VOP1 VBP1 net08 VDDA pmos_rvt L={M107_L} W={M107_W} M={M107_M} Nf={M107_Nf}
+XM107 VOP1 VBP1 net08 VDDA sky130_fd_pr__pfet_01v8 L={M107_L} W={M107_W} nf={M107_Nf} mult={M107_M} m={M107_M}
 
 * pch Instance M108 = spectre device M108
-M108 net08 VCMFB1 VDDA VDDA pmos_rvt L={M108_L} W={M108_W} M={M108_M} Nf={M108_Nf}
+XM108 net08 VCMFB1 VDDA VDDA sky130_fd_pr__pfet_01v8 L={M108_L} W={M108_W} nf={M108_Nf} mult={M108_M} m={M108_M}
 
 * cfmom Instance C7 = spectre device C7
-xC7 VOP1 OUTM VSSA cfmom nr=50 stm=1 spm=6 multi=1 ftip=140.0n dmflag=0 L={cap_xC7_L} W={cap_xC7_W}
+xC7 VOP1 OUTM sky130_fd_pr__cap_mim_m3_1 W={cap_xC7_W} L={cap_xC7_L} MF=1 m=1
 
 * cfmom Instance C6 = spectre device C6
-xC6 VOM1 OUTP VSSA cfmom nr=50 stm=1 spm=6 multi=1 ftip=140.0n dmflag=0 L={cap_xC6_L} W={cap_xC6_W}
+xC6 VOM1 OUTP sky130_fd_pr__cap_mim_m3_1 W={cap_xC6_W} L={cap_xC6_L} MF=1 m=1
 
 * cfmom Instance C5 = spectre device C5
-xC5 VOM2 OUTM VSSA cfmom nr=88 stm=1 spm=6 multi=1 ftip=140.0n dmflag=0 L={cap_xC5_L} W={cap_xC5_W}
+xC5 VOM2 OUTM sky130_fd_pr__cap_mim_m3_1 W={cap_xC5_W} L={cap_xC5_L} MF=1 m=1
 
 * cfmom Instance C1 = spectre device C1
-xC1 VOM2 OUTP VSSA cfmom nr=88 stm=1 spm=6 multi=1 ftip=140.0n dmflag=0 L={cap_xC1_L} W={cap_xC1_W}
-xR8 VCMFB2 VOM2 VSSA rppolywo_m lr={res_xR8_L} wr={res_xR8_W} multi=(1) m=1
+xC1 VOM2 OUTP sky130_fd_pr__cap_mim_m3_1 W={cap_xC1_W} L={cap_xC1_L} MF=1 m=1
+xR8 VCMFB2 VOM2 VSSA sky130_fd_pr__res_xhigh_po_0p35 L={res_xR8_L} mult=1 m=1
 
 * Series configuration of R4
-xR4 VOP1 VCMFB1 VSSA rppolywo_m lr={res_xR4_L} wr={res_xR4_W} multi=(1) m=1 series=10 segspace=250n
+xR4 VOP1 VCMFB1 VSSA sky130_fd_pr__res_xhigh_po_0p35 L={res_xR4_L} mult=1 m=1
 * End of R4
 
-xR9 OUTP net056 VSSA rppolywo_m lr={res_xR9_L} wr={res_xR9_W} multi=(1) m=1
+xR9 OUTP net056 VSSA sky130_fd_pr__res_xhigh_po_0p35 L={res_xR9_L} mult=1 m=1
 
 * Series configuration of R6q
-xR6q VCMFB1 VOM1 VSSA rppolywo_m lr={res_xR6q_L} wr={res_xR6q_W} multi=(1) m=1 series=10 segspace=250n
+xR6q VCMFB1 VOM1 VSSA sky130_fd_pr__res_xhigh_po_0p35 L={res_xR6q_L} mult=1 m=1
 * End of R6q
 
-xR10 net056 OUTM VSSA rppolywo_m lr={res_xR10_L} wr={res_xR10_W} multi=(1) m=1
+xR10 net056 OUTM VSSA sky130_fd_pr__res_xhigh_po_0p35 L={res_xR10_L} mult=1 m=1
 
-xR7 VOP2 VCMFB2 VSSA rppolywo_m lr={res_xR7_L} wr={res_xR7_W} multi=(1) m=1
+xR7 VOP2 VCMFB2 VSSA sky130_fd_pr__res_xhigh_po_0p35 L={res_xR7_L} mult=1 m=1
 
 
 * nch_25ud18_mac Instance M12 = spectre device M12
-M12 net4 INP net1 VSSA nmos_rvt L={M12_L} W={M12_W} M={M12_M} Nf={M12_Nf}
+XM12 net4 INP net1 VSSA sky130_fd_pr__nfet_01v8 L={M12_L} W={M12_W} nf={M12_Nf} mult={M12_M} m={M12_M}
 
 * nch_25ud18_mac Instance M2 = spectre device M2
-M2 net2 INM net1 VSSA nmos_rvt L={M2_L} W={M2_W} M={M2_M} Nf={M2_Nf}
+XM2 net2 INM net1 VSSA sky130_fd_pr__nfet_01v8 L={M2_L} W={M2_W} nf={M2_Nf} mult={M2_M} m={M2_M}
 .ends Telescopic_Three_stage_flow
 * simulatorOptions options reltol=1e-3 vabstol=1e-6 iabstol=1e-12 temp=27 //    tnom=27 scalem=1.0 scale=1.0 gmin=1e-12 rforce=1 maxnotes=5 maxwarns=5 //    digits=5 cols=80 pivrel=1e-3 sensfile="../psf/sens.output" //    checklimitdest=psf
 * modelParameter info what=models where=rawfile

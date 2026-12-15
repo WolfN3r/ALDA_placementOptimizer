@@ -1,3 +1,4 @@
+* converted from gpdk090 2026-12-15 (plans/remove_gpdk090_sky130_pdkjson.md §3)
 * ============================================================
 * Circuit : inverter_current_starved
 * Source  : ALIGN analog layout examples
@@ -6,7 +7,7 @@
 * Stats:
 *   Subcircuits  : 1
 *   Devices (M)  : 7
-*   Device types : nmos_rvt pmos_rvt
+*   Device types : sky130_fd_pr__nfet_01v8 sky130_fd_pr__pfet_01v8
 *   Passives     : 0 resistors, 0 capacitors
 * Note: Converted from FinFET-style to CMOS-style netlist.
 * SIZES CONVERTED 2026-07-10 scale=7.14286 source_L_ref=0.014um
@@ -26,11 +27,11 @@
 
 * --- CIRCUIT DEFINITION ---
 .subckt inverter_current_starved VDDA vin vip von vop VSSA
-mmp0 vop vin VDDA VDDA pmos_rvt L={mmp0_L} W={mmp0_W} Nf={mmp0_Nf} M={mmp0_M}
-mmn0 vop vin VSSA VSSA nmos_rvt L={mmn0_L} W={mmn0_W} Nf={mmn0_Nf} M={mmn0_M}
-mmp1 von vip vxx VDDA pmos_rvt L={mmp1_L} W={mmp1_W} Nf={mmp1_Nf} M={mmp1_M}
-mmn1 von vip VSSA VSSA nmos_rvt L={mmn1_L} W={mmn1_W} Nf={mmn1_Nf} M={mmn1_M}
-mmp2 von vip vxx VDDA pmos_rvt L={mmp2_L} W={mmp2_W} Nf={mmp2_Nf} M={mmp2_M}
-mmn2 von vip VSSA VSSA nmos_rvt L={mmn2_L} W={mmn2_W} Nf={mmn2_Nf} M={mmn2_M}
-mmp3 vxx clk VDDA VDDA pmos_rvt L={mmp3_L} W={mmp3_W} Nf={mmp3_Nf} M={mmp3_M}
+Xmmp0 vop vin VDDA VDDA sky130_fd_pr__pfet_01v8 L={mmp0_L} W={mmp0_W} nf={mmp0_Nf} mult={mmp0_M} m={mmp0_M}
+Xmmn0 vop vin VSSA VSSA sky130_fd_pr__nfet_01v8 L={mmn0_L} W={mmn0_W} nf={mmn0_Nf} mult={mmn0_M} m={mmn0_M}
+Xmmp1 von vip vxx VDDA sky130_fd_pr__pfet_01v8 L={mmp1_L} W={mmp1_W} nf={mmp1_Nf} mult={mmp1_M} m={mmp1_M}
+Xmmn1 von vip VSSA VSSA sky130_fd_pr__nfet_01v8 L={mmn1_L} W={mmn1_W} nf={mmn1_Nf} mult={mmn1_M} m={mmn1_M}
+Xmmp2 von vip vxx VDDA sky130_fd_pr__pfet_01v8 L={mmp2_L} W={mmp2_W} nf={mmp2_Nf} mult={mmp2_M} m={mmp2_M}
+Xmmn2 von vip VSSA VSSA sky130_fd_pr__nfet_01v8 L={mmn2_L} W={mmn2_W} nf={mmn2_Nf} mult={mmn2_M} m={mmn2_M}
+Xmmp3 vxx clk VDDA VDDA sky130_fd_pr__pfet_01v8 L={mmp3_L} W={mmp3_W} nf={mmp3_Nf} mult={mmp3_M} m={mmp3_M}
 .ends inverter_current_starved

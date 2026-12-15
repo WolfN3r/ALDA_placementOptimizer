@@ -1,3 +1,4 @@
+* converted from gpdk090 2026-12-15 (plans/remove_gpdk090_sky130_pdkjson.md §3)
 * ============================================================
 * Circuit : double_tail_sense_amplifier
 * Source  : ALIGN analog layout examples
@@ -6,7 +7,7 @@
 * Stats:
 *   Subcircuits  : 1
 *   Devices (M)  : 14
-*   Device types : nmos_rvt pmos_rvt
+*   Device types : sky130_fd_pr__nfet_01v8 sky130_fd_pr__pfet_01v8
 *   Passives     : 0 resistors, 0 capacitors
 * Note: Converted from FinFET-style to CMOS-style netlist.
 * SIZES CONVERTED 2026-07-10 scale=7.14286 source_L_ref=0.014um
@@ -33,18 +34,18 @@
 
 * --- CIRCUIT DEFINITION ---
 .subckt double_tail_sense_amplifier CLK CLK_B DIN DIP VDDA VIN VIP VON VOP VSSA
-MTAIL_P_1 REGEN_SOURCE CLK_B VDDA VDDA pmos_rvt W={MTAIL_P_1_W} L={MTAIL_P_1_L} Nf={MTAIL_P_1_Nf}
-MTAIL_P_2 REGEN_SOURCE CLK_B VDDA VDDA pmos_rvt W={MTAIL_P_2_W} L={MTAIL_P_2_L} Nf={MTAIL_P_2_Nf}
-MINV_P_P VOP VON REGEN_SOURCE VDDA pmos_rvt W={MINV_P_P_W} L={MINV_P_P_L} Nf={MINV_P_P_Nf}
-MINV_P_N VON VOP REGEN_SOURCE VDDA pmos_rvt W={MINV_P_N_W} L={MINV_P_N_L} Nf={MINV_P_N_Nf}
-MLOAD_P DIN CLK VDDA VDDA pmos_rvt W={MLOAD_P_W} L={MLOAD_P_L} Nf={MLOAD_P_Nf}
-MLOAD_N DIP CLK VDDA VDDA pmos_rvt W={MLOAD_N_W} L={MLOAD_N_L} Nf={MLOAD_N_Nf}
-MRESET_P VOP DIN VSSA VSSA nmos_rvt W={MRESET_P_W} L={MRESET_P_L} Nf={MRESET_P_Nf}
-MRESET_N VON DIP VSSA VSSA nmos_rvt W={MRESET_N_W} L={MRESET_N_L} Nf={MRESET_N_Nf}
-MINV_N_P VOP VON VSSA VSSA nmos_rvt W={MINV_N_P_W} L={MINV_N_P_L} Nf={MINV_N_P_Nf}
-MINV_N_N VON VOP VSSA VSSA nmos_rvt W={MINV_N_N_W} L={MINV_N_N_L} Nf={MINV_N_N_Nf}
-MIN_P DIN VIP PRE_AMP_SOURCE VSSA nmos_rvt W={MIN_P_W} L={MIN_P_L} Nf={MIN_P_Nf}
-MIN_N DIP VIN PRE_AMP_SOURCE VSSA nmos_rvt W={MIN_N_W} L={MIN_N_L} Nf={MIN_N_Nf}
-MTAIL_2 PRE_AMP_SOURCE CLK VSSA VSSA nmos_rvt W={MTAIL_2_W} L={MTAIL_2_L} Nf={MTAIL_2_Nf}
-MTAIL_1 PRE_AMP_SOURCE CLK VSSA VSSA nmos_rvt W={MTAIL_1_W} L={MTAIL_1_L} Nf={MTAIL_1_Nf}
+XMTAIL_P_1 REGEN_SOURCE CLK_B VDDA VDDA sky130_fd_pr__pfet_01v8 L={MTAIL_P_1_L} W={MTAIL_P_1_W} nf={MTAIL_P_1_Nf}
+XMTAIL_P_2 REGEN_SOURCE CLK_B VDDA VDDA sky130_fd_pr__pfet_01v8 L={MTAIL_P_2_L} W={MTAIL_P_2_W} nf={MTAIL_P_2_Nf}
+XMINV_P_P VOP VON REGEN_SOURCE VDDA sky130_fd_pr__pfet_01v8 L={MINV_P_P_L} W={MINV_P_P_W} nf={MINV_P_P_Nf}
+XMINV_P_N VON VOP REGEN_SOURCE VDDA sky130_fd_pr__pfet_01v8 L={MINV_P_N_L} W={MINV_P_N_W} nf={MINV_P_N_Nf}
+XMLOAD_P DIN CLK VDDA VDDA sky130_fd_pr__pfet_01v8 L={MLOAD_P_L} W={MLOAD_P_W} nf={MLOAD_P_Nf}
+XMLOAD_N DIP CLK VDDA VDDA sky130_fd_pr__pfet_01v8 L={MLOAD_N_L} W={MLOAD_N_W} nf={MLOAD_N_Nf}
+XMRESET_P VOP DIN VSSA VSSA sky130_fd_pr__nfet_01v8 L={MRESET_P_L} W={MRESET_P_W} nf={MRESET_P_Nf}
+XMRESET_N VON DIP VSSA VSSA sky130_fd_pr__nfet_01v8 L={MRESET_N_L} W={MRESET_N_W} nf={MRESET_N_Nf}
+XMINV_N_P VOP VON VSSA VSSA sky130_fd_pr__nfet_01v8 L={MINV_N_P_L} W={MINV_N_P_W} nf={MINV_N_P_Nf}
+XMINV_N_N VON VOP VSSA VSSA sky130_fd_pr__nfet_01v8 L={MINV_N_N_L} W={MINV_N_N_W} nf={MINV_N_N_Nf}
+XMIN_P DIN VIP PRE_AMP_SOURCE VSSA sky130_fd_pr__nfet_01v8 L={MIN_P_L} W={MIN_P_W} nf={MIN_P_Nf}
+XMIN_N DIP VIN PRE_AMP_SOURCE VSSA sky130_fd_pr__nfet_01v8 L={MIN_N_L} W={MIN_N_W} nf={MIN_N_Nf}
+XMTAIL_2 PRE_AMP_SOURCE CLK VSSA VSSA sky130_fd_pr__nfet_01v8 L={MTAIL_2_L} W={MTAIL_2_W} nf={MTAIL_2_Nf}
+XMTAIL_1 PRE_AMP_SOURCE CLK VSSA VSSA sky130_fd_pr__nfet_01v8 L={MTAIL_1_L} W={MTAIL_1_W} nf={MTAIL_1_Nf}
 .ends double_tail_sense_amplifier

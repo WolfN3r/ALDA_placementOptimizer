@@ -1,3 +1,4 @@
+* converted from gpdk090 2026-12-15 (plans/remove_gpdk090_sky130_pdkjson.md §3)
 * ============================================================
 * Circuit : powertrain_thermo
 * Source  : ALIGN analog layout examples
@@ -6,7 +7,7 @@
 * Stats:
 *   Subcircuits  : 2
 *   Devices (M)  : 1
-*   Device types : pmos_rvt
+*   Device types : sky130_fd_pr__pfet_01v8
 *   Passives     : 0 resistors, 0 capacitors
 * Note: Converted from FinFET-style to CMOS-style netlist.
 * SIZES CONVERTED 2026-07-10 scale=7.14286 source_L_ref=0.014um
@@ -20,7 +21,7 @@
 
 * --- CIRCUIT DEFINITION ---
 .subckt powertrain_cell ond VDDA vout
-mmp0 vout ond VDDA VDDA pmos_rvt L={powertrain_cell_mmp0_L} W={powertrain_cell_mmp0_W} Nf={powertrain_cell_mmp0_Nf} M={powertrain_cell_mmp0_M}
+Xmmp0 vout ond VDDA VDDA sky130_fd_pr__pfet_01v8 L={powertrain_cell_mmp0_L} W={powertrain_cell_mmp0_W} nf={powertrain_cell_mmp0_Nf} mult={powertrain_cell_mmp0_M} m={powertrain_cell_mmp0_M}
 .ends powertrain_cell
 
 .subckt powertrain_thermo on_d[15] on_d[14] on_d[13] on_d[12] on_d[11] on_d[10] on_d[9] on_d[8] on_d[7] on_d[6] on_d[5] on_d[4] on_d[3] on_d[2] on_d[1] on_d[0] VDDA vout

@@ -1,3 +1,4 @@
+* converted from gpdk090 2026-12-15 (plans/remove_gpdk090_sky130_pdkjson.md §3)
 * ============================================================
 * Circuit : telescopic_ota_with_bias
 * Source  : ALIGN analog layout examples
@@ -6,7 +7,7 @@
 * Stats:
 *   Subcircuits  : 1
 *   Devices (M)  : 36
-*   Device types : nmos_rvt pmos_rvt
+*   Device types : sky130_fd_pr__nfet_01v8 sky130_fd_pr__pfet_01v8
 *   Passives     : 0 resistors, 0 capacitors
 * Note: Converted from FinFET-style to CMOS-style netlist.
 * SIZES CONVERTED 2026-07-10 scale=7.14286 source_L_ref=0.014um
@@ -64,42 +65,42 @@
 ** Cell name: telescopic_ota
 ** View name: schematic
 .subckt telescopic_ota_with_bias d1 VDDA vinn vinp VSSA vout
-m9 vpgate vbiasn net8s VSSA nmos_rvt L={m9_L} W={m9_W} Nf={m9_Nf}
-m9s net8s vbiasn net8 VSSA nmos_rvt L={m9s_L} W={m9s_W} Nf={m9s_Nf}
-m8 vout vbiasn net014s VSSA nmos_rvt L={m8_L} W={m8_W} Nf={m8_Nf}
-m8s net014s vbiasn net014 VSSA nmos_rvt L={m8s_L} W={m8s_W} Nf={m8s_Nf}
-m5 D1 D1 netm5s VSSA nmos_rvt L={m5_L} W={m5_W} Nf={m5_Nf}
-m5s netm5s D1 VSSA VSSA nmos_rvt L={m5s_L} W={m5s_W} Nf={m5s_Nf}
-m4 net10 D1 netm4s VSSA nmos_rvt L={m4_L} W={m4_W} Nf={m4_Nf}
-m4s netm4s D1 VSSA VSSA nmos_rvt L={m4s_L} W={m4s_W} Nf={m4s_Nf}
-m3 net014 vinn netm3s VSSA nmos_rvt L={m3_L} W={m3_W} Nf={m3_Nf}
-m3s netm3s vinn net10 VSSA nmos_rvt L={m3s_L} W={m3s_W} Nf={m3s_Nf}
-m0 net8 vinp netm0s VSSA nmos_rvt L={m0_L} W={m0_W} Nf={m0_Nf}
-m0s netm0s vinp net10 VSSA nmos_rvt L={m0s_L} W={m0s_W} Nf={m0s_Nf}
-m7 vout vbiasp net012s VDDA pmos_rvt L={m7_L} W={m7_W} Nf={m7_Nf}
-m7s net012s vbiasp net012 VDDA pmos_rvt L={m7s_L} W={m7s_W} Nf={m7s_Nf}
-m6 vpgate vbiasp net06s VDDA pmos_rvt L={m6_L} W={m6_W} Nf={m6_Nf}
-m6s net06s vbiasp net06 VDDA pmos_rvt L={m6s_L} W={m6s_W} Nf={m6s_Nf}
-m2 net012 vpgate netm2s VDDA pmos_rvt L={m2_L} W={m2_W} Nf={m2_Nf}
-m2s netm2s vpgate VDDA VDDA pmos_rvt L={m2s_L} W={m2s_W} Nf={m2s_Nf}
-m1 net06 vpgate netm1s VDDA pmos_rvt L={m1_L} W={m1_W} Nf={m1_Nf}
-m1s netm1s vpgate VDDA VDDA pmos_rvt L={m1s_L} W={m1s_W} Nf={m1s_Nf}
-m10 vbiasn vbiasn net5s VSSA nmos_rvt L={m10_L} W={m10_W} Nf={m10_Nf}
-m10s net5s vbiasn net5 VSSA nmos_rvt L={m10s_L} W={m10s_W} Nf={m10s_Nf}
-m11 net5 vbiasn netm11s VSSA nmos_rvt L={m11_L} W={m11_W} Nf={m11_Nf}
-m11s netm11s vbiasn net10 VSSA nmos_rvt L={m11s_L} W={m11s_W} Nf={m11s_Nf}
-m15 net9 d1 netm15s VSSA nmos_rvt L={m15_L} W={m15_W} Nf={m15_Nf}
-m15s netm15s d1 VSSA VSSA nmos_rvt L={m15s_L} W={m15s_W} Nf={m15s_Nf}
-m16 net9 net9 netm16s VDDA pmos_rvt L={m16_L} W={m16_W} Nf={m16_Nf}
-m16s netm16s net9 VDDA VDDA pmos_rvt L={m16s_L} W={m16s_W} Nf={m16s_Nf}
-m17 vbiasn net9 netm17s VDDA pmos_rvt L={m17_L} W={m17_W} Nf={m17_Nf}
-m17s netm17s net9 VDDA VDDA pmos_rvt L={m17s_L} W={m17s_W} Nf={m17s_Nf}
-m12 vbiasp d1 netm12s VSSA nmos_rvt L={m12_L} W={m12_W} Nf={m12_Nf}
-m12s netm12s d1 VSSA VSSA nmos_rvt L={m12s_L} W={m12s_W} Nf={m12s_Nf}
-m13 vbiasp vbiasp netm13s VDDA pmos_rvt L={m13_L} W={m13_W} Nf={m13_Nf}
-m13s netm13s vbiasp net7 VDDA pmos_rvt L={m13s_L} W={m13s_W} Nf={m13s_Nf}
-m14 net7 vbiasp netm14s VDDA pmos_rvt L={m14_L} W={m14_W} Nf={m14_Nf}
-m14s netm14s vbiasp VDDA VDDA pmos_rvt L={m14s_L} W={m14s_W} Nf={m14s_Nf}
+Xm9 vpgate vbiasn net8s VSSA sky130_fd_pr__nfet_01v8 L={m9_L} W={m9_W} nf={m9_Nf}
+Xm9s net8s vbiasn net8 VSSA sky130_fd_pr__nfet_01v8 L={m9s_L} W={m9s_W} nf={m9s_Nf}
+Xm8 vout vbiasn net014s VSSA sky130_fd_pr__nfet_01v8 L={m8_L} W={m8_W} nf={m8_Nf}
+Xm8s net014s vbiasn net014 VSSA sky130_fd_pr__nfet_01v8 L={m8s_L} W={m8s_W} nf={m8s_Nf}
+Xm5 D1 D1 netm5s VSSA sky130_fd_pr__nfet_01v8 L={m5_L} W={m5_W} nf={m5_Nf}
+Xm5s netm5s D1 VSSA VSSA sky130_fd_pr__nfet_01v8 L={m5s_L} W={m5s_W} nf={m5s_Nf}
+Xm4 net10 D1 netm4s VSSA sky130_fd_pr__nfet_01v8 L={m4_L} W={m4_W} nf={m4_Nf}
+Xm4s netm4s D1 VSSA VSSA sky130_fd_pr__nfet_01v8 L={m4s_L} W={m4s_W} nf={m4s_Nf}
+Xm3 net014 vinn netm3s VSSA sky130_fd_pr__nfet_01v8 L={m3_L} W={m3_W} nf={m3_Nf}
+Xm3s netm3s vinn net10 VSSA sky130_fd_pr__nfet_01v8 L={m3s_L} W={m3s_W} nf={m3s_Nf}
+Xm0 net8 vinp netm0s VSSA sky130_fd_pr__nfet_01v8 L={m0_L} W={m0_W} nf={m0_Nf}
+Xm0s netm0s vinp net10 VSSA sky130_fd_pr__nfet_01v8 L={m0s_L} W={m0s_W} nf={m0s_Nf}
+Xm7 vout vbiasp net012s VDDA sky130_fd_pr__pfet_01v8 L={m7_L} W={m7_W} nf={m7_Nf}
+Xm7s net012s vbiasp net012 VDDA sky130_fd_pr__pfet_01v8 L={m7s_L} W={m7s_W} nf={m7s_Nf}
+Xm6 vpgate vbiasp net06s VDDA sky130_fd_pr__pfet_01v8 L={m6_L} W={m6_W} nf={m6_Nf}
+Xm6s net06s vbiasp net06 VDDA sky130_fd_pr__pfet_01v8 L={m6s_L} W={m6s_W} nf={m6s_Nf}
+Xm2 net012 vpgate netm2s VDDA sky130_fd_pr__pfet_01v8 L={m2_L} W={m2_W} nf={m2_Nf}
+Xm2s netm2s vpgate VDDA VDDA sky130_fd_pr__pfet_01v8 L={m2s_L} W={m2s_W} nf={m2s_Nf}
+Xm1 net06 vpgate netm1s VDDA sky130_fd_pr__pfet_01v8 L={m1_L} W={m1_W} nf={m1_Nf}
+Xm1s netm1s vpgate VDDA VDDA sky130_fd_pr__pfet_01v8 L={m1s_L} W={m1s_W} nf={m1s_Nf}
+Xm10 vbiasn vbiasn net5s VSSA sky130_fd_pr__nfet_01v8 L={m10_L} W={m10_W} nf={m10_Nf}
+Xm10s net5s vbiasn net5 VSSA sky130_fd_pr__nfet_01v8 L={m10s_L} W={m10s_W} nf={m10s_Nf}
+Xm11 net5 vbiasn netm11s VSSA sky130_fd_pr__nfet_01v8 L={m11_L} W={m11_W} nf={m11_Nf}
+Xm11s netm11s vbiasn net10 VSSA sky130_fd_pr__nfet_01v8 L={m11s_L} W={m11s_W} nf={m11s_Nf}
+Xm15 net9 d1 netm15s VSSA sky130_fd_pr__nfet_01v8 L={m15_L} W={m15_W} nf={m15_Nf}
+Xm15s netm15s d1 VSSA VSSA sky130_fd_pr__nfet_01v8 L={m15s_L} W={m15s_W} nf={m15s_Nf}
+Xm16 net9 net9 netm16s VDDA sky130_fd_pr__pfet_01v8 L={m16_L} W={m16_W} nf={m16_Nf}
+Xm16s netm16s net9 VDDA VDDA sky130_fd_pr__pfet_01v8 L={m16s_L} W={m16s_W} nf={m16s_Nf}
+Xm17 vbiasn net9 netm17s VDDA sky130_fd_pr__pfet_01v8 L={m17_L} W={m17_W} nf={m17_Nf}
+Xm17s netm17s net9 VDDA VDDA sky130_fd_pr__pfet_01v8 L={m17s_L} W={m17s_W} nf={m17s_Nf}
+Xm12 vbiasp d1 netm12s VSSA sky130_fd_pr__nfet_01v8 L={m12_L} W={m12_W} nf={m12_Nf}
+Xm12s netm12s d1 VSSA VSSA sky130_fd_pr__nfet_01v8 L={m12s_L} W={m12s_W} nf={m12s_Nf}
+Xm13 vbiasp vbiasp netm13s VDDA sky130_fd_pr__pfet_01v8 L={m13_L} W={m13_W} nf={m13_Nf}
+Xm13s netm13s vbiasp net7 VDDA sky130_fd_pr__pfet_01v8 L={m13s_L} W={m13s_W} nf={m13s_Nf}
+Xm14 net7 vbiasp netm14s VDDA sky130_fd_pr__pfet_01v8 L={m14_L} W={m14_W} nf={m14_Nf}
+Xm14s netm14s vbiasp VDDA VDDA sky130_fd_pr__pfet_01v8 L={m14s_L} W={m14s_W} nf={m14s_Nf}
 .ends telescopic_ota_with_bias
 ** End of subcircuit definition.
 

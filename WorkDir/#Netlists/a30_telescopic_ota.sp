@@ -1,3 +1,4 @@
+* converted from gpdk090 2026-12-15 (plans/remove_gpdk090_sky130_pdkjson.md §3)
 * ============================================================
 * Circuit : telescopic_ota
 * Source  : ALIGN analog layout examples
@@ -6,7 +7,7 @@
 * Stats:
 *   Subcircuits  : 1
 *   Devices (M)  : 10
-*   Device types : nmos_rvt pmos_rvt
+*   Device types : sky130_fd_pr__nfet_01v8 sky130_fd_pr__pfet_01v8
 *   Passives     : 0 resistors, 0 capacitors
 * Note: Converted from FinFET-style to CMOS-style netlist.
 * SIZES CONVERTED 2026-07-10 scale=7.14286 source_L_ref=0.014um
@@ -30,15 +31,15 @@
 * --- CIRCUIT DEFINITION ---
 .subckt telescopic_ota vbiasn vbiasp1 vbiasp2 vinn vinp voutn voutp id VDDA VSSA
 .param no_of_fin = 10
-m1 id id VSSA VSSA nmos_rvt L={m1_L} W={m1_W} Nf={m1_Nf}
-m2 net10 id VSSA VSSA nmos_rvt L={m2_L} W={m2_W} Nf={m2_Nf}
-m5 voutn vbiasn net8 VSSA nmos_rvt L={m5_L} W={m5_W} Nf={m5_Nf}
-m6 voutp vbiasn net014 VSSA nmos_rvt L={m6_L} W={m6_W} Nf={m6_Nf}
-m8 voutp vbiasp1 net012 VDDA pmos_rvt L={m8_L} W={m8_W} Nf={m8_Nf}
-m7 voutn vbiasp1 net06 VDDA pmos_rvt L={m7_L} W={m7_W} Nf={m7_Nf}
-m10 net012 vbiasp2 VDDA VDDA pmos_rvt L={m10_L} W={m10_W} Nf={m10_Nf}
-m9 net06 vbiasp2 VDDA VDDA pmos_rvt L={m9_L} W={m9_W} Nf={m9_Nf}
-m4 net014 vinn net10 VSSA nmos_rvt L={m4_L} W={m4_W} Nf={m4_Nf}
-m3 net8 vinp net10 VSSA nmos_rvt L={m3_L} W={m3_W} Nf={m3_Nf}
+Xm1 id id VSSA VSSA sky130_fd_pr__nfet_01v8 L={m1_L} W={m1_W} nf={m1_Nf}
+Xm2 net10 id VSSA VSSA sky130_fd_pr__nfet_01v8 L={m2_L} W={m2_W} nf={m2_Nf}
+Xm5 voutn vbiasn net8 VSSA sky130_fd_pr__nfet_01v8 L={m5_L} W={m5_W} nf={m5_Nf}
+Xm6 voutp vbiasn net014 VSSA sky130_fd_pr__nfet_01v8 L={m6_L} W={m6_W} nf={m6_Nf}
+Xm8 voutp vbiasp1 net012 VDDA sky130_fd_pr__pfet_01v8 L={m8_L} W={m8_W} nf={m8_Nf}
+Xm7 voutn vbiasp1 net06 VDDA sky130_fd_pr__pfet_01v8 L={m7_L} W={m7_W} nf={m7_Nf}
+Xm10 net012 vbiasp2 VDDA VDDA sky130_fd_pr__pfet_01v8 L={m10_L} W={m10_W} nf={m10_Nf}
+Xm9 net06 vbiasp2 VDDA VDDA sky130_fd_pr__pfet_01v8 L={m9_L} W={m9_W} nf={m9_Nf}
+Xm4 net014 vinn net10 VSSA sky130_fd_pr__nfet_01v8 L={m4_L} W={m4_W} nf={m4_Nf}
+Xm3 net8 vinp net10 VSSA sky130_fd_pr__nfet_01v8 L={m3_L} W={m3_W} nf={m3_Nf}
 .ends telescopic_ota
 ** End of subcircuit definition.

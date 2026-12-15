@@ -1,3 +1,4 @@
+* converted from gpdk090 2026-12-15 (plans/remove_gpdk090_sky130_pdkjson.md §3)
 * ============================================================
 * Circuit : five_transistor_ota
 * Source  : ALIGN analog layout examples
@@ -6,7 +7,7 @@
 * Stats:
 *   Subcircuits  : 1
 *   Devices (M)  : 5
-*   Device types : nmos_rvt pmos_rvt
+*   Device types : sky130_fd_pr__nfet_01v8 sky130_fd_pr__pfet_01v8
 *   Passives     : 0 resistors, 0 capacitors
 * Note: Converted from FinFET-style to CMOS-style netlist.
 * SIZES CONVERTED 2026-07-10 scale=7.14286 source_L_ref=0.014um
@@ -24,9 +25,9 @@
 
 * --- CIRCUIT DEFINITION ---
 .subckt five_transistor_ota vbias VSSA VDDA von vin vip
-mn1 tail vbias VSSA VSSA nmos_rvt L={mn1_L} W={mn1_W} Nf={mn1_Nf} M={mn1_M}
-mn2 von vin tail VSSA nmos_rvt L={mn2_L} W={mn2_W} Nf={mn2_Nf} M={mn2_M}
-mn3 vop vip tail VSSA nmos_rvt L={mn3_L} W={mn3_W} Nf={mn3_Nf} M={mn3_M}
-mp4 von vop VDDA VDDA pmos_rvt L={mp4_L} W={mp4_W} Nf={mp4_Nf} M={mp4_M}
-mp5 vop vop VDDA VDDA pmos_rvt L={mp5_L} W={mp5_W} Nf={mp5_Nf} M={mp5_M}
+Xmn1 tail vbias VSSA VSSA sky130_fd_pr__nfet_01v8 L={mn1_L} W={mn1_W} nf={mn1_Nf} mult={mn1_M} m={mn1_M}
+Xmn2 von vin tail VSSA sky130_fd_pr__nfet_01v8 L={mn2_L} W={mn2_W} nf={mn2_Nf} mult={mn2_M} m={mn2_M}
+Xmn3 vop vip tail VSSA sky130_fd_pr__nfet_01v8 L={mn3_L} W={mn3_W} nf={mn3_Nf} mult={mn3_M} m={mn3_M}
+Xmp4 von vop VDDA VDDA sky130_fd_pr__pfet_01v8 L={mp4_L} W={mp4_W} nf={mp4_Nf} mult={mp4_M} m={mp4_M}
+Xmp5 vop vop VDDA VDDA sky130_fd_pr__pfet_01v8 L={mp5_L} W={mp5_W} nf={mp5_Nf} mult={mp5_M} m={mp5_M}
 .ends five_transistor_ota

@@ -1,3 +1,4 @@
+* converted from gpdk090 2026-12-15 (plans/remove_gpdk090_sky130_pdkjson.md §3)
 * ============================================================
 * Circuit : cascode_current_mirror_ota
 * Source  : ALIGN analog layout examples
@@ -6,7 +7,7 @@
 * Stats:
 *   Subcircuits  : 1
 *   Devices (M)  : 20
-*   Device types : nmos_rvt pmos_rvt
+*   Device types : sky130_fd_pr__nfet_01v8 sky130_fd_pr__pfet_01v8
 *   Passives     : 0 resistors, 0 capacitors
 * Note: Converted from FinFET-style to CMOS-style netlist.
 * SIZES CONVERTED 2026-07-10 scale=7.14286 source_L_ref=0.014um
@@ -39,26 +40,26 @@
 
 * --- CIRCUIT DEFINITION ---
 .subckt cascode_current_mirror_ota id vbiasn vbiasnd vbiasp vinn vinp voutp VSSA VDDA
-m25 voutp vbiasn net034 VSSA nmos_rvt L={m25_L} W={m25_W} Nf={m25_Nf}
-m24 vbiasnd vbiasn net033 VSSA nmos_rvt L={m24_L} W={m24_W} Nf={m24_Nf}
-m17 net16 vinn net24 VSSA nmos_rvt L={m17_L} W={m17_W} Nf={m17_Nf}
-m16 net24 id VSSA VSSA nmos_rvt L={m16_L} W={m16_W} Nf={m16_Nf}
-m15 net27 vinp net24 VSSA nmos_rvt L={m15_L} W={m15_W} Nf={m15_Nf}
-m14 id id VSSA VSSA nmos_rvt L={m14_L} W={m14_W} Nf={m14_Nf}
-m11 net033 vbiasnd VSSA VSSA nmos_rvt L={m11_L} W={m11_W} Nf={m11_Nf}
-m10 net034 vbiasnd VSSA VSSA nmos_rvt L={m10_L} W={m10_W} Nf={m10_Nf}
+Xm25 voutp vbiasn net034 VSSA sky130_fd_pr__nfet_01v8 L={m25_L} W={m25_W} nf={m25_Nf}
+Xm24 vbiasnd vbiasn net033 VSSA sky130_fd_pr__nfet_01v8 L={m24_L} W={m24_W} nf={m24_Nf}
+Xm17 net16 vinn net24 VSSA sky130_fd_pr__nfet_01v8 L={m17_L} W={m17_W} nf={m17_Nf}
+Xm16 net24 id VSSA VSSA sky130_fd_pr__nfet_01v8 L={m16_L} W={m16_W} nf={m16_Nf}
+Xm15 net27 vinp net24 VSSA sky130_fd_pr__nfet_01v8 L={m15_L} W={m15_W} nf={m15_Nf}
+Xm14 id id VSSA VSSA sky130_fd_pr__nfet_01v8 L={m14_L} W={m14_W} nf={m14_Nf}
+Xm11 net033 vbiasnd VSSA VSSA sky130_fd_pr__nfet_01v8 L={m11_L} W={m11_W} nf={m11_Nf}
+Xm10 net034 vbiasnd VSSA VSSA sky130_fd_pr__nfet_01v8 L={m10_L} W={m10_W} nf={m10_Nf}
 
-m1nup vbiasn vbiasn net9b VSSA nmos_rvt L={m1nup_L} W={m1nup_W} Nf={m1nup_Nf}
-m1ndown net9b net9b VSSA VSSA nmos_rvt L={m1ndown_L} W={m1ndown_W} Nf={m1ndown_Nf}
+Xm1nup vbiasn vbiasn net9b VSSA sky130_fd_pr__nfet_01v8 L={m1nup_L} W={m1nup_W} nf={m1nup_Nf}
+Xm1ndown net9b net9b VSSA VSSA sky130_fd_pr__nfet_01v8 L={m1ndown_L} W={m1ndown_W} nf={m1ndown_Nf}
 
-m1pup net8b net8b VDDA VDDA pmos_rvt L={m1pup_L} W={m1pup_W} Nf={m1pup_Nf}
-m1pdown vbiasp vbiasp net8b VDDA pmos_rvt L={m1pdown_L} W={m1pdown_W} Nf={m1pdown_Nf}
-m27 net27 vbiasp net021 VDDA pmos_rvt L={m27_L} W={m27_W} Nf={m27_Nf}
-m26 net16 vbiasp net015 VDDA pmos_rvt L={m26_L} W={m26_W} Nf={m26_Nf}
-m23 voutp vbiasp net024 VDDA pmos_rvt L={m23_L} W={m23_W} Nf={m23_Nf}
-m22 vbiasnd vbiasp net06 VDDA pmos_rvt L={m22_L} W={m22_W} Nf={m22_Nf}
-m21 net015 net16 VDDA VDDA pmos_rvt L={m21_L} W={m21_W} Nf={m21_Nf}
-m20 net06 net16 VDDA VDDA pmos_rvt L={m20_L} W={m20_W} Nf={m20_Nf}
-m19 net021 net27 VDDA VDDA pmos_rvt L={m19_L} W={m19_W} Nf={m19_Nf}
-m18 net024 net27 VDDA VDDA pmos_rvt L={m18_L} W={m18_W} Nf={m18_Nf}
+Xm1pup net8b net8b VDDA VDDA sky130_fd_pr__pfet_01v8 L={m1pup_L} W={m1pup_W} nf={m1pup_Nf}
+Xm1pdown vbiasp vbiasp net8b VDDA sky130_fd_pr__pfet_01v8 L={m1pdown_L} W={m1pdown_W} nf={m1pdown_Nf}
+Xm27 net27 vbiasp net021 VDDA sky130_fd_pr__pfet_01v8 L={m27_L} W={m27_W} nf={m27_Nf}
+Xm26 net16 vbiasp net015 VDDA sky130_fd_pr__pfet_01v8 L={m26_L} W={m26_W} nf={m26_Nf}
+Xm23 voutp vbiasp net024 VDDA sky130_fd_pr__pfet_01v8 L={m23_L} W={m23_W} nf={m23_Nf}
+Xm22 vbiasnd vbiasp net06 VDDA sky130_fd_pr__pfet_01v8 L={m22_L} W={m22_W} nf={m22_Nf}
+Xm21 net015 net16 VDDA VDDA sky130_fd_pr__pfet_01v8 L={m21_L} W={m21_W} nf={m21_Nf}
+Xm20 net06 net16 VDDA VDDA sky130_fd_pr__pfet_01v8 L={m20_L} W={m20_W} nf={m20_Nf}
+Xm19 net021 net27 VDDA VDDA sky130_fd_pr__pfet_01v8 L={m19_L} W={m19_W} nf={m19_Nf}
+Xm18 net024 net27 VDDA VDDA sky130_fd_pr__pfet_01v8 L={m18_L} W={m18_W} nf={m18_Nf}
 .ends cascode_current_mirror_ota

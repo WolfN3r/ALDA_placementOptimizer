@@ -1,3 +1,4 @@
+* converted from gpdk090 2026-12-15 (plans/remove_gpdk090_sky130_pdkjson.md §3)
 * ============================================================
 * Circuit : telescopic_ota_multi_connection
 * Source  : ALIGN analog layout examples
@@ -6,7 +7,7 @@
 * Stats:
 *   Subcircuits  : 1
 *   Devices (M)  : 10
-*   Device types : nmos_rvt pmos_rvt
+*   Device types : sky130_fd_pr__nfet_01v8 sky130_fd_pr__pfet_01v8
 *   Passives     : 0 resistors, 0 capacitors
 * Note: Converted from FinFET-style to CMOS-style netlist.
 * SIZES CONVERTED 2026-07-10 scale=7.14286 source_L_ref=0.014um
@@ -29,14 +30,14 @@
 
 * --- CIRCUIT DEFINITION ---
 .subckt telescopic_ota_multi_connection d1 VDDA vinn vinp VSSA vbiasn vbiasp1 vbiasp2 voutn voutp
-m9 voutn vbiasn net8 VSSA nmos_rvt L={m9_L} W={m9_W} Nf={m9_Nf}
-m8 voutp vbiasn net014 VSSA nmos_rvt L={m8_L} W={m8_W} Nf={m8_Nf}
-m5 d1 d1 VSSA VSSA nmos_rvt L={m5_L} W={m5_W} Nf={m5_Nf}
-m4 net10 d1 VSSA VSSA nmos_rvt L={m4_L} W={m4_W} Nf={m4_Nf}
-m3 net014 vinn net10 VSSA nmos_rvt L={m3_L} W={m3_W} Nf={m3_Nf}
-m0 net8 vinp net10 VSSA nmos_rvt L={m0_L} W={m0_W} Nf={m0_Nf}
-m7 voutp vbiasp2 net06 VDDA pmos_rvt L={m7_L} W={m7_W} Nf={m7_Nf}
-m6 voutn vbiasp2 net06 VDDA pmos_rvt L={m6_L} W={m6_W} Nf={m6_Nf}
-m2 net06 vbiasp1 VDDA VDDA pmos_rvt L={m2_L} W={m2_W} Nf={m2_Nf}
-m1 net06 vbiasp1 VDDA VDDA pmos_rvt L={m1_L} W={m1_W} Nf={m1_Nf}
+Xm9 voutn vbiasn net8 VSSA sky130_fd_pr__nfet_01v8 L={m9_L} W={m9_W} nf={m9_Nf}
+Xm8 voutp vbiasn net014 VSSA sky130_fd_pr__nfet_01v8 L={m8_L} W={m8_W} nf={m8_Nf}
+Xm5 d1 d1 VSSA VSSA sky130_fd_pr__nfet_01v8 L={m5_L} W={m5_W} nf={m5_Nf}
+Xm4 net10 d1 VSSA VSSA sky130_fd_pr__nfet_01v8 L={m4_L} W={m4_W} nf={m4_Nf}
+Xm3 net014 vinn net10 VSSA sky130_fd_pr__nfet_01v8 L={m3_L} W={m3_W} nf={m3_Nf}
+Xm0 net8 vinp net10 VSSA sky130_fd_pr__nfet_01v8 L={m0_L} W={m0_W} nf={m0_Nf}
+Xm7 voutp vbiasp2 net06 VDDA sky130_fd_pr__pfet_01v8 L={m7_L} W={m7_W} nf={m7_Nf}
+Xm6 voutn vbiasp2 net06 VDDA sky130_fd_pr__pfet_01v8 L={m6_L} W={m6_W} nf={m6_Nf}
+Xm2 net06 vbiasp1 VDDA VDDA sky130_fd_pr__pfet_01v8 L={m2_L} W={m2_W} nf={m2_Nf}
+Xm1 net06 vbiasp1 VDDA VDDA sky130_fd_pr__pfet_01v8 L={m1_L} W={m1_W} nf={m1_Nf}
 .ends telescopic_ota_multi_connection

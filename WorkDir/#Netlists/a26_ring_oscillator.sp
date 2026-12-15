@@ -1,3 +1,4 @@
+* converted from gpdk090 2026-12-15 (plans/remove_gpdk090_sky130_pdkjson.md §3)
 * ============================================================
 * Circuit : ring_oscillator
 * Source  : ALIGN analog layout examples
@@ -6,7 +7,7 @@
 * Stats:
 *   Subcircuits  : 2
 *   Devices (M)  : 2
-*   Device types : nmos_rvt pmos_rvt
+*   Device types : sky130_fd_pr__nfet_01v8 sky130_fd_pr__pfet_01v8
 *   Passives     : 0 resistors, 0 capacitors
 * Note: Converted from FinFET-style to CMOS-style netlist.
 * SIZES CONVERTED 2026-07-10 scale=7.14286 source_L_ref=0.014um
@@ -21,8 +22,8 @@
 
 * --- CIRCUIT DEFINITION ---
 .subckt ring_oscillator_stage vi vo VSSA VDDA vctl
-mp0 vo vi vctl VDDA pmos_rvt W={ring_oscillator_stage_mp0_W} L={ring_oscillator_stage_mp0_L} M={ring_oscillator_stage_mp0_M} Nf={ring_oscillator_stage_mp0_Nf}
-mn0 vo vi VSSA VSSA nmos_rvt W={ring_oscillator_stage_mn0_W} L={ring_oscillator_stage_mn0_L} M={ring_oscillator_stage_mn0_M} Nf={ring_oscillator_stage_mn0_Nf}
+Xmp0 vo vi vctl VDDA sky130_fd_pr__pfet_01v8 L={ring_oscillator_stage_mp0_L} W={ring_oscillator_stage_mp0_W} nf={ring_oscillator_stage_mp0_Nf} mult={ring_oscillator_stage_mp0_M} m={ring_oscillator_stage_mp0_M}
+Xmn0 vo vi VSSA VSSA sky130_fd_pr__nfet_01v8 L={ring_oscillator_stage_mn0_L} W={ring_oscillator_stage_mn0_W} nf={ring_oscillator_stage_mn0_Nf} mult={ring_oscillator_stage_mn0_M} m={ring_oscillator_stage_mn0_M}
 .ends ring_oscillator_stage
 
 .subckt ring_oscillator vctl vo VDDA VSSA

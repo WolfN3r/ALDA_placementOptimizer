@@ -1,3 +1,4 @@
+* converted from gpdk090 2026-12-15 (plans/remove_gpdk090_sky130_pdkjson.md §3)
 * ============================================================
 * Circuit : single_to_differential_converter
 * Source  : ALIGN analog layout examples
@@ -6,7 +7,7 @@
 * Stats:
 *   Subcircuits  : 2
 *   Devices (M)  : 2
-*   Device types : nmos_rvt
+*   Device types : sky130_fd_pr__cap_mim_m3_1 sky130_fd_pr__nfet_01v8 sky130_fd_pr__res_xhigh_po_0p35
 *   Passives     : 3 resistors, 3 capacitors
 * Note: Converted from FinFET-style to CMOS-style netlist.
 * SIZES CONVERTED 2026-07-10 scale=7.14286 source_L_ref=0.014um
@@ -15,11 +16,11 @@
 * ============================================================
 
 * --- DEVICE PARAMETERS ---
-.param res_single_to_differential_converter_R2_L=200 res_single_to_differential_converter_R2_W=1
-.param res_single_to_differential_converter_R1_L=9 res_single_to_differential_converter_R1_W=1
-.param res_single_to_differential_converter_R0_L=9 res_single_to_differential_converter_R0_W=1
-.param nfet2x_MN0_L=0.1 nfet2x_MN0_Nf=2
-.param nfet2x_MN1_L=0.1 nfet2x_MN1_Nf=2
+.param res_single_to_differential_converter_R2_L=3.5
+.param res_single_to_differential_converter_R1_L=0.62
+.param res_single_to_differential_converter_R0_L=0.62
+.param nfet2x_MN0_L=0.15 nfet2x_MN0_Nf=2
+.param nfet2x_MN1_L=0.15 nfet2x_MN1_Nf=2
 
 
 * --- CIRCUIT DEFINITION ---
@@ -28,18 +29,18 @@
 
 .subckt nfet2x d g s b
 .param p1=30
-    MN0 d g n1 b nmos_rvt L={nfet2x_MN0_L} W=p1 Nf={nfet2x_MN0_Nf}
-    MN1 n1 g s b nmos_rvt L={nfet2x_MN1_L} W=p1 Nf={nfet2x_MN1_Nf}
+    XMN0 d g n1 b sky130_fd_pr__nfet_01v8 L={nfet2x_MN0_L} W=p1 nf={nfet2x_MN0_Nf}
+    XMN1 n1 g s b sky130_fd_pr__nfet_01v8 L={nfet2x_MN1_L} W=p1 nf={nfet2x_MN1_Nf}
 .ends nfet2x
 
 .subckt single_to_differential_converter vb vin vout_sdc1 vout_sdc2 VDDA VSSA
-.param fin_count=12 rb=20k rl=900 cc=50 cl=50
+.param fin_count=12 rb=20k rl=900 cc=30 cl=30
 
 	xI0 vd net1 vs VSSA nfet2x p1=fin_count
-	R2 vb net1 resistor r=rb L={res_single_to_differential_converter_R2_L} W={res_single_to_differential_converter_R2_W}
-	R1 vs VSSA resistor r=rl L={res_single_to_differential_converter_R1_L} W={res_single_to_differential_converter_R1_W}
-	R0 VDDA vd resistor r=rl L={res_single_to_differential_converter_R0_L} W={res_single_to_differential_converter_R0_W}
-	C2 vs vout_sdc2 capacitor W=cl L=cl
-	C1 vd vout_sdc1 capacitor W=cl L=cl
-	C0 vin net1 capacitor W=cc L=cc
+	XR2 vb net1 VSSA sky130_fd_pr__res_xhigh_po_0p35 L={res_single_to_differential_converter_R2_L} mult=1 m=1
+	XR1 vs VSSA VSSA sky130_fd_pr__res_xhigh_po_0p35 L={res_single_to_differential_converter_R1_L} mult=1 m=1
+	XR0 VDDA vd VSSA sky130_fd_pr__res_xhigh_po_0p35 L={res_single_to_differential_converter_R0_L} mult=1 m=1
+	XC2 vs vout_sdc2 sky130_fd_pr__cap_mim_m3_1 W=cl L=cl MF=1 m=1
+	XC1 vd vout_sdc1 sky130_fd_pr__cap_mim_m3_1 W=cl L=cl MF=1 m=1
+	XC0 vin net1 sky130_fd_pr__cap_mim_m3_1 W=cc L=cc MF=1 m=1
 .ends single_to_differential_converter

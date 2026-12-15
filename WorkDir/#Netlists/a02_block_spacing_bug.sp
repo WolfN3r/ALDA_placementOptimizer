@@ -1,3 +1,4 @@
+* converted from gpdk090 2026-12-15 (plans/remove_gpdk090_sky130_pdkjson.md §3)
 * ============================================================
 * Circuit : block_spacing_bug
 * Source  : ALIGN analog layout examples
@@ -6,7 +7,7 @@
 * Stats:
 *   Subcircuits  : 1
 *   Devices (M)  : 3
-*   Device types : nmos_rvt
+*   Device types : sky130_fd_pr__nfet_01v8
 *   Passives     : 0 resistors, 0 capacitors
 * Note: Converted from FinFET-style to CMOS-style netlist.
 * SIZES CONVERTED 2026-07-10 scale=7.14286 source_L_ref=0.014um
@@ -22,7 +23,7 @@
 
 * --- CIRCUIT DEFINITION ---
 .subckt block_spacing_bug VSSA vin vip vin1 tail
-mn1 von vin tail VSSA nmos_rvt L={mn1_L} W={mn1_W} Nf={mn1_Nf} M={mn1_M}
-mn2 vop vip tail VSSA nmos_rvt L={mn2_L} W={mn2_W} Nf={mn2_Nf} M={mn2_M}
-mn3 tail vin1 VSSA VSSA nmos_rvt L={mn3_L} W={mn3_W} Nf={mn3_Nf} M={mn3_M}
+Xmn1 von vin tail VSSA sky130_fd_pr__nfet_01v8 L={mn1_L} W={mn1_W} nf={mn1_Nf} mult={mn1_M} m={mn1_M}
+Xmn2 vop vip tail VSSA sky130_fd_pr__nfet_01v8 L={mn2_L} W={mn2_W} nf={mn2_Nf} mult={mn2_M} m={mn2_M}
+Xmn3 tail vin1 VSSA VSSA sky130_fd_pr__nfet_01v8 L={mn3_L} W={mn3_W} nf={mn3_Nf} mult={mn3_M} m={mn3_M}
 .ends block_spacing_bug
