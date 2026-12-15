@@ -1,11 +1,11 @@
 """
-001_netlistGenerator: random gpdk090 netlist (diff pairs, current mirrors, single devices),
+001_netlistGenerator: random sky130A netlist (diff pairs, current mirrors, single devices),
 replaces 001_L1blocksGenerator (plan single_pass_device_generation.md D5; tests approved
-2026-12-02; gpdk090 only, user 2026-12-02). Device names say what was generated:
-mdp<k>a/b = diff pair, mcm<k>a/b = current mirror, ms<k> = single.
+2026-12-02; sky130A since plan remove_gpdk090_sky130_pdkjson 6b). Device names say what was
+generated: xmdp<k>a/b = diff pair, xmcm<k>a/b = current mirror, xms<k> = single.
 
   [NG1] same seed -> same text; another seed -> different text
-  [NG2] exactly N devices, only gpdk090 MOS models; 013 parses it without error blocks
+  [NG2] exactly N devices, only sky130A 1.8 V FET models; 013 parses it without error blocks
   [NG3] every signal net touches >= 2 terminals or is a top port
   [NG4] every generated diff pair / mirror is a group of that topology_type in 013's output
 """
@@ -17,7 +17,8 @@ from pathlib import Path
 import pytest
 
 _SCRIPTS = Path(__file__).resolve().parents[2]
-_GPDK090_MOS = {"nmos_rvt", "nmos_lvt", "nmos_hvt", "pmos_rvt", "pmos_lvt", "pmos_hvt"}
+_SKY130A_MOS = {f"sky130_fd_pr__{m}" for m in
+                 ("nfet_01v8", "nfet_01v8_lvt", "pfet_01v8", "pfet_01v8_lvt", "pfet_01v8_hvt")}
 _SUPPLIES = {"vdd", "vss"}
 _TOPOLOGY = {"dp": "diff_pair", "cm": "current_mirror"}
 
@@ -34,8 +35,8 @@ g013 = _load("g013_netlist", "013_deviceGenerator.py")
 
 
 def _devices(text: str) -> list:
-    """(name, drain, gate, source, bulk, model) of every M line."""
-    return [tuple(line.split()[:6]) for line in text.splitlines() if line[:1].lower() == "m"]
+    """(name, drain, gate, source, bulk, model) of every device (X) line."""
+    return [tuple(line.split()[:6]) for line in text.splitlines() if line[:1].lower() == "x"]
 
 
 def _ports(text: str) -> set:
@@ -48,11 +49,11 @@ def test_ng1_same_seed_same_text_other_seed_differs():
 
 
 @pytest.mark.parametrize("n, seed", [(6, 1), (12, 3), (20, 42)])
-def test_ng2_n_devices_gpdk090_models_parsed_without_errors(n, seed, tmp_path):
+def test_ng2_n_devices_sky130a_models_parsed_without_errors(n, seed, tmp_path):
     text = gen.netlist(n, seed)
     devs = _devices(text)
     assert len(devs) == n
-    assert {d[5] for d in devs} <= _GPDK090_MOS
+    assert {d[5] for d in devs} <= _SKY130A_MOS
     f = tmp_path / "r.sp"
     f.write_text(text)
     data = g013.run(str(f), seed, random_sizes=True)
@@ -74,7 +75,7 @@ def test_ng4_generated_pairs_are_groups_of_their_type(n, seed, tmp_path):
     text = gen.netlist(n, seed)
     pairs: dict = {}
     for name, *_ in _devices(text):
-        m = re.fullmatch(r"m(dp|cm)(\d+)[ab]", name.lower())
+        m = re.fullmatch(r"xm(dp|cm)(\d+)[ab]", name.lower())
         if m:
             pairs.setdefault((m.group(1), m.group(2)), set()).add(name.lower())
     assert pairs, "a netlist of 12+ devices has generated pairs"

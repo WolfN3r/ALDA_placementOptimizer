@@ -1,15 +1,15 @@
 """
 Step [R] of the one-pass generator: random device sizes after grouping (plan
-single_pass_device_generation.md D5; tests approved 2026-12-02; gpdk090 only, user 2026-12-02:
-pdk.json has no size ranges). 013.run(..., random_sizes=True) gives every member of a group one
-random (W, L, m) draw and every other device its own; ranges and steps from
-WorkDir/myPDK/generation_config.json (design_constraints, width/length step, multiplier_range).
+single_pass_device_generation.md D5; tests approved 2026-12-02; sky130A since plan
+remove_gpdk090_sky130_pdkjson 6c). 013.run(..., random_sizes=True) gives every member of a group one
+random (w, l, nf, m) draw and every other device its own; w, l, nf ranges and steps from the PDK's
+pCell parameters (WorkDir/pdk/sky130A/devices_sky130A.json), m 1 to 4 (plan 2b assumption).
 
   [R1] same seed -> same sizes; another seed -> different sizes
-  [R2] every member of a group has the same W, L and m
-  [R3] every size inside its design_constraints range and on its step; m even in multiplier_range
+  [R2] every member of a group has the same w, l, nf and m
+  [R3] every MOS w, l, nf inside its devices_sky130A.json range and on its step; m in 1..4
   [R4] random_sizes=False is today's output (test_single_pass_golden / _devices [GOLD])
-  [R5] generation_params.random_sizes is True; a pdk.json PDK stops (no size ranges)
+  [R5] generation_params.random_sizes is True
 """
 import importlib.util
 import json
@@ -19,7 +19,8 @@ import pytest
 
 _SCRIPTS = Path(__file__).resolve().parents[2]
 _NETLISTS = _SCRIPTS.parent / "#Netlists"
-_CONFIG = json.loads((_SCRIPTS.parent / "myPDK" / "generation_config.json").read_text())
+_DEVICES = json.loads((_SCRIPTS.parent / "pdk" / "sky130A" / "devices_sky130A.json").read_text())["devices"]
+_M_RANGE = (1, 4)                # plan remove_gpdk090_sky130_pdkjson 2b: copies of a random MOS size
 _A08 = _NETLISTS / "a08_comparator1.sp"
 _STEP_TOL = 1e-6
 
@@ -37,8 +38,9 @@ def _run(seed: int) -> dict:
 
 
 def _sizes(data: dict) -> dict:
-    """inst -> (W, L, m) of every valid block; m = the block's multiplier (1 for passives)."""
-    return {b["inst"]: (b["parameters"]["width"], b["parameters"]["length"], b["parameters"].get("multiplier", 1))
+    """inst -> (w, l, nf, m) of every valid block; m = the block's multiplier (1 for passives)."""
+    return {b["inst"]: (b["parameters"]["width"], b["parameters"]["length"], b["parameters"].get("num_fingers"),
+                        b["parameters"].get("multiplier", 1))
             for b in data["blocks"] if "error" not in b}
 
 
@@ -66,21 +68,21 @@ def test_r2_group_members_share_one_size(seed):
 
 @pytest.mark.parametrize("seed", [7, 8])
 def test_r3_sizes_in_range_and_on_step(seed):
-    gp, dc = _CONFIG["generation_params"], _CONFIG["design_constraints"]
-    w_step, l_step = gp["width_range"]["step"], gp["length_range"]["step"]
-    m_lo, m_hi = gp["multiplier_range"]["min"], gp["multiplier_range"]["max"]
+    checked = 0
     for b in _run(seed)["blocks"]:
-        if "error" in b:
+        if "error" in b or "fet" not in b["device_type"]:
             continue
-        rng, p = dc[b["device_type"]], b["parameters"]
-        assert rng["W"]["min"] - _STEP_TOL <= p["width"] <= rng["W"]["max"] + _STEP_TOL, b["inst"]
-        assert rng["L"]["min"] - _STEP_TOL <= p["length"] <= rng["L"]["max"] + _STEP_TOL, b["inst"]
-        assert _on_step(p["width"], w_step) and _on_step(p["length"], l_step), (b["inst"], p)
-        if b["device_type"].startswith(("nmos", "pmos")):
-            assert m_lo <= p["multiplier"] <= m_hi and p["multiplier"] % 2 == 0, (b["inst"], p)
+        params = {q["name"]: q for q in _DEVICES[b["device_type"]]["params"]}
+        pcell = b["parameters"]["pcell"]
+        for k in ("w", "l", "nf"):
+            lo, hi = params[k]["range"]
+            assert lo - _STEP_TOL <= pcell[k] <= hi + _STEP_TOL, (b["inst"], k, pcell[k])
+            if params[k].get("step"):
+                assert _on_step(pcell[k], params[k]["step"]), (b["inst"], k, pcell[k])
+        assert _M_RANGE[0] <= b["parameters"]["multiplier"] <= _M_RANGE[1], (b["inst"], b["parameters"])
+        checked += 1
+    assert checked, "a08 has MOS blocks"
 
 
-def test_r5_generation_params_and_pdkjson_stops():
+def test_r5_generation_params():
     assert _run(7)["generation_params"]["random_sizes"] is True
-    with pytest.raises(ValueError, match="size ranges"):
-        g013.run(str(_NETLISTS / "sky01_ota1.sp"), 7, pdk="sky130", random_sizes=True)

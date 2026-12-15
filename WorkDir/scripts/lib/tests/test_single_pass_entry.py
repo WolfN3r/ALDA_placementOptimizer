@@ -33,7 +33,7 @@ g021 = _load("g021_entry", "021_hierarchyOrder.py")
 @pytest.mark.parametrize("name", ["sky20_ina_2opamp", "sky21_sar_comparator", "sky22_biquad_tt"])
 def test_round_groups_built(name):
     netlist = _NETLISTS / f"{name}.sp"
-    pdk, _ = pdk_detect.detect(pdk_detect.models_in(netlist), _SCRIPTS.parent / "pdk")
+    pdk, _ = pdk_detect.detect(pdk_detect.models_in(netlist))
     rounds = g021.run(g013.run(str(netlist), 42, pdk=pdk))["hierarchy"]["rounds"]
     assert len(rounds) > 1
     bad = []
