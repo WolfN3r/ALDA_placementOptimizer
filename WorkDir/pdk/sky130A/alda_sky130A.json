@@ -234,5 +234,44 @@
     "rmetal": {"ends": ["n1", "n2"]},
     "rdiff": {"ends": ["n1", "n2"]},
     "cap": {"top": ["n1"], "bottom": ["n2"]}
+  },
+  "_about_routing": "Wires of the in-block router (lib/block_router) and the outer router: the engine's role names met1..met5, via1, via2 -> the PDK's layer (layermap name) and rule IDs (width: minWidth; space: the minSpacing default; cut: via minWidth; enc_below/enc_above: the via's minOppExtension pair [short, long]); purposes: the layermap purpose of each role's gds, pin, label and blockage layer.",
+  "routing": {
+    "purposes": {"gds": "drawing", "pin": "pin", "label": "label", "blockage": "blockage"},
+    "layers": {
+      "met1": {"layer": "met1", "width": "m1.1", "space": "m1.2,m1.3ab"},
+      "met2": {"layer": "met2", "width": "m2.1", "space": "m2.2,m2.3ab"},
+      "met3": {"layer": "met3", "width": "m3.1", "space": "m3.2,m3.3cd,m3.3ab"},
+      "met4": {"layer": "met4", "width": "m4.1", "space": "m4.2,m4.5ab"},
+      "met5": {"layer": "met5", "width": "m5.1", "space": "m5.2"}
+    },
+    "vias": {
+      "via1": {
+        "layer": "via",
+        "below": "met1",
+        "above": "met2",
+        "cut": "via.1a",
+        "enc_below": "via.4a,via.5a,via1.5a",
+        "enc_above": "m2.4,m2.5"
+      },
+      "via2": {
+        "layer": "via2",
+        "below": "met2",
+        "above": "met3",
+        "cut": "via2.1a",
+        "enc_below": "via2.4,via2.5",
+        "enc_above": "m3.4",
+        "space": "via2.2"
+      }
+    }
+  },
+  "_about_tracks": "Channel tracks along a row: the routing layer they run on; width and space from it, pitch = width + space.",
+  "tracks": {"layer": "met2"},
+  "channel_layer": "poly",
+  "_about_layout_policy": "Layout choices, not DRC (user 2026-11-04, as sky130 pdk.json): poly-to-poly row gap at least row_gap_poly_min and the channel tracks' need, rounded up to row_gap_round; tap_distance_max: largest distance of diffusion to the guard-ring tap (latch-up). channel_layer: row gaps are poly to poly.",
+  "layout_policy": {
+    "row_gap_poly_min": 1.0,
+    "row_gap_round": 0.1,
+    "tap_distance_max": {"value": 15.0, "source": "LU.2 / LU.3, as sky130 characterize.json"}
   }
 }

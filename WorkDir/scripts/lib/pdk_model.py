@@ -5,7 +5,7 @@ merged into the spacing and ring parts of a pdk.json-shaped dict, so pdk.json re
 Phase 3d: classes, groups, rings, gaps; footprint and pins come with phase 2b.
 
 load(pdk) -> {"pdk", "source": "pce", "grid", "devices", "guard_rings", "structure_gap", "block_gap",
-              "intrinsic_violations"}
+              "intrinsic_violations", "routing", "tracks", "layout_policy", "channel_layer"}
   devices[m]: class, device_group, ring, merge_layers ([layer, datatype]), clearance + gap (ringed),
       terminals (the engine's names, alda terminal_names), pdk_terminals {engine name: PDK name},
       pin_groups {group: [engine names]} (alda pin_groups, else one group per terminal)
@@ -14,6 +14,10 @@ load(pdk) -> {"pdk", "source": "pce", "grid", "devices", "guard_rings", "structu
   guard_rings[frame] (deep n-well frames): generator "pdk_rings", grw_min, frame {around, hole,
       margin, inset, wall} (pdk_rings.frame_spec; read by structure_placer.compose_wells)
   structure_gap / block_gap: the scans, "min" raised to the hand floor (structure_gap_min, "floor")
+  routing {layers {met1..met5: gds, pin, label, blockage, width, space}, vias {via1, via2: gds, cut,
+      below, above, enc_below, enc_above [short, long], space}}, tracks {layer, width, space, pitch},
+      layout_policy, channel_layer ([layer, datatype]): alda routing / tracks / layout_policy with
+      the rule IDs read (phase 4a; the pdk.json shape block_router and structure_placer read)
 """
 from __future__ import annotations
 
@@ -23,6 +27,7 @@ import json
 import pdk_cells
 import pdk_gaps
 import pdk_rings
+import pdk_rules
 from log_setup import get_logger
 
 # =============================================================================
@@ -64,6 +69,27 @@ def _floored(scans: dict, floors: dict) -> dict:
     return out
 
 
+def _rule(pdk: str, rid: str):
+    """A rule's value: a spacing table's default, an opposite extension as [short, long]."""
+    c = next(c for c in pdk_rules._rules(pdk) if c["ID"] == rid)
+    v = c["value"]
+    if c["defName"] == "minOppExtension":
+        return sorted(v)
+    return v[0][1] if isinstance(v, list) else v
+
+
+def _routing(pdk: str, r: dict) -> dict:
+    lmap, pur = pdk_cells._layermap(pdk), r["purposes"]
+    layers = {k: {**{p: list(lmap[f"{l['layer']} {pur[p]}"]) for p in ("gds", "pin", "label", "blockage")},
+                  "width": _rule(pdk, l["width"]), "space": _rule(pdk, l["space"])}
+              for k, l in r["layers"].items()}
+    vias = {k: {"gds": list(lmap[f"{v['layer']} drawing"]), "cut": _rule(pdk, v["cut"]), "below": v["below"],
+                "above": v["above"], "enc_below": _rule(pdk, v["enc_below"]), "enc_above": _rule(pdk, v["enc_above"]),
+                **({"space": _rule(pdk, v["space"])} if "space" in v else {})}
+            for k, v in r["vias"].items()}
+    return {"layers": layers, "vias": vias}
+
+
 @functools.cache
 def load(pdk: str) -> dict:
     alda = pdk_gaps._alda(pdk)
@@ -80,9 +106,15 @@ def load(pdk: str) -> dict:
                       "merge_layers": [list(lmap[f"{n} drawing"]) for n in d.get("merge_layers", [])],
                       **gaps["devices"].get(m, {})}
     floors = alda["structure_gap_min"]
+    routing = _routing(pdk, alda["routing"])
+    tl = routing["layers"][alda["tracks"]["layer"]]
+    tracks = {"layer": tl["gds"], "width": tl["width"], "space": tl["space"],
+              "pitch": round(tl["width"] + tl["space"], 6)}
+    policy = {k: v["value"] if isinstance(v, dict) else v for k, v in alda["layout_policy"].items()}
     return {"pdk": pdk, "source": "pce", "grid": pdk_gaps._grid(pdk), "devices": devices,
             "guard_rings": {**{k: _ring(pdk, k, alda["classes"]) for k in pdk_rings.kinds(pdk)},
                             **{k: _frame(pdk, k) for k in pdk_rings.frames(pdk)}},
             "structure_gap": _floored(gaps["structure_gap"], floors),
             "block_gap": _floored(gaps["block_gap"], floors),
-            "intrinsic_violations": gaps["intrinsic"]}
+            "intrinsic_violations": gaps["intrinsic"], "routing": routing, "tracks": tracks,
+            "layout_policy": policy, "channel_layer": list(lmap[f"{alda['channel_layer']} drawing"])}

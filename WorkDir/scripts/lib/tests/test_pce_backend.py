@@ -32,6 +32,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import pcell                 # noqa: E402
 import pdk_cells             # noqa: E402
+import pdk_contacts          # noqa: E402
 
 _WORKDIR = Path(__file__).resolve().parents[3]
 _NETLISTS = _WORKDIR / "#Netlists"
@@ -82,11 +83,18 @@ F2 = [("sky130A", "sky130_fd_pr__nfet_01v8", {"W": 2, "L": 0.15, "nf": 2}),
       ("gf180mcuD", "cap_mim_2f0_m4m5_noshield", {"c_width": 10e-6, "c_length": 10e-6})]
 
 
+# gf180 gate landing (phase 4a): its poly pad top = finger end (COMP top w + PL extension 0.22,
+# test_pdk_cells) + dy (scanned) + contact 0.22 + CO.3 0.07
+LANDING = {"nfet_03v3": 0.22 + 0.22 + 0.07}
+
+
 @pytest.mark.parametrize("pdk,model,values", F2)
 def test_f2_footprint_and_origin(pdk, model, values):
     m = pcell.load_pdk(pdk)
     p = pcell.pcell_params(m, model, values)
     x0, y0, x1, y1 = _pcell_bbox(pdk, model, p)
+    if model in LANDING:        # phase 4a gate landing above the fingers (approved 2026-12-15)
+        y1 = max(y1, p["w"] + LANDING[model] + pdk_contacts._scanned(pdk)[model])
     assert pcell.footprint(m, model, p) == pytest.approx((x1 - x0, y1 - y0), abs=TOL)
     assert pcell.origin(m, model, p) == pytest.approx((x0, y0), abs=TOL)
 
@@ -149,7 +157,6 @@ def test_f4_013_blocks(pdk, netlist):
         assert b["variants"]
         for v in b["variants"]:
             assert v["main_bbox"]["x_max"] > 0 and v["main_bbox"]["y_max"] > 0
-    assert not any(g.get("matching_variants") for g in out["groups"])
 
 
 # --- F5 random sizes --------------------------------------------------------------------------

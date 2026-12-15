@@ -87,10 +87,10 @@ def _ceil_to(v: float, step: float) -> float:
     return round(math.ceil(v / step - _EPS) * step, _ROUND)
 
 
-def _side_inset(fp: dict, params: dict, orient: str, side: str) -> float:
+def _side_inset(pdk: dict, model: str, params: dict, orient: str, side: str) -> float:
     """Poly inset on the placed top/bottom side (R180 shows the device's other side)."""
     own = side if orient == "R0" else ("bottom" if side == "top" else "top")
-    return pcell._linear(fp[f"inset_{own}"], params)
+    return pcell.insets(pdk, model, params)[0 if own == "bottom" else 1]
 
 
 def channel_gap(pdk: dict, model: str, n_nets: int, lower: str, upper: str, params: dict | None = None) -> float:
@@ -98,8 +98,8 @@ def channel_gap(pdk: dict, model: str, n_nets: int, lower: str, upper: str, para
     d = pdk["devices"][model]
     pol, tr = pdk["layout_policy"], pdk["tracks"]
     poly = _ceil_to(max(pol["row_gap_poly_min"], n_nets * tr["pitch"] + tr["space"]), pol["row_gap_round"])
-    gap = poly - _side_inset(d["footprint"], params or {}, lower, "top") \
-               - _side_inset(d["footprint"], params or {}, upper, "bottom")
+    gap = poly - _side_inset(pdk, model, params or {}, lower, "top") \
+               - _side_inset(pdk, model, params or {}, upper, "bottom")
     drc_key = {("R0", "R180"): "r0_r180", ("R180", "R0"): "m0_r0"}.get((lower, upper), "r0_r0")
     return round(max(gap, d["gap"]["y"][drc_key]), _ROUND)
 

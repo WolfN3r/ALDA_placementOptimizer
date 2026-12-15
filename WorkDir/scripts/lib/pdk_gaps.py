@@ -3,6 +3,7 @@ Spacing of a PDK found by scanning (plan pce_model_devices.md phase 3c): devices
 own pCells (pdk_cells), rings by pdk_rings, every fixture checked by pdk_rules — all on the host,
 no DRC deck, no Docker. Same scans and the same min semantics as WorkDir/pdk/characterize_pdk.py:
 
+  gate_contact  dy of the gate landings (lib/pdk_contacts; every device below is drawn with them)
   clearance  device to its ring, per side
   gap        two copies of a device in one ring: x (r0 r0, implants merged over the row),
              x_routed (MOS: a via on every S/D column), y per (lower, upper) orientation pair
@@ -29,6 +30,7 @@ import math
 import klayout.db as pya
 
 import pdk_cells
+import pdk_contacts
 import pdk_rings
 import pdk_rules
 from log_setup import get_logger
@@ -119,10 +121,45 @@ def ring_of(pdk: str, model: str) -> str | None:
 
 
 @functools.cache
+def _sample(pdk: str, model: str) -> dict:
+    return {**_class(pdk, model)["params"], **_alda(pdk)["devices"][model].get("params", {})}
+
+
+def _gate_contact_scan(pdk: str, model: str, params: dict) -> dict:
+    bare = pdk_cells.device_geometry(pdk, model, params)
+    base = frozenset(_hits(pdk, bare["layout"], bare["cell"]))
+
+    def check(v):
+        g = pdk_contacts.geometry(pdk, model, params, v)
+        return _hits(pdk, g["layout"], g["cell"], base)
+    return scan(*RANGE_CLEARANCE, check, _grid(pdk))
+
+
+@functools.cache
+def gate_contact(pdk: str, model: str) -> dict:
+    """Scan of dy (finger end to gate contact, lib/pdk_contacts): rules the bare pCell does not break,
+    at the sample size and with the recipe's scan_min params at their minimum and two fingers (a short
+    finger brings the pad next to the S/D metal); the larger minimum."""
+    entry = pdk_cells.load_devices(pdk)["devices"][model]
+    low = set(pdk_contacts.recipe(pdk, model)["scan_min"])
+    small = {**_sample(pdk, model), **{p["name"]: p["range"][0] for p in entry["params"] if p["name"] in low},
+             "nf": 2}
+    rs = [_gate_contact_scan(pdk, model, _sample(pdk, model)), _gate_contact_scan(pdk, model, small)]
+    bad = [r for r in rs if "min" not in r]
+    return bad[0] if bad else max(rs, key=lambda r: r["min"])
+
+
+@functools.cache
 def device(pdk: str, model: str) -> tuple:
-    """(layout, cell) of the model at its sample size."""
-    params = {**_class(pdk, model)["params"], **_alda(pdk)["devices"][model].get("params", {})}
-    g = pdk_cells.device_geometry(pdk, model, params)
+    """(layout, cell) of the model at its sample size, with its gate landings (scanned dy)."""
+    dy = None
+    if pdk_contacts.recipe(pdk, model):
+        r = gate_contact(pdk, model)
+        if "min" not in r:
+            raise RuntimeError(f"{pdk} {model} gate_contact: {r['error']}")
+        dy = r["min"]
+    g = pdk_contacts.geometry(pdk, model, _sample(pdk, model), dy) if dy is not None else \
+        pdk_cells.device_geometry(pdk, model, _sample(pdk, model))
     return g["layout"], g["cell"]
 
 
@@ -395,9 +432,14 @@ def characterize(pdk: str) -> dict:
         return r["min"]
 
     for model in a["devices"]:
+        landing = {"gate_contact": take(f"{model}/gate_contact", gate_contact(pdk, model))} \
+            if pdk_contacts.recipe(pdk, model) else {}
         if not ring_of(pdk, model):
+            if landing:
+                out["devices"][model] = landing
             continue
-        d = {"clearance": {s: take(f"{model}/clearance/{s}", r) for s, r in _clearance_scans(pdk, model).items()},
+        d = {**landing,
+             "clearance": {s: take(f"{model}/clearance/{s}", r) for s, r in _clearance_scans(pdk, model).items()},
              "gap": {"x": take(f"{model}/gap/x", _gap_scan(pdk, model, "x", "r0", "r0")),
                      "y": {f"{oa}_{ob}": take(f"{model}/gap/y/{oa}_{ob}", _gap_scan(pdk, model, "y", oa, ob))
                            for oa, ob in Y_PAIRS}}}

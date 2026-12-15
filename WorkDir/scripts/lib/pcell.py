@@ -126,6 +126,16 @@ def origin(pdk: dict, model: str, params: dict) -> tuple[float, float]:
     return round(_linear(fp["x0"], params), _ROUND), round(_linear(fp["y0"], params), _ROUND)
 
 
+def insets(pdk: dict, model: str, params: dict) -> tuple[float, float]:
+    """(bottom, top) distance from the footprint to the channel layer (poly): row gaps are set poly to
+    poly. pdk.json: the fitted inset_bottom / inset_top."""
+    if _pce(pdk):
+        (_, y0, _, y1), _, ch = _geometry(pdk, model, params)
+        return (round(ch[0] - y0, _ROUND), round(y1 - ch[1], _ROUND)) if ch else (0.0, 0.0)
+    fp = pdk["devices"][model]["footprint"]
+    return round(_linear(fp["inset_bottom"], params), _ROUND), round(_linear(fp["inset_top"], params), _ROUND)
+
+
 def _pce_pins(pdk: dict, model: str, params: dict, group: str) -> list:
     """(layer, rect) of the group's terminals, sorted along x then y."""
     d, pins = pdk["devices"][model], _geometry(pdk, model, params)[1]
@@ -138,6 +148,16 @@ def pin_groups(pdk: dict, model: str, params: dict) -> dict:
         return {g: _pce_pins(pdk, model, params, g)[0][0] for g in pdk["devices"][model]["pin_groups"]
                 if _pce_pins(pdk, model, params, g)}
     return {g: pg["layer"] for g, pg in pdk["devices"][model]["pins"].items()}
+
+
+def layer_gds(pdk: dict, layer) -> list:
+    """[layer, datatype] of a pin_groups layer: a pCell-model PDK names the conductor
+    (pcell_<pdk>.toml connectivity), a pdk.json PDK gives the pair."""
+    if not _pce(pdk):
+        return layer
+    import pdk_cells
+    c = next(c for c in pdk_cells._toml(pdk["pdk"])["connectivity"]["conductors"] if c["name"] == layer)
+    return list(pdk_cells._layermap(pdk["pdk"])[c["layer"]])
 
 
 def pin_rects(pdk: dict, model: str, params: dict, group: str) -> list:

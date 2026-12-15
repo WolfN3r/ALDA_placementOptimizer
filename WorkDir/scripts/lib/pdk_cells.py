@@ -215,7 +215,9 @@ def _pins(nets: list[dict], names: list, conn: dict, dbu: float) -> dict:
     return {t: sorted(v, key=lambda x: (x[1][0], x[1][1])) for t, v in pins.items()}
 
 
-def device_geometry(pdk: str, device: str, params: dict) -> dict:
+def device_geometry(pdk: str, device: str, params: dict, extra=None) -> dict:
+    """extra(layout, cell, pins): draws more shapes into the device (lib/pdk_contacts gate landings);
+    footprint and pins are then taken again."""
     entry = load_devices(pdk)["devices"][device]
     values, swap = _pcell_values(entry, params)
     ly, top = _draw(pdk, device, values)
@@ -223,8 +225,13 @@ def device_geometry(pdk: str, device: str, params: dict) -> dict:
     swaps = {r["swap"] for r in rules["rules"] if "swap" in r}
     nets = _nets(pdk, ly, top)
     names = _name_nets(nets, rules["rules"], swap, swaps)
+    pins = _pins(nets, names, _toml(pdk)["connectivity"], ly.dbu)
+    if extra:
+        extra(ly, top, pins)
+        nets = _nets(pdk, ly, top)
+        names = _name_nets(nets, rules["rules"], swap, swaps)
+        pins = _pins(nets, names, _toml(pdk)["connectivity"], ly.dbu)
     b = top.dbbox()
     logger.debug("%s %s: %d nets %s", pdk, device, len(nets), names)
     return {"footprint": tuple(round(v, DIGITS) for v in (b.left, b.bottom, b.right, b.top)),
-            "pins": _pins(nets, names, _toml(pdk)["connectivity"], ly.dbu),
-            "layout": ly, "cell": top}
+            "pins": pins, "layout": ly, "cell": top}

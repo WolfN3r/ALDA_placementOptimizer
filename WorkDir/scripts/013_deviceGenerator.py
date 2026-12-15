@@ -14,7 +14,7 @@ Holds no PDK code: a back end per PDK kind reads the devices and builds the geom
 
 Back ends (BACKENDS, the only place that names them): gpdk090 -> lib/backend_gpdk090.py,
 a PDK of the pCell model (WorkDir/pdk/<name>/devices_<name>.json: sky130A, gf180mcuD) ->
-lib/backend_pce.py (blocks only, no structures yet), every <root>/<name>/pdk.json of the search
+lib/backend_pce.py, every <root>/<name>/pdk.json of the search
 path (lib/pcell) -> lib/backend_pdkjson.py. A new kind of PDK (e.g. another
 PCell source) is a new back-end module with the same interface and one line in BACKENDS.
 

@@ -209,7 +209,7 @@ def _cap_detail(pdk: dict, model: str, params: dict, slots: list, terminals: dic
     origin), the met4 top plate and the met4 bottom-plate strap (pdk.json pins), both as block
     pins. magic extracts the cap as (*mimcap, *m3): n1 = top plate, n2 = bottom plate."""
     x0, y0 = pcell.origin(pdk, model, params)
-    layer = {g: next(n for n, l in pdk["routing"]["layers"].items() if l["gds"] == gds)
+    layer = {g: next(n for n, l in pdk["routing"]["layers"].items() if l["gds"] == pcell.layer_gds(pdk, gds))
              for g, gds in pcell.pin_groups(pdk, model, params).items()}      # met4 (cap_mim_m3_1), met5 (m3_2 top)
     pins, devices = [], []
     for s in slots:

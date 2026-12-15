@@ -225,5 +225,59 @@
     "rpwell": {"ends": ["n1", "n2"]},
     "rmetal": {"ends": ["n1", "n2"]},
     "cap": {"top": ["n1"], "bottom": ["n2"]}
+  },
+  "_about_routing": "Wires of the in-block router (lib/block_router) and the outer router: the engine's role names met1..met5, via1, via2 -> the PDK's layer (layermap name) and rule IDs (width: minWidth; space: the minSpacing default; cut: via minWidth; enc_below/enc_above: the via's minOppExtension pair [short, long]); purposes: the layermap purpose of each role's gds, pin, label and blockage layer.",
+  "routing": {
+    "purposes": {"gds": "drawing", "pin": "drawing", "label": "label", "blockage": "blk"},
+    "layers": {
+      "met1": {"layer": "Metal1", "width": "M1.1", "space": "M1.2a,M1.2b"},
+      "met2": {"layer": "Metal2", "width": "M2.1", "space": "M2.2a,M2.2b"},
+      "met3": {"layer": "Metal3", "width": "M3.1", "space": "M3.2a,M3.2b"},
+      "met4": {"layer": "Metal4", "width": "M4.1", "space": "M4.2a,M4.2b"},
+      "met5": {"layer": "Metal5", "width": "MT.1", "space": "MT.2a,MT.2b"}
+    },
+    "vias": {
+      "via1": {
+        "layer": "Via1",
+        "below": "met1",
+        "above": "met2",
+        "cut": "V1.1",
+        "enc_below": "V1.3a,V1.3c",
+        "enc_above": "V1.4a,V1.4b"
+      },
+      "via2": {
+        "layer": "Via2",
+        "below": "met2",
+        "above": "met3",
+        "cut": "V2.1",
+        "enc_below": "V2.3b,V2.3c",
+        "enc_above": "V2.4a,V2.4b",
+        "space": "V2.2a"
+      }
+    }
+  },
+  "_about_tracks": "Channel tracks along a row: the routing layer they run on; width and space from it, pitch = width + space.",
+  "tracks": {"layer": "met2"},
+  "channel_layer": "Poly2",
+  "_about_layout_policy": "Layout choices, not DRC (user 2026-11-04, as sky130 pdk.json): poly-to-poly row gap at least row_gap_poly_min and the channel tracks' need, rounded up to row_gap_round; tap_distance_max: largest distance of diffusion to the guard-ring tap (latch-up). channel_layer: row gaps are poly to poly.",
+  "layout_policy": {
+    "row_gap_poly_min": 1.0,
+    "row_gap_round": 0.1,
+    "tap_distance_max": {
+      "value": 15.0,
+      "source": "no latch-up rule in the gf180 KLayout deck; sky130's LU.2/LU.3 value (user 2026-12-15)"
+    }
+  },
+  "_about_gate_contact": "lib/pdk_contacts: the MOS pCell leaves the gates on poly; above every finger a pad of pad (encloses the cut by pad_enclosure), one cut (cut_size) and a square metal pad (metal_enclosure, its larger value on every side), joined to the finger end by a neck of finger width; dy scanned by pdk_gaps at the sample and with scan_min params at their minimum (a short finger brings the pad next to the S/D metal; phase 4a).",
+  "gate_contact": {
+    "for_class": ["nmos", "pmos", "nvt"],
+    "terminal": "G",
+    "pad": "Poly2",
+    "cut": "Contact",
+    "metal": "Metal1",
+    "cut_size": "CO.1",
+    "pad_enclosure": "CO.3",
+    "metal_enclosure": "CO.6,CO.6a",
+    "scan_min": ["l", "ld"]
   }
 }

@@ -17,10 +17,12 @@ from __future__ import annotations
 
 import fnmatch
 import functools
+import json
 import math
 import tomllib
 
 import pdk_cells
+import pdk_contacts
 from log_setup import get_logger
 
 # =============================================================================
@@ -168,16 +170,27 @@ def _layout_params(pdk: str, device: str, group: dict, values: dict, scale: floa
     return known, dict(zip((r["name"] for r in rels), qs))
 
 
-def _on_grid(device: str, entry: dict, known: dict) -> dict:
-    """Layout params in µm: solved ones on the pCell's step and checked against its range, the rest at
-    their defaults."""
+@functools.cache
+def _alda_layout(pdk: str, device: str) -> dict:
+    """The layout params alda_<pdk>.json draws the device with (its class's, then its own): the
+    gap scans (pdk_gaps.device) measured the device with them."""
+    a = json.loads((pdk_cells.PDK_DIR / pdk / f"alda_{pdk}.json").read_text())
+    d = a["devices"][device]
+    return {**a["classes"][d["class"]]["params"], **d.get("params", {})}
+
+
+def _on_grid(device: str, entry: dict, known: dict, layout: dict) -> dict:
+    """Layout params in µm: solved ones on the pCell's step and checked against its range, the rest
+    (options too) as alda draws them (layout), else at their defaults."""
     out = {}
     for p in entry["params"]:
-        if p["role"] not in ("size", "count"):
-            continue
         n = p["name"]
+        if p["role"] not in ("size", "count"):
+            if n in layout:
+                out[n] = layout[n]
+            continue
         if n not in known:
-            out[n] = p["default"]
+            out[n] = layout.get(n, p["default"])
             continue
         if p["role"] == "count":
             v = known[n]
@@ -197,8 +210,14 @@ def _on_grid(device: str, entry: dict, known: dict) -> dict:
 
 @functools.cache
 def _geometry(pdk: str, device: str, params: tuple) -> tuple:
-    g = pdk_cells.device_geometry(pdk, device, dict(params))
-    return g["footprint"], g["pins"]
+    """(footprint, pins, (bottom, top) of the alda channel layer or None): the pCell with its gate
+    landings (lib/pdk_contacts)."""
+    g = pdk_contacts.geometry(pdk, device, dict(params))
+    a = json.loads((pdk_cells.PDK_DIR / pdk / f"alda_{pdk}.json").read_text())
+    li = g["layout"].find_layer(*pdk_cells._layermap(pdk)[f"{a['channel_layer']} drawing"])
+    b = g["cell"].dbbox_per_layer(li) if li is not None else None
+    channel = (round(b.bottom, DIGITS), round(b.top, DIGITS)) if b and not b.empty() else None
+    return g["footprint"], g["pins"], channel
 
 
 def _back(entry: dict, params: dict) -> dict:
@@ -226,7 +245,7 @@ def size(pdk: str, name: str, values: dict) -> dict:
     entry = pdk_cells.load_devices(pdk)["devices"][device]
     group, scale = _group(pdk, device), _form(pdk)["scale"]
     known, used = _layout_params(pdk, device, group, values, scale)
-    params = _on_grid(device, entry, known)
+    params = _on_grid(device, entry, known, _alda_layout(pdk, device))
     back = _back(entry, params)
     dims = {n.lower(): DIM[d] for d in DIM for n in group.get(d, [])}
     notes = []
@@ -236,7 +255,7 @@ def size(pdk: str, name: str, values: dict) -> dict:
             if abs(new - q) > REL_TOL * abs(q):
                 s = scale ** dims.get(rel["name"].lower(), 1)
                 notes.append(f"{rel['name']} {q / s:.6g} -> {new / s:.6g} (on the pCell's grid)")
-    fp, pins = _geometry(pdk, device, tuple(sorted(params.items())))
+    fp, pins, _ = _geometry(pdk, device, tuple(sorted(params.items())))
     logger.debug("%s %s -> %s %s", pdk, name, device, params)
     return {"device": device, "params": params, "copies": _copies(pdk, name, values), "notes": notes,
             "footprint": fp, "pins": pins}

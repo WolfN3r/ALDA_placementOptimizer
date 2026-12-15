@@ -4,7 +4,8 @@ Back end of the one-pass generator (013_deviceGenerator.py) for a PDK of the pCe
 the netlist through lib/device_sizes (the PDK's netlist form: names, renames, refusals,
 multiplier, defaults), blocks from the PDK's own pCells (lib/pcell over lib/pdk_model), copy gaps
 from the gap scans (lib/pdk_gaps). A device the PDK refuses or cannot size becomes a block with
-its reason as "error". No structures yet (phase 4): structures() returns the groups as they are.
+its reason as "error". Structures (phase 4a) as the pdk.json back end builds them
+(backend_pdkjson.add_structures), on the routing data of lib/pdk_model.
 
 Random sizes (§7 Q9): per group one size; MOS w, l, nf inside the device's ranges in
 devices_<pdk>.json on its step, M in RANDOM_M; passives keep their netlist size.
@@ -74,23 +75,13 @@ def read_devices(path, pdk: dict, params: dict, instances: dict | None = None, t
     return ports, devices, hier
 
 
-def _gaps(pdk: dict, model: str) -> tuple[float, float]:
-    """Copy gaps in a row (routed for MOS) and between rows, from the scans; a ringless class:
-    its structure gap (the MOS routing channel between rows comes with phase 4)."""
-    d = pdk["devices"][model]
-    if "gap" in d:
-        return d["gap"].get("x_routed", d["gap"]["x"]), d["gap"]["y"]["r0_r0"]
-    g = pdk["structure_gap"][f"{d['class']}|{d['class']}"]["min"]
-    return g, g
-
-
 def device_block(dev: dict, pdk: dict, hierarchy_map: dict, pdk_name: str, finger_split: str = "off") -> dict:
     if "error" in dev:
         return {"block_id": dev["block_id"], "inst": dev["inst"], "error": dev["error"], "generation_attempts": 1}
     model, cls, p = dev["pdk_type"], dev["device_class"], dev["sized"]["params"]
     passive = dev["device_group"] == "passive"
     sw, sh = pcell.footprint(pdk, model, p)
-    gx, gy = _gaps(pdk, model)
+    gx, gy = backend_pdkjson._gaps(pdk, model, p)
     variants = []
     for v in backend_pdkjson.copy_variants(sw, sh, dev["copies"], gx, gy):
         wrap = structure_placer.ring_wrap(pdk, model, v["main_bbox"]["x_max"], v["main_bbox"]["y_max"], "R0", "R0")
@@ -192,8 +183,11 @@ class Backend:
 
     def structures(self, groups: list, blocks: list, sym_constraints: dict, top_ports: list,
                    placement_config: dict) -> tuple:
-        """No structures in phase 2b: every group as it is, none reported as unbuildable."""
-        return groups, []
+        """The pdk.json back end's structures (phase 4a): (groups, ids of the groups it cannot build)."""
+        groups = backend_pdkjson.add_structures(groups, blocks, sym_constraints, top_ports, self.pdk, self.dnw_net)
+        valid = {b["block_id"] for b in blocks if "error" not in b}
+        return groups, [g["group_id"] for g in groups if g["topology_type"] != "passive_free"
+                        and not g.get("matching_variants") and set(g["block_ids"]) & valid]
 
     def extras(self, instances: dict) -> dict:
         return {"netlist_dummies": self.netlist_dummies, "instances": instances,
