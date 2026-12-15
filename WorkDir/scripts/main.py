@@ -170,9 +170,7 @@ def _run(args) -> None:
         args.random_sizes = True
     models = pdk_detect.models_in(args.netlist)
     pcell.set_pdk_roots(args.pdk_root)
-    pdk_name, _ = pdk_detect.detect(models, pcell.PDK_ROOTS, args.pdk)
-    if args.gds is not None and pdk_name == pdk_detect.GPDK090:
-        raise ValueError("--gds needs a pdk.json PDK with PCells; gpdk090 has none")
+    pdk_name, _ = pdk_detect.detect(models, args.pdk)
     if run_log.active():
         _run_start(args, opt, pdk_name)
     with run_log.stage("generate", pdk=pdk_name) as done:
@@ -227,7 +225,7 @@ def _run(args) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="ALDA placement optimizer hub")
     parser.add_argument("--seed",       type=int, default=SEED,       help="Random seed (default: %(default)s)")
-    parser.add_argument("--num-blocks", type=int, default=NUM_BLOCKS, help="Devices of the random gpdk090 netlist (001), ignored when --netlist is given (default: %(default)s)")
+    parser.add_argument("--num-blocks", type=int, default=NUM_BLOCKS, help="Devices of the random sky130A netlist (001), ignored when --netlist is given (default: %(default)s)")
     parser.add_argument("--netlist",    default="",  help="Path to a SPICE .sp netlist; activates netlist-driven block generation (013)")
     parser.add_argument("--run-mode",   default="exhaustive",         choices=["random", "exhaustive", "user"],
                         help="Solver selection mode (default: %(default)s)")
@@ -240,7 +238,7 @@ if __name__ == "__main__":
                         choices=["matched", "balanced", "mirrored"],
                         help="Symmetry constraint aggressiveness for netlist-driven runs (default: %(default)s)")
     parser.add_argument("--random-sizes", dest="random_sizes", action="store_true", default=False,
-                        help="With --netlist: random device sizes, equal within a group, instead of the netlist's (gpdk090 only; "
+                        help="With --netlist: random device sizes, equal within a group, instead of the netlist's (inside the PDK's device ranges; "
                              "always on without --netlist)")
     parser.add_argument("--finger-split", dest="finger_split", default="off", choices=["off", "nfm"],
                         help="With --netlist: nfm = MOS layout variants per nf x M split at the netlist's nf*m and "
@@ -251,7 +249,7 @@ if __name__ == "__main__":
                         help="generate: stop after the device generation (013 JSON; the result event names it, "
                              "cost null) — parse report, PDK and devices without placing (default: full run)")
     parser.add_argument("--pdk", default="",
-                        help="With --netlist: PDK folder <name>/pdk.json on the PDK search path (e.g. sky130) or gpdk090; "
+                        help="With --netlist: PDK of the pCell model (sky130A, gf180mcuD); "
                              "default: picked from the netlist's device models")
     parser.add_argument("--pdk-root", dest="pdk_root", action="append", default=[],
                         help="Folder of <name>/pdk.json PDK folders, searched before WorkDir/pdk (repeatable, "

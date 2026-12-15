@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-Random gpdk090 netlist for runs without a netlist (replaces 001_L1blocksGenerator; plan
+Random sky130A netlist for runs without a netlist (replaces 001_L1blocksGenerator; plan
 single_pass_device_generation.md D5). Building blocks the symmetry detector finds: diff pairs
 (mdp<k>a/b: shared tail t<k>, gates on the ports inp<k>/inn<k>), current mirrors (mcm<k>a/b:
 a is diode-connected on g<k>, sources on the rail) and single devices (ms<k>); the other drains,
 gates and sources are wired at random into signal nets of >= 2 terminals. Pair probability and
-net density from WorkDir/myPDK/generation_config.json; every device at its gpdk090 default W/L
-(sizes come from 013's step [R], --random-sizes).
+net density from WorkDir/myPDK/generation_config.json; every device at its default l/w of
+devices_sky130A.json, one finger (sizes come from 013's step [R], --random-sizes).
 
 Input:   num_devices, seed
 Output:  WorkDir/#Netlists/generated/r_s{seed}_n{N}.sp
@@ -25,6 +25,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
 from log_setup import get_logger
+from pdk_cells import load_devices
+from pdk_detect import DEFAULT_PDK
 
 # =============================================================================
 # 2. CONSTANTS
@@ -34,7 +36,8 @@ DEBUG = False
 _PDK_DIR = Path(__file__).parent.parent / "myPDK"
 OUT_DIR = Path(__file__).parent.parent / "#Netlists" / "generated"
 
-DEVICE_TYPES = ["nmos_rvt", "nmos_lvt", "nmos_hvt", "pmos_rvt", "pmos_lvt", "pmos_hvt"]
+DEVICE_TYPES = ["sky130_fd_pr__nfet_01v8", "sky130_fd_pr__nfet_01v8_lvt", "sky130_fd_pr__pfet_01v8",
+                "sky130_fd_pr__pfet_01v8_lvt", "sky130_fd_pr__pfet_01v8_hvt"]   # the 1.8 V FETs
 PAIR_KINDS = ("dp", "cm")
 VDD, VSS = "vdd", "vss"
 SINGLE_SOURCE_ON_RAIL = 0.5     # probability a single device's source is its rail
@@ -70,7 +73,8 @@ def _wire(open_terms: list, n_nets: int, rng: random.Random) -> list:
 def netlist(num_devices: int, seed: int) -> str:
     rng = random.Random(seed)
     config = json.loads((_PDK_DIR / "generation_config.json").read_text(encoding="utf-8"))
-    sizes = json.loads((_PDK_DIR / "gpdk090_device_rules.json").read_text(encoding="utf-8"))["device_constraints"]
+    sizes = {m: {p["name"]: p["default"] for p in load_devices(DEFAULT_PDK)["devices"][m]["params"]}
+             for m in DEVICE_TYPES}
     pair_prob = config["symmetry"]["pair_probability"]
 
     devices: list = []      # [name, {terminal: net or None}, model]
@@ -79,7 +83,7 @@ def netlist(num_devices: int, seed: int) -> str:
     k = 0
     while len(devices) < num_devices:
         model = rng.choice(DEVICE_TYPES)
-        rail = VSS if model.startswith("nmos") else VDD
+        rail = VSS if "__nfet" in model else VDD
         if num_devices - len(devices) >= 2 and rng.random() < pair_prob:
             kind = rng.choice(PAIR_KINDS)
             if kind == "dp":
@@ -108,12 +112,12 @@ def netlist(num_devices: int, seed: int) -> str:
         ports.append("out")
 
     name = f"r_s{seed}_n{num_devices}"
-    lines = [f"* random gpdk090 netlist: {num_devices} devices, seed {seed} (001_netlistGenerator.py)",
+    lines = [f"* random {DEFAULT_PDK} netlist: {num_devices} devices, seed {seed} (001_netlistGenerator.py)",
              f".subckt {name} {' '.join(ports)}"]
     for dev, pins, model in devices:
         s = sizes[model]
-        lines.append(f"{dev} {pins['drain']} {pins['gate']} {pins['source']} {pins['bulk']} {model} "
-                     f"L={s['L']['default']} W={s['W']['default']} Nf=1 M=1")
+        lines.append(f"X{dev} {pins['drain']} {pins['gate']} {pins['source']} {pins['bulk']} {model} "
+                     f"L={s['l']} W={s['w']} nf=1 mult=1 m=1")
     lines.append(f".ends {name}")
     return "\n".join(lines) + "\n"
 

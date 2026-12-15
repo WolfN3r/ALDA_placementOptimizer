@@ -4,14 +4,14 @@ Pick the PDK of a netlist from its device model names
 
 models_in(path)                      -> {model: [(subckt, inst), ...]}
 subckts_in(path)                     -> [.subckt names, lowercase, in file order]
-detect(models, pdk_root, pdk="")     -> (pdk name, report), ValueError if no single PDK fits
+detect(models, pdk="")               -> (pdk name, report), ValueError if no single PDK fits
 check_blocks(data, models, drop)     -> ValueError on `error` blocks, or (drop) a warning
                                         and data["dropped_devices"]
 
-A PDK is every <root>/<name>/pdk.json of the search path (its `devices`) plus gpdk090, the default,
-matched by lib/backend_gpdk090's model tables. Models are read as it reads them: an M line's model is
-its 6th token, other lines take the last positional token, a token naming a .subckt
-of the file is a call; an R/C line that is no call is a gpdk090 passive.
+A PDK is every PDK of the pCell model (WorkDir/pdk/<name>/devices_<name>.json: sky130A, gf180mcuD;
+sky130A the default), known by the netlist names lib/backend_pce reads (its devices, renames and
+refusals). Models are read as lib/spice_parser reads them: a line's last positional token, a token
+naming a .subckt of the file is a call.
 """
 from __future__ import annotations
 
@@ -21,8 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from log_setup import get_logger
-from pcell import pdk_dirs, pdk_tree
-from backend_gpdk090 import _CAPACITOR_MODELS, _MODEL_MAP, _RESISTOR_MODELS
+from backend_pce import _netlist_names, pdk_names
 from spice_parser import _logical_lines, _read_subckts
 
 # =============================================================================
@@ -30,8 +29,7 @@ from spice_parser import _logical_lines, _read_subckts
 # =============================================================================
 DEBUG = False
 
-GPDK090 = "gpdk090"
-_R_LINE, _C_LINE = "<R line>", "<C line>"     # 011 places any R/C line as res_poly / cap_mom
+DEFAULT_PDK = "sky130A"
 
 logger = get_logger(__name__, DEBUG)
 
@@ -40,8 +38,8 @@ logger = get_logger(__name__, DEBUG)
 # =============================================================================
 
 @functools.cache
-def _gpdk090_models() -> frozenset:
-    return frozenset(_MODEL_MAP) | _RESISTOR_MODELS | _CAPACITOR_MODELS | {_R_LINE, _C_LINE}
+def _known() -> dict:
+    return {name: _netlist_names(name) for name in pdk_names()}
 
 
 def models_in(path) -> dict:
@@ -53,14 +51,7 @@ def models_in(path) -> dict:
             last = pos[-1].lower() if pos else ""
             if last in subckts:
                 continue
-            letter = tok[0][0].lower()
-            if letter == "m" and len(tok) > 5:
-                model = tok[5].lower()
-            elif letter in "rc":
-                model = _R_LINE if letter == "r" else _C_LINE
-            else:
-                model = last
-            models.setdefault(model, []).append((name, tok[0]))
+            models.setdefault(last, []).append((name, tok[0]))
     return models
 
 
@@ -68,20 +59,15 @@ def subckts_in(path) -> list:
     return list(_read_subckts(_logical_lines(Path(path)))[0])
 
 
-def detect(models: dict, pdk_root, pdk: str = "") -> tuple:
-    """pdk_root: one folder or a search path (list, first folder wins per name)."""
-    roots = [pdk_root] if isinstance(pdk_root, (str, Path)) else pdk_root
-    known = {GPDK090: _gpdk090_models()}
-    for name, folder in pdk_dirs(roots).items():
-        known[name] = {m.lower() for m in pdk_tree.load(folder / "pdk.json")["devices"]}
+def detect(models: dict, pdk: str = "") -> tuple:
+    known = _known()
     if pdk and pdk not in known:
-        raise ValueError(f"--pdk {pdk}: no folder {pdk}/pdk.json in {', '.join(map(str, roots))}; "
-                         f"PDKs: {', '.join(known)}")
+        raise ValueError(f"--pdk {pdk}: not a PDK of the pCell model; PDKs: {', '.join(known)}")
 
     if pdk:
         fits = [pdk]
     elif not models:
-        fits = [GPDK090]
+        fits = [DEFAULT_PDK]
     else:
         fits = [n for n, k in known.items() if set(models) <= k]
     if len(fits) == 1 and set(models) <= known[fits[0]]:

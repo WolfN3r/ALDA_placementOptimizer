@@ -38,7 +38,7 @@ def nodes():
     def build(net, mode):
         import pipeline
         path = str(next((scripts.parent / "#Netlists").glob(net + "_*.sp")))
-        data = g013.run(path, 1, "sky130" if net.startswith("sky") else "gpdk090", (), mode)
+        data = g013.run(path, 1, "sky130" if net.startswith("sky") else "sky130A", (), mode)
         got = {}
 
         class Stop(Exception):
