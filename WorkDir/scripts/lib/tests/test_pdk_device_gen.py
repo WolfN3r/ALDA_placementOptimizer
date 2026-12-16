@@ -1,5 +1,5 @@
 """
-013_deviceGenerator + lib/backend_pce + lib/backend_pdkjson (copy arrays) + lib/spice_parser + lib/pcell (sky130A pCell model: devices_sky130A.json).
+013_deviceGenerator + lib/backend_pce + lib/device_blocks (copy arrays) + lib/spice_parser + lib/pcell (sky130A pCell model: devices_sky130A.json).
 
 Sources of expected values:
   [GDS]  bboxes measured in 05_miller_ota_tutorial/layout_klayout/miller_ota.gds
@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 import backend_pce
-import backend_pdkjson
+import device_blocks
 import hierarchy_builder
 import pcell
 from spice_parser import eval_expr
@@ -149,7 +149,7 @@ def test_pcell_params_snap_to_grid():
 def test_copy_array_footprint():
     # [HAND] 12 copies of M7 (1.375 x 2.865) as 2 rows x 6 cols, gap x 0.02, y 0.2:
     # W = 6*1.375 + 5*0.02 = 8.35, H = 2*2.865 + 1*0.2 = 5.93
-    assert backend_pdkjson.copy_array(1.375, 2.865, 2, 6, 0.02, 0.2) == (pytest.approx(8.35), pytest.approx(5.93))
+    assert device_blocks.copy_array(1.375, 2.865, 2, 6, 0.02, 0.2) == (pytest.approx(8.35), pytest.approx(5.93))
 
 
 def test_copy_variants_factorizations():
@@ -158,7 +158,7 @@ def test_copy_variants_factorizations():
     #   rows 3: 5.56 x 8.995 (AR 0.62)          rows 4: 4.165 x 12.06 (AR 0.345)
     #   rows 6: 2.77 x 18.19 (AR 0.15, out)     rows 12: AR 0.04 (out)
     # Closest to square (max/min): rows 2 (1.41) < rows 3 (1.62) < rows 4 (2.90).
-    v = backend_pdkjson.copy_variants(1.375, 2.865, 12, 0.02, 0.2)
+    v = device_blocks.copy_variants(1.375, 2.865, 12, 0.02, 0.2)
     assert [x["layout"]["rows"] for x in v] == [2, 3, 4]
     assert [x["is_used"] for x in v] == [True, False, False]
     assert v[0]["main_bbox"]["x_max"] == pytest.approx(8.35) and v[0]["main_bbox"]["y_max"] == pytest.approx(5.93)
@@ -167,9 +167,9 @@ def test_copy_variants_factorizations():
 def test_copy_variants_prime_and_single():
     # [HAND] 7 copies: rows 1 -> 9.745 x 2.865 (AR 3.40, in), rows 7 -> 1.375 x 21.255
     # (AR 0.065, out). 1 copy -> the unit itself.
-    v7 = backend_pdkjson.copy_variants(1.375, 2.865, 7, 0.02, 0.2)
+    v7 = device_blocks.copy_variants(1.375, 2.865, 7, 0.02, 0.2)
     assert [(x["layout"]["rows"], x["layout"]["cols"]) for x in v7] == [(1, 7)]
-    v1 = backend_pdkjson.copy_variants(1.375, 2.865, 1, 0.02, 0.2)
+    v1 = device_blocks.copy_variants(1.375, 2.865, 1, 0.02, 0.2)
     assert len(v1) == 1 and v1[0]["main_bbox"]["x_max"] == pytest.approx(1.375)
 
 

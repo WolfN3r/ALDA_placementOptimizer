@@ -23,7 +23,7 @@ from pathlib import Path
 
 import pytest
 
-import backend_pdkjson
+import device_blocks
 import pcell
 import structure_placer as sp
 
@@ -51,15 +51,15 @@ def _res(bid, n1, n2, copies, L=1.27):
 def test_p1_segment_len_high_po_short():
     # [MODEL]+[HAND] L 2.37, s 2: (2.37 - 0.793512) / 2 = 0.788244 -> len 0.668244 -> 0.67
     # R check: 2*389.90 + 491.36*2*0.79 = 1556.2 vs 389.90 + 491.36*2.37 = 1554.4 (+0.1 %)
-    assert backend_pdkjson.segment_pcell(PDK, R069, 2.37, 2)["len"] == pytest.approx(0.67, abs=TOL)
-    assert backend_pdkjson.segment_pcell(PDK, R069, 2.37, 1)["len"] == pytest.approx(2.25, abs=TOL)
+    assert device_blocks.segment_pcell(PDK, R069, 2.37, 2)["len"] == pytest.approx(0.67, abs=TOL)
+    assert device_blocks.segment_pcell(PDK, R069, 2.37, 1)["len"] == pytest.approx(2.25, abs=TOL)
     # [HAND] s 3: (2.37 - 2*0.793512) / 3 = 0.260992 < 0.62
-    assert backend_pdkjson.segment_pcell(PDK, R069, 2.37, 3) is None
+    assert device_blocks.segment_pcell(PDK, R069, 2.37, 3) is None
 
 
 def test_p2_segment_len_xhigh_long():
     # [MODEL]+[HAND] L 50, s 2: (50 - 0.102866) / 2 = 24.948567 -> len 24.828567 -> 24.83
-    assert backend_pdkjson.segment_pcell(PDK, R035, 50.0, 2)["len"] == pytest.approx(24.83, abs=TOL)
+    assert device_blocks.segment_pcell(PDK, R035, 50.0, 2)["len"] == pytest.approx(24.83, abs=TOL)
 
 
 # ── P3: how many segments ─────────────────────────────────────────────────────
@@ -68,9 +68,9 @@ def test_p3_segment_counts_stop_at_square():
     # [PDK]+[HAND] high_po_0p69, L 50, one row of s segments: W = 1.27 s - 0.37 (s - 1)
     #   s 9:  (50 - 8*0.793512) / 9 = 4.850204 -> len 4.73, H 9.45, W 8.47  (W < H)
     #   s 10: (50 - 9*0.793512) / 10 = 4.285839 -> len 4.17, H 8.89, W 9.37 (W >= H, last)
-    assert backend_pdkjson.segment_counts(PDK, R069, 50.0, 1) == list(range(1, 11))
+    assert device_blocks.segment_counts(PDK, R069, 50.0, 1) == list(range(1, 11))
     # [NET]+[HAND] xr25 L 2.9972: s 2 len 0.98 (W 2.17 < H 5.70); s 3 L 0.47 < 0.62 -> stop
-    assert backend_pdkjson.segment_counts(PDK, R069, 2.9972030887418635, 1) == [1, 2]
+    assert device_blocks.segment_counts(PDK, R069, 2.9972030887418635, 1) == [1, 2]
 
 
 # ── P4 / P5: one row, series order, dummies at both ends ──────────────────────
@@ -96,7 +96,7 @@ def test_p5_chain_segments_in_series_order():
 # ── P6: cap shapes at constant area ───────────────────────────────────────────
 
 def test_p6_cap_shapes():
-    shapes = backend_pdkjson.cap_shapes(PDK, CAP, 19.095, 19.095)
+    shapes = device_blocks.cap_shapes(PDK, CAP, 19.095, 19.095)
     # [HAND] A = 364.619; r 3: w sqrt(3A) = 33.0735 -> 33.075 > 30, r 1/3: l 33.075 > 30 -> dropped [PDK]
     assert len(shapes) == 5                                    # ratios 1/2 2/3 1 3/2 2
     by_ratio = {round(p["w"] / p["l"], 1): p for p in shapes}

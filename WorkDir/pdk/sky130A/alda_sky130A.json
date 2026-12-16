@@ -229,7 +229,7 @@
     "var": {"b": "substrate"},
     "cap": {"c0": "n1", "c1": "n2"}
   },
-  "_about_pin_groups": "Pin groups per class for pcell.pin_rects (lib/backend_pdkjson, lib/block_router): group -> the engine terminal names whose pins it holds, sorted along x. A class not listed has one group per terminal, named after it.",
+  "_about_pin_groups": "Pin groups per class for pcell.pin_rects (lib/device_blocks, lib/block_router): group -> the engine terminal names whose pins it holds, sorted along x. A class not listed has one group per terminal, named after it.",
   "pin_groups": {
     "nmos": {"sd": ["source", "drain"], "gate": ["gate"]},
     "pmos": {"sd": ["source", "drain"], "gate": ["gate"]},

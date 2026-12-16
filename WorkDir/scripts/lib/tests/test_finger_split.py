@@ -1,5 +1,5 @@
 """
-lib/backend_pdkjson — nf x M split as MOS footprint variants (plan nf_m_split.md, mode "nfm"),
+lib/device_blocks — nf x M split as MOS footprint variants (plan nf_m_split.md, mode "nfm"),
 T1..T5, approved 2026-12-14. Written before the implementation (fail first).
 
 Sources of expected values (never the code under test):
@@ -24,7 +24,7 @@ from pathlib import Path
 import pytest
 
 import backend_pce
-import backend_pdkjson as bp
+import device_blocks as bp
 import device_sizes
 import pcell
 

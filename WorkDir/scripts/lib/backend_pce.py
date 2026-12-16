@@ -4,8 +4,8 @@ Back end of the one-pass generator (013_deviceGenerator.py) for a PDK of the pCe
 the netlist through lib/device_sizes (the PDK's netlist form: names, renames, refusals,
 multiplier, defaults), blocks from the PDK's own pCells (lib/pcell over lib/pdk_model), copy gaps
 from the gap scans (lib/pdk_gaps). A device the PDK refuses or cannot size becomes a block with
-its reason as "error". Structures (phase 4a) as the pdk.json back end builds them
-(backend_pdkjson.add_structures), on the routing data of lib/pdk_model.
+its reason as "error". Structures (phase 4a) from
+lib/device_blocks (add_structures), on the routing data of lib/pdk_model.
 
 Random sizes (§7 Q9): per group one size; MOS w, l, nf inside the device's ranges in
 devices_<pdk>.json on its step, M in RANDOM_M; passives keep their netlist size.
@@ -20,7 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from log_setup      import get_logger
 from spice_parser   import parse_netlist
-import backend_pdkjson
+import device_blocks
 import block_shapes
 import device_sizes
 import pcell
@@ -81,9 +81,9 @@ def device_block(dev: dict, pdk: dict, hierarchy_map: dict, pdk_name: str, finge
     model, cls, p = dev["pdk_type"], dev["device_class"], dev["sized"]["params"]
     passive = dev["device_group"] == "passive"
     sw, sh = pcell.footprint(pdk, model, p)
-    gx, gy = backend_pdkjson._gaps(pdk, model, p)
+    gx, gy = device_blocks._gaps(pdk, model, p)
     variants = []
-    for v in backend_pdkjson.copy_variants(sw, sh, dev["copies"], gx, gy):
+    for v in device_blocks.copy_variants(sw, sh, dev["copies"], gx, gy):
         wrap = structure_placer.ring_wrap(pdk, model, v["main_bbox"]["x_max"], v["main_bbox"]["y_max"], "R0", "R0")
         ox, oy = (wrap[2], wrap[3]) if wrap else (0.0, 0.0)
         if wrap:
@@ -94,7 +94,7 @@ def device_block(dev: dict, pdk: dict, hierarchy_map: dict, pdk_name: str, finge
                       for r in range(v["layout"]["rows"]) for c in range(v["layout"]["cols"])]
         v["guard_ring"] = wrap[4] if wrap else None
         v["unit_pcell"] = p
-        v["detail"] = backend_pdkjson._pin_detail(pdk, model, p, v["slots"], dev["terminals"])
+        v["detail"] = device_blocks._pin_detail(pdk, model, p, v["slots"], dev["terminals"])
         variants.append(v)
     if passive:
         for v in list(variants):
@@ -130,7 +130,7 @@ class Backend:
         if finger_split != "off":
             raise ValueError(f"{pdk_name}: --finger-split is for pdk.json PDKs only")
         self.pdk_name, self.pdk = pdk_name, pcell.load_pdk(pdk_name)
-        self.params = backend_pdkjson._load_params(params_paths)
+        self.params = device_blocks._load_params(params_paths)
         self.technology = pdk_name
         self.generation_params = {"pdk": pdk_name, "params_files": [Path(p).name for p in params_paths]}
 
@@ -138,19 +138,19 @@ class Backend:
         top_ports, devices, hierarchy_map = read_devices(path, self.pdk, self.params, instances, top)
         if not devices:
             raise ValueError(f"No {self.pdk_name} devices found in {path.name}")
-        devices, self.netlist_dummies = backend_pdkjson.split_netlist_dummies(devices)
+        devices, self.netlist_dummies = device_blocks.split_netlist_dummies(devices)
         if self.netlist_dummies:
             logger.info("Netlist dummies dropped: %s", [d["inst"] for d in self.netlist_dummies])
         self.top_ports = top_ports
-        self.dnw_net = backend_pdkjson.deep_n_well_net([d for d in devices if "error" not in d], top_ports, self.pdk)
+        self.dnw_net = device_blocks.deep_n_well_net([d for d in devices if "error" not in d], top_ports, self.pdk)
         return top_ports, devices, hierarchy_map
 
     def resume(self, data: dict) -> None:
         self.dnw_net = data["dnw_net"]
 
     def blocks(self, devices: list, top_ports: list, hierarchy_map: dict, seed: int) -> tuple:
-        return backend_pdkjson.generate_blocks(devices, self.pdk, top_ports, hierarchy_map, self.pdk_name,
-                                               device_block=device_block)
+        return device_blocks.generate_blocks(devices, self.pdk, top_ports, hierarchy_map, self.pdk_name,
+                                             device_block=device_block)
 
     def random_size(self, devices: list, rng) -> dict:
         """One random MOS size for all `devices`: w, l, nf inside every MOS device's range, on the
@@ -183,8 +183,8 @@ class Backend:
 
     def structures(self, groups: list, blocks: list, sym_constraints: dict, top_ports: list,
                    placement_config: dict) -> tuple:
-        """The pdk.json back end's structures (phase 4a): (groups, ids of the groups it cannot build)."""
-        groups = backend_pdkjson.add_structures(groups, blocks, sym_constraints, top_ports, self.pdk, self.dnw_net)
+        """lib/device_blocks' structures (phase 4a): (groups, ids of the groups it cannot build)."""
+        groups = device_blocks.add_structures(groups, blocks, sym_constraints, top_ports, self.pdk, self.dnw_net)
         valid = {b["block_id"] for b in blocks if "error" not in b}
         return groups, [g["group_id"] for g in groups if g["topology_type"] != "passive_free"
                         and not g.get("matching_variants") and set(g["block_ids"]) & valid]

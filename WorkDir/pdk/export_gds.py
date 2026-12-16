@@ -170,7 +170,7 @@ def _set_props(inst, props: dict) -> None:
 
 def _device_props(blk: dict, sym: dict | None, variant: dict) -> dict:
     """Name, model, sizes, nets, symmetry of a device; sizes are the netlist's unless the
-    variant is an nf x M split (backend_pdkjson: lone {"nf", "multiplier", "W"}, group
+    variant is an nf x M split (lib/device_blocks: lone {"nf", "multiplier", "W"}, group
     {"nf", "copies": {block_id: M'}}, block ids as str after JSON) at the same finger width."""
     p = blk["parameters"]
     sizes = {k: p[src] for k, src in _SIZE_PARAMS if src in p}
@@ -282,7 +282,7 @@ def build_block(ly, cells: _Cells, pdk: dict, variant: dict, by_id: dict, name: 
             unit = variant.get("unit_pcell", member["parameters"]["pcell"])
             params = unit if s.get("full_size_dummy") else dummy["pcell"]
             label = "dummy"
-            # every terminal on the rail of its well, as backend_pdkjson._rail ties it
+            # every terminal on the rail of its well, as device_blocks._rail ties it
             well = by_id[next(x["block_id"] for x in variant["slots"]
                               if x["block_id"] is not None and x.get("part") == s.get("part"))]
             rail = well["terminals"].get("bulk") or well["terminals"].get("substrate")
