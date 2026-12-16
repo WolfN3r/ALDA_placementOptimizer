@@ -98,7 +98,7 @@ class _OverlapOnOddSeeds(WarmupStrategy):
     def run_single(self, blocks, nets, seed, evaluator, t0=None, trace=False):
         self._vmap = {b: 0 for b in blocks}
         w = variant_dims(blocks["1"])[0][0]
-        x2 = 0.0 if seed % 2 else w + 0.2          # nmos-nmos x gap 0.2; canvas bound 4.2
+        x2 = 0.0 if seed % 2 else w + 0.38         # nmos-nmos gap 0.38 (sky130A p_ring|p_ring); canvas 4.38
         return {"1": (0.0, 0.0, *variant_dims(blocks["1"])[0]), "2": (x2, 0.0, *variant_dims(blocks["2"])[0])}
 
     def get_variant_map(self):

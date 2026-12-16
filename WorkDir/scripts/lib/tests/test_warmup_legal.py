@@ -92,11 +92,12 @@ def test_corp_connectivity_order():
 
 
 def test_settle_keeps_the_relative_order():
-    # three nmos 2x1 (spacing 0.2 / 0.3): B right of A (x slack -0.7 > y slack -1.2); C above both
+    # three nmos 2x1 (sky130A p_ring|p_ring 0.38 in x and y): B right of A (x slack -0.88 > y slack -1.28);
+    # C above both
     from warmup_units import settle
     blocks = {b: n((2.0, 1.0)) for b in "ABC"}
     got = settle({"A": (0.0, 0.0), "B": (1.5, 0.1), "C": (0.5, 2.0)}, {b: (2.0, 1.0) for b in "ABC"}, blocks)
-    assert got == pytest.approx({"A": (0.0, 0.0), "B": (2.2, 0.0), "C": (0.0, 1.3)})
+    assert got == pytest.approx({"A": (0.0, 0.0), "B": (2.38, 0.0), "C": (0.0, 1.38)})
 
 
 def test_orient_puts_the_anchors_into_the_lower_half():

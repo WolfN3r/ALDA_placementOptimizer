@@ -1,15 +1,16 @@
-"""Hand-built block sets for the warmup legality tests (gpdk090 spacings)."""
+"""Hand-built block sets for the warmup legality tests (sky130A spacing keys: nfet and poly resistor
+in a p-ring, pfet in an n-ring)."""
 
 
-def b(device_type, *sizes):
-    return {"device_type": device_type, "variants": [
+def b(device_type, key, *sizes):
+    return {"device_type": device_type, "spacing_key": key, "variants": [
         {"main_bbox": {"x_min": 0.0, "y_min": 0.0, "x_max": w, "y_max": h}, "is_used": k == 0,
          "pin_positions": {"p": {"x": w / 2, "y": h / 4}}} for k, (w, h) in enumerate(sizes)]}
 
 
-def n(*s): return b("nmos_rvt", *s)
-def p(*s): return b("pmos_rvt", *s)
-def r(*s): return b("res_poly", *s)
+def n(*s): return b("sky130_fd_pr__nfet_01v8", "sky130A:p_ring", *s)
+def p(*s): return b("sky130_fd_pr__pfet_01v8", "sky130A:n_ring", *s)
+def r(*s): return b("sky130_fd_pr__res_high_po_0p69", "sky130A:p_ring", *s)
 
 
 def _net(i, *bids, power=None):
@@ -27,7 +28,7 @@ PAIRED = (
     [{"axis": "vertical", "pairs": [["1", "2"], ["3", "4"]], "self_symmetric": ["5", "6"],
       "enforce_matching_variants": True}],
 )
-# no pairs, no self nodes, no rails: both anchors apply; mixed types (WPE spacing)
+# no pairs, no self nodes, no rails: both anchors apply; mixed types
 FREE = (
     {"1": n((4.0, 2.0), (2.0, 4.0)), "2": p((2.0, 1.0), (1.0, 2.0)), "3": r((1.0, 4.0), (4.0, 1.0)),
      "4": p((1.5, 1.5)), "5": n((1.0, 1.0)), "6": r((2.0, 2.0), (1.0, 4.0), (4.0, 1.0))},

@@ -1,10 +1,10 @@
 """
-Placement engine on small hand-built gpdk090 blocks — tests approved 2026-11-05.
+Placement engine on small hand-built sky130A blocks (spacing keys) — tests approved 2026-11-05.
 
   [INV]  invariant; no stored numbers, so tuning weights / SA parameters never makes these stale
   [7]    coding.md §7: perturb() returns an undo closure that reverses every mutation
   [DRC]  WorkDir/viewer/drc_checker._check_pair — the viewer's DRC (overlap, facing edges, WPE corner)
-  [GRID] gpdk090_tech_simple.json manufacturing_grid 0.005 µm (sky130 pdk.json grid is the same)
+  [GRID] manufacturing grid 0.005 µm (sky130A)
   [BUG]  regression of a recorded bug (.claude/knowledge/notes/)
 
 Topology / optimizer pairs: SP+SA, B*-tree+SA, PSO+PSO, ILP+ILP (HiGHS and Gurobi; Gurobi skipped
@@ -29,7 +29,7 @@ _WORKDIR = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(_WORKDIR / "viewer"))
 import drc_checker  # noqa: E402
 
-RULES = drc_checker.load_rules(_WORKDIR / "myPDK" / "gpdk090_device_rules.json")
+RULES = drc_checker.load_rules(drc_checker.rules_path("sky130A"))
 GRID = 0.005
 TOL = 2e-6          # placed_blocks coordinates are rounded to 1e-6
 
@@ -38,8 +38,12 @@ SA_TOPOLOGIES = [SequencePairTopology, BStarTopology]
 
 # ── inputs ────────────────────────────────────────────────────────────────────
 
+KEY = {"sky130_fd_pr__nfet_01v8": "sky130A:p_ring", "sky130_fd_pr__pfet_01v8": "sky130A:n_ring",
+       "sky130_fd_pr__res_high_po_0p69": "sky130A:p_ring"}
+
+
 def _block(device_type, *sizes):
-    return {"device_type": device_type, "variants": [
+    return {"device_type": device_type, "spacing_key": KEY[device_type], "variants": [
         {"main_bbox": {"x_min": 0.0, "y_min": 0.0, "x_max": w, "y_max": h}, "is_used": k == 0,
          "pin_positions": {"d": {"x": w / 2, "y": h / 2}}}
         for k, (w, h) in enumerate(sizes)]}
@@ -47,12 +51,12 @@ def _block(device_type, *sizes):
 
 def _blocks():
     return {
-        "1": _block("nmos_rvt", (2.0, 1.5), (1.5, 2.0)),
-        "2": _block("nmos_rvt", (2.0, 1.5), (1.5, 2.0)),
-        "3": _block("nmos_rvt", (3.0, 1.0), (1.0, 3.0)),
-        "4": _block("pmos_rvt", (2.0, 2.0)),
-        "5": _block("pmos_rvt", (2.0, 2.0)),
-        "6": _block("res_poly", (1.0, 4.0), (4.0, 1.0)),
+        "1": _block("sky130_fd_pr__nfet_01v8", (2.0, 1.5), (1.5, 2.0)),
+        "2": _block("sky130_fd_pr__nfet_01v8", (2.0, 1.5), (1.5, 2.0)),
+        "3": _block("sky130_fd_pr__nfet_01v8", (3.0, 1.0), (1.0, 3.0)),
+        "4": _block("sky130_fd_pr__pfet_01v8", (2.0, 2.0)),
+        "5": _block("sky130_fd_pr__pfet_01v8", (2.0, 2.0)),
+        "6": _block("sky130_fd_pr__res_high_po_0p69", (1.0, 4.0), (4.0, 1.0)),
     }
 
 
@@ -83,13 +87,13 @@ def _rects(positions, blocks, variant_map):
 
 
 def _assert_legal(rects, blocks):
-    # [INV] every block placed exactly once; [DRC] no overlap, gpdk090 spacing
+    # [INV] every block placed exactly once; [DRC] no overlap, sky130A gaps
     assert set(rects) == set(blocks)
     bids = sorted(rects)
     for i, a in enumerate(bids):
         for b in bids[i + 1:]:
             v = drc_checker._check_pair(a, b, rects[a], rects[b],
-                                        blocks[a]["device_type"], blocks[b]["device_type"], 0, 0, RULES)
+                                        blocks[a]["spacing_key"], blocks[b]["spacing_key"], 0, 0, RULES)
             assert not v, [x.display_str for x in v]
 
 

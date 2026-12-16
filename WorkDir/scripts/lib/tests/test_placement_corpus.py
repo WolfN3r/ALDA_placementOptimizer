@@ -4,9 +4,8 @@ topology / optimizer pair; the placed result must be legal, symmetric and on gri
 Approved 2026-11-05.
 
   [INV]  invariant; no stored numbers
-  [DRC]  WorkDir/viewer/drc_checker._check_pair with gpdk090_device_rules.json — only for
-         the gpdk090 netlists (a*, m*); sky130 spacing rules are not written yet (user, 2026-11-05)
-  [GRID] manufacturing grid 0.005 µm (gpdk090_tech_simple.json, pdk/sky130/pdk.json)
+  [DRC]  WorkDir/viewer/drc_checker._check_pair with the sky130A gaps (gaps_sky130A.json)
+  [GRID] manufacturing grid 0.005 µm (sky130A)
 
 Nothing is written to json_files/: 011/012/101 run() return dicts only.
 SA and PSO run shortened (3000 iterations / 300 PSO iterations); ILP warmups and the
@@ -31,7 +30,7 @@ _NETLISTS = _WORKDIR / "#Netlists"
 sys.path.insert(0, str(_WORKDIR / "viewer"))
 import drc_checker  # noqa: E402
 
-RULES = drc_checker.load_rules(_WORKDIR / "myPDK" / "gpdk090_device_rules.json")
+RULES = drc_checker.load_rules(drc_checker.rules_path("sky130A"))
 GRID = 0.005
 TOL = 2e-6
 SYM_MODE = "balanced"
@@ -138,9 +137,9 @@ def test_corpus_placement_is_legal_symmetric_on_grid(netlist, pair):
     # [INV] every placement node exactly once
     assert set(rects) == nodes
 
-    # [DRC] no overlap; gpdk090 spacing only for gpdk090 netlists. A composite's type is
-    # its member types joined, as hierarchy_builder.build_composite_blocks names it.
-    dtype = {str(b["block_id"]): b.get("device_type", "") for b in data["blocks"]}
+    # [DRC] no overlap, sky130A gaps. A composite's key is its members' keys joined, as
+    # hierarchy_builder.build_composite_blocks names it.
+    dtype = {str(b["block_id"]): b.get("spacing_key", "") for b in data["blocks"]}
     for g in data["groups"]:
         types = sorted({dtype[str(m)] for m in g["block_ids"] if dtype.get(str(m))})
         dtype[str(COMPOSITE_ID_BASE + g["group_id"])] = MIXED_TYPE_SEP.join(types) or "unknown"
@@ -150,9 +149,8 @@ def test_corpus_placement_is_legal_symmetric_on_grid(netlist, pair):
             ra, rb = rects[a], rects[b]
             overlap = min(ra[2], rb[2]) - max(ra[0], rb[0]) > TOL and min(ra[3], rb[3]) - max(ra[1], rb[1]) > TOL
             assert not overlap, f"{a} overlaps {b}: {ra} {rb}"
-            if not _is_sky(netlist):
-                v = drc_checker._check_pair(a, b, ra, rb, dtype[a], dtype[b], 0, 0, RULES)
-                assert not v, [x.display_str for x in v]
+            v = drc_checker._check_pair(a, b, ra, rb, dtype[a], dtype[b], 0, 0, RULES)
+            assert not v, [x.display_str for x in v]
 
     # [INV] symmetry: one vertical axis per group, pairs mirrored at equal y
     cx = {b: (r[0] + r[2]) / 2 for b, r in rects.items()}
