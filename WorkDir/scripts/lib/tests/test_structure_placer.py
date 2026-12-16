@@ -12,6 +12,11 @@ Sources of expected values:
   [GDS]  unit sizes measured in 05_miller_ota miller_ota.gds: M1 1.435 x 2.91,
          M8 1.375 x 2.865, M3 2.07 x 2.71, M6 4.23 x 3.955, R1A 1.27 x 5.87
   [05]   05_miller_ota hand placement (rows extracted from the GDS)
+  [KL]   klayout 2026-12-16, sky130A PDK pCells drawn directly (gate top, inter_sd_l 0.5): unit bbox
+         nfet W 2.17 L 0.585 1.435 x 2.92, W 2.125 L 0.525 1.375 x 2.875, pfet W 1.61 L 0.86 2.07 x 2.72,
+         W 2.855 L 0.38 nf 4 4.23 x 3.965, nf 1 1.59 x 3.965; poly insets nfet bottom 0 / top 0.02,
+         pfet 0.18 / 0.20. Ring clearance = sky130A_mr.drc minimum (marker one grid under): nfet
+         l/r 0.145, bottom 0.07, top 0.07; pfet l/r -0.035, bottom -0.11, top -0.11
   [HAND] hand calculation shown in the comment
 Ring adds per axis: nfet 2*0.145 + 2*0.23 + 0.25 = 1.00 (x), 2*0.07 + 0.46 + 0.25 = 0.85 (y, R0 bottom
 row + R180 top row) or 0.07 + 0.145 + 0.71 = 0.925 (one R0 row).
@@ -83,8 +88,8 @@ def test_s1_dp_2x2_cross_quad():
         a, b = [s for s in v["slots"] if s["row"] == row and s["block_id"] is not None]
         left, right = sorted((a, b), key=lambda s: s["x"])
         assert left["right"] == "source" and right["left"] == "source"
-    # [HAND] poly gap max(1.0, 2*0.28 + 0.14 = 0.70) = 1.0 -> bbox gap 1.0 - 0.01 - 0.01 = 0.98
-    # width 4*1.435 + 3*0.02 = 5.80 + 1.00; height 2*2.91 + 0.98 = 6.80 + 0.85
+    # [HAND] poly gap max(1.0, 2*0.28 + 0.14 = 0.70) = 1.0 -> bbox gap 1.0 - 0.02 - 0.02 = 0.96 [KL]
+    # width 4*1.435 + 3*0.02 = 5.80 + 1.00; height 2*2.92 + 0.96 = 6.80 + 0.85 (2*0.07 + 0.46 + 0.25) [KL]
     assert _size(v) == (pytest.approx(6.80), pytest.approx(7.65))
     assert vs[0] is v and v["is_used"]                         # user: DP prefers common centroid
 
@@ -121,8 +126,8 @@ def test_s4_pmos_load_mirror_one_row():
     assert v["pattern"] in (["dABBAd"], ["dBAABd"])
     assert v["guard_ring"]["ring"] == "n_ring"
     # [HAND] 6*2.07 - 5*0.34 = 10.72; + 2*(-0.035) + 0.46 + 0.25 + 0.11 = 11.47
-    #        2.71 - 0.11 - 0.08 + 0.46 + 0.25 + 0.11 = 3.34
-    assert _size(v) == (pytest.approx(11.47), pytest.approx(3.34))
+    #        2.72 - 0.11 - 0.11 + 0.46 + 0.25 + 0.11 = 3.32 [KL]
+    assert _size(v) == (pytest.approx(11.47), pytest.approx(3.32))
 
 
 # ── S5: bias mirror 4:12:4 ────────────────────────────────────────────────────
@@ -143,9 +148,9 @@ def test_s5_bias_mirror_shapes():
         assert v["score"]["lin"] == pytest.approx(0, abs=TOL)
         assert v["score"]["orient"] == pytest.approx(0, abs=TOL)
     v = _shape(vs, 2, 10)
-    # [HAND] gates inward: 1 gate net -> poly 1.0 -> bbox gap 0.98; S/D inward: 4 nets ->
+    # [HAND] gates inward: 1 gate net -> poly 1.0 -> bbox gap 0.96 [KL]; S/D inward: 4 nets ->
     # 4*0.28 + 0.14 = 1.26 -> 1.3. Smaller one kept: gates inward.
-    # 12*1.375 + 11*0.02 = 16.72 + 1.00; 2*2.865 + 0.98 = 6.71 + 0.85    (05: 17.98 x 8.36)
+    # 12*1.375 + 11*0.02 = 16.72 + 1.00; 2*2.875 + 0.96 = 6.71 + 0.85 [KL]    (05: 17.98 x 8.36)
     assert v["orient"] == ["R0", "R180"]
     assert _size(v) == (pytest.approx(17.72), pytest.approx(7.56))
 
@@ -153,10 +158,11 @@ def test_s5_bias_mirror_shapes():
 # ── S6: row gap rule ──────────────────────────────────────────────────────────
 
 def test_s6_channel_gap():
-    # [HAND] see module docstring; (lower row, upper row) orientation
-    assert sp.channel_gap(PDK, NFET, 2, "R0", "R180") == pytest.approx(0.98)   # DP gates
-    assert sp.channel_gap(PDK, NFET, 4, "R180", "R0") == pytest.approx(1.30)   # mirror S/D
-    assert sp.channel_gap(PDK, PFET, 1, "R0", "R180") == pytest.approx(0.62)   # 1.0 - 0.19 - 0.19
+    # [HAND] see module docstring; (lower row, upper row) orientation; insets [KL]
+    n, p = _mos(0, 1, "d", "g", "s")["pcell"], _mos(0, 1, "d", "g", "s", "vdd", PFET, 1.61, 0.86)["pcell"]
+    assert sp.channel_gap(PDK, NFET, 2, "R0", "R180", n) == pytest.approx(0.96)   # DP gates, 1.0 - 0.02 - 0.02
+    assert sp.channel_gap(PDK, NFET, 4, "R180", "R0", n) == pytest.approx(1.30)   # mirror S/D
+    assert sp.channel_gap(PDK, PFET, 1, "R0", "R180", p) == pytest.approx(0.60)   # 1.0 - 0.20 - 0.20
 
 
 # ── S7: best S/D flips on a fixed row ─────────────────────────────────────────
@@ -177,14 +183,14 @@ def test_s7_row_flips_05_bias_row():
 
 def test_s8_single_m6_with_dummies():
     # [NET] XM6 OUT n2 VDD VDD pfet W 11.42 L 0.38 nf 4; dummy = one finger (w 2.855, l 0.38)
-    # [PDK] pfet w = 0.71 + 0.5 nf + nf l -> dummy 0.71 + 0.5 + 0.38 = 1.59, h = 1.10 + 2.855 = 3.955
+    # [KL] dummy 1.59 x 3.965, M6 4.23 x 3.965
     m6 = _mos(5, 1, "out", "n2", "vdd", "vdd", PFET, 11.42, 0.38, 4)
     vs = sp.structure_variants(PDK, [m6], "single", "vdd", AR)
     assert vs[0]["pattern"] == ["dAd"]
     assert vs[0]["facing_mismatches"] == 0                     # nf even: both ends VDD, like the dummies
     # [HAND] 1.59 + 4.23 + 1.59 - 2*0.34 = 6.73; - 0.07 + 0.46 + 0.25 + 0.11 = 7.48
-    #        3.955 - 0.11 - 0.08 + 0.46 + 0.25 + 0.11 = 4.585
-    assert _size(vs[0]) == (pytest.approx(7.48), pytest.approx(4.585))
+    #        3.965 - 0.11 - 0.11 + 0.46 + 0.25 + 0.11 = 4.565 [KL]
+    assert _size(vs[0]) == (pytest.approx(7.48), pytest.approx(4.565))
 
 
 # ── S9: resistor chain ────────────────────────────────────────────────────────

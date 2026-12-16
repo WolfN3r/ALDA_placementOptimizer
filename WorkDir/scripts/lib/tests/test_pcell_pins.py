@@ -10,6 +10,10 @@ Sources of expected values:
           (0.035,0.135,0.265,1.865) (0.935,0.135,1.165,1.865) (1.835,0.135,2.065,1.865), gate pads
           (0.365,2.25,0.735,2.48) (1.365,2.25,1.735,2.48); res_high_po_0p69 len=3 met1 end pads
           (-0.295,-3.63,0.295,-1.525) (-0.295,1.525,0.295,3.63)
+  [KL]    klayout probe 2026-12-16, the sky130A PDK pCells drawn directly (gate_con_pos top,
+          inter_sd_l 0.5, as 013 sets them; the PDK defaults are alternating / 0.3): nfet w=2 l=0.5
+          nf=2 met1 = the [PROBE] shapes; nfet w=0.845 l=0.155 nf=1 met1 S/D (0.035,0.095,0.265,0.745)
+          (0.49,0.095,0.72,0.745), gate pad (0.195,1.095,0.56,1.325)
   [DENSE] dense w sweep (0.42..8, 0.005): S/D strip length >= w - 0.42, centred at w/2
   [HAND]  hand calculation shown in the comment
 """
@@ -19,6 +23,7 @@ import pcell
 
 PDK = pcell.load_pdk("sky130A")
 NFET, RES = "sky130_fd_pr__nfet_01v8", "sky130_fd_pr__res_high_po_0p69"
+AS_013 = {"gate_con_pos": "top", "inter_sd_l": 0.5}      # [KL]
 GRID = 0.005
 TOL = 1e-9
 
@@ -32,8 +37,8 @@ def _inside(r, outer):
 
 
 def test_p1_nfet_pins_inside_probe_metal():
-    # [PROBE] nfet w=2 l=0.5 nf=2: 3 S/D strips, 2 gate pads; every rect on grid and inside the real metal
-    p = {"w": 2.0, "l": 0.5, "nf": 2}
+    # [PROBE] [KL] nfet w=2 l=0.5 nf=2: 3 S/D strips, 2 gate pads; every rect on grid and inside the real metal
+    p = {"w": 2.0, "l": 0.5, "nf": 2, **AS_013}
     probe_sd = [(0.035, 0.135, 0.265, 1.865), (0.935, 0.135, 1.165, 1.865), (1.835, 0.135, 2.065, 1.865)]
     probe_g = [(0.365, 2.25, 0.735, 2.48), (1.365, 2.25, 1.735, 2.48)]
     sd, gate = pcell.pin_rects(PDK, NFET, p, "sd"), pcell.pin_rects(PDK, NFET, p, "gate")
@@ -51,15 +56,12 @@ def test_p1_nfet_pins_inside_probe_metal():
 
 
 def test_p2_half_grid_centres_snapped_inward():
-    # [HAND] w=0.845, l=0.155, nf=1: S/D cy = w/2 = 0.4225 and gate cx = 0.3 + l/2 = 0.3775 are half-grid.
-    # S/D k=0: x = 0.15 -+ 0.115 = [0.035, 0.265]; length = max(0.999952*0.845 - 0.424966, 0.29) = 0.419993
-    #   -> y = 0.4225 -+ 0.2099965 = [0.2125035, 0.6324965] -> inward [0.215, 0.630]
-    # gate k=0: y = 0.365 + 0.845 -+ 0.115 = [1.095, 1.325]
-    p = {"w": 0.845, "l": 0.155, "nf": 1}
+    # [KL] w=0.845, l=0.155, nf=1: the real met1 of the pCell (on grid); gate cx = 0.3 + l/2 = 0.3775 [HAND]
+    p = {"w": 0.845, "l": 0.155, "nf": 1, **AS_013}
     sd, gate = pcell.pin_rects(PDK, NFET, p, "sd"), pcell.pin_rects(PDK, NFET, p, "gate")
     for r in sd + gate:
         assert all(_on_grid(v) for v in r)
-    assert sd[0] == pytest.approx((0.035, 0.215, 0.265, 0.630), abs=TOL)
+    assert sd[0] == pytest.approx((0.035, 0.095, 0.265, 0.745), abs=TOL)
     assert (gate[0][1], gate[0][3]) == pytest.approx((1.095, 1.325), abs=TOL)
     # inward: the snapped pad lies within the unsnapped one (cx 0.3775, width >= 0.365)
     assert gate[0][0] >= 0.3775 - 0.365 / 2 - TOL and gate[0][2] <= 0.3775 + 0.365 / 2 + TOL
