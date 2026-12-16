@@ -3,7 +3,6 @@ pdk_model.load and export_gds.draw_ring (plan pce_model_devices.md phase 3d, tes
 2026-12-14). Written before the implementation.
 
 Expected values:
-  [OLD]  WorkDir/pdk/sky130/pdk.json (today's characterisation): device_group per model
   [RING] hand values of test_pdk_rings.py: grw_min sky130 0.23, gf180 0.36; implant enclosure of the
          tap n/psdm.5b 0.125 (sky130), 0.16 (gf180, draw_fet.py); fills difftap.10 0.18,
          DF.4d_MV 0.16, DV.6 0.24. Layer numbers: sky130A.layermap nwell 64/20, tap 65/44.
@@ -64,14 +63,6 @@ def test_d1_every_device_loads(pdk):
     ("gf180mcuD", "nfet_06v0", "HV"), ("gf180mcuD", "ppolyf_u", "passive")])
 def test_d2_device_group_hand(pdk, model, group):
     assert pdk_model.load(pdk)["devices"][model]["device_group"] == group
-
-
-def test_d2_sky130_device_group_as_today():
-    new, old = pdk_model.load("sky130A")["devices"], pcell.load_pdk("sky130")["devices"]
-    both = set(new) & set(old)
-    assert both
-    assert {m: new[m]["device_group"] for m in both} == {m: old[m]["device_group"] for m in both}
-
 
 def _fill(r: dict) -> dict:
     return {f["name"]: (f["layer"], pytest.approx(f["enclosure"])) for f in r["fill"]}

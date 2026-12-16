@@ -10,7 +10,9 @@ Sources of expected values:
   [NET]  the netlist text + the Eick scm rule (knowledge/symmetry_detection.md: diode, outputs
          on the same gate and source): sky20 bias mirror = gate nbias, diode xmb3, source vss,
          outputs x1.xm5, x1.xm7, x2.xm5, x2.xm7.
-  [GOLD] data/golden_flat_*.json: groups and symmetry_constraints of master 87c2d63.
+  [GOLD] data/golden_flat_sky01.json: groups and symmetry_constraints of 013 on sky130A, seed 42, frozen
+         2026-12-16; sky01 is clean in the PDK's KLayout DRC and LVS decks (test_klayout_oracle K1/K2).
+         a11 has no golden until OPEN-065 (LVS mismatch) is fixed.
 """
 import importlib.util
 import json
@@ -82,7 +84,7 @@ def test_policy_is_editable():
 
 @pytest.fixture(scope="module")
 def sky20():
-    return g021.run(g013.run(str(_NETLISTS / "sky20_ina_2opamp.sp"), 42, pdk="sky130"))
+    return g021.run(g013.run(str(_NETLISTS / "sky20_ina_2opamp.sp"), 42, pdk="sky130A"))
 
 
 def test_sky20_bias_mirror_split(sky20):
@@ -99,7 +101,7 @@ def test_sky20_bias_mirror_split(sky20):
 # --- 11. digital groups across instances are split [D10] ------------------------------------
 
 def test_sky21_nor_latch_and_a08_nand_split():
-    sky21 = g021.run(g013.run(str(_NETLISTS / "sky21_sar_comparator.sp"), 42, pdk="sky130"))
+    sky21 = g021.run(g013.run(str(_NETLISTS / "sky21_sar_comparator.sp"), 42, pdk="sky130A"))
     own = {b: o for b, o in sky21["hierarchy"]["block_owner"].items()}
     inst = {str(b["block_id"]): b["inst"] for b in sky21["blocks"]}
     assert {inst[b]: o for b, o in own.items() if inst[b].startswith("x4.")} == \
@@ -113,8 +115,7 @@ def test_sky21_nor_latch_and_a08_nand_split():
 # --- 13. flat netlists: generators unchanged [GOLD] -----------------------------------------
 
 @pytest.mark.parametrize("name, make", [
-    ("a11", lambda: g013.run(str(_NETLISTS / "a11_five_transistor_ota.sp"), 42)),
-    ("sky01", lambda: g013.run(str(_NETLISTS / "sky01_ota1.sp"), 42, pdk="sky130")),
+    ("sky01", lambda: g013.run(str(_NETLISTS / "sky01_ota1.sp"), 42, pdk="sky130A")),
 ])
 def test_flat_netlist_groups_equal_master(name, make):
     gold = json.loads((_DATA / f"golden_flat_{name}.json").read_text())

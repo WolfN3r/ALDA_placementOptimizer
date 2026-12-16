@@ -17,7 +17,7 @@ import pytest
 
 import pcell
 
-PDK = pcell.load_pdk("sky130")
+PDK = pcell.load_pdk("sky130A")
 NFET, RES = "sky130_fd_pr__nfet_01v8", "sky130_fd_pr__res_high_po_0p69"
 GRID = 0.005
 TOL = 1e-9

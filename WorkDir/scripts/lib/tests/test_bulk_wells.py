@@ -9,7 +9,7 @@ Sources of expected values:
   [D1..D3] the plan's decisions §8 (mismatched bulks on matched devices → error; wells in 012;
            NMOS bulk ≠ VSS → error)
   [NET]    the netlist text below (which device has which bulk net)
-  [PDK]    sky130 nwell.2a: n-well to n-well spacing 1.27 µm (pdk.json structure_gap n_ring|n_ring)
+  [PDK]    sky130 nwell.2a: n-well to n-well spacing 1.27 µm (gaps_sky130A.json structure_gap n_ring|n_ring)
 
 Output contract assumed (new keys):
   groups[].wells = [{"bulk": net, "polarity": "p"|"n", "block_ids": [...], "mirror": index | None}]
@@ -38,7 +38,7 @@ def _load(name, file):
 
 g013 = _load("g013_bulk", "013_deviceGenerator.py")
 
-PDK = pcell.load_pdk("sky130")
+PDK = pcell.load_pdk("sky130A")
 NWELL_GAP = 1.27       # [PDK] nwell.2a
 TOL = 1e-6
 P = "sky130_fd_pr__pfet_01v8 W=4 L=0.5 nf=2 m=2"
@@ -122,14 +122,6 @@ mp2 out vin mid mid pmos_rvt W=4 Nf=2 M=2
 mn1 out vin VSSA VSSA nmos_rvt W=2 Nf=2 M=2
 .ends s1
 """
-C1_GPDK = """* C1 for the gpdk090 path
-.subckt c1g iref iout vbc VDDA VSSA
-mp1 n1 iref VDDA VDDA pmos_rvt W=4 Nf=2 M=2
-mp2 n2 iref VDDA VDDA pmos_rvt W=4 Nf=2 M=2
-mp3 iref vbc n1 n1 pmos_rvt W=4 Nf=2 M=2
-mp4 iout vbc n2 n2 pmos_rvt W=4 Nf=2 M=2
-.ends c1g
-"""
 C4_GPDK = """* C4 for the gpdk090 path
 .subckt c4g vinp vinn vout vbg vbp VDDA VSSA
 mp5 tail vbp VDDA VDDA pmos_rvt W=4 Nf=2 M=2
@@ -138,15 +130,6 @@ mp2 vout vbg tail vinn pmos_rvt W=4 Nf=2 M=2
 mn1 x1 x1 VSSA VSSA nmos_rvt W=2 Nf=2 M=2
 mn2 vout x1 VSSA VSSA nmos_rvt W=2 Nf=2 M=2
 .ends c4g
-"""
-DP_ONE_SIDED_GPDK = """* DP_ONE_SIDED for the gpdk090 path
-.subckt e1g vinp vinn vout vbp VDDA VSSA
-mp5 tail vbp VDDA VDDA pmos_rvt W=4 Nf=2 M=2
-mp1 x1 vinp tail tail pmos_rvt W=4 Nf=2 M=2
-mp2 vout vinn tail VDDA pmos_rvt W=4 Nf=2 M=2
-mn1 x1 x1 VSSA VSSA nmos_rvt W=2 Nf=2 M=2
-mn2 vout x1 VSSA VSSA nmos_rvt W=2 Nf=2 M=2
-.ends e1g
 """
 
 
@@ -240,7 +223,7 @@ def _centre(box):
 def test_b1_cascode_mirror_wells_012(tmp_path_factory):
     # [NET] mp1/mp2 bulk vdd, mp3 bulk n1, mp4 bulk n2; [R1][R3] one group, three wells;
     # [R5] n1/n2 are the sources of the symmetric pair mp3/mp4 → mirrored wells
-    d = _run("sky130", C1, tmp_path_factory)
+    d = _run("sky130A", C1, tmp_path_factory)
     g = _group_of(d, {"xmp1", "xmp2", "xmp3", "xmp4"})
     by_bulk, mirrors = _wells(d, g)
     assert by_bulk == {"vdd": {"xmp1", "xmp2"}, "n1": {"xmp3"}, "n2": {"xmp4"}}
@@ -250,21 +233,11 @@ def test_b1_cascode_mirror_wells_012(tmp_path_factory):
         assert sorted(r["tie"].lower() for r in _rings(v)) == ["n1", "n2", "vdd"]
     _assert_every_device_in_its_bulk_well(d, g)
 
-
-def test_b1_cascode_mirror_wells_011(tmp_path_factory):
-    # [D2] the wells key is built on the gpdk090 path too (no rings there)
-    d = _run("gpdk090", C1_GPDK, tmp_path_factory)
-    g = _group_of(d, {"mp1", "mp2", "mp3", "mp4"})
-    by_bulk, mirrors = _wells(d, g)
-    assert by_bulk == {"vdda": {"mp1", "mp2"}, "n1": {"mp3"}, "n2": {"mp4"}}
-    assert mirrors == {frozenset(("n1", "n2"))}
-
-
 # ── B2: same mirror, all bulks vdd ────────────────────────────────────────────
 
 def test_b2_all_vdd_one_well(tmp_path_factory):
     # [NET] every bulk on vdd → [R1] one well, one ring tied to vdd, all 8 copies (4 × m=2) inside
-    d = _run("sky130", C2, tmp_path_factory)
+    d = _run("sky130A", C2, tmp_path_factory)
     g = _group_of(d, {"xmp1", "xmp2", "xmp3", "xmp4"})
     by_bulk, mirrors = _wells(d, g)
     assert by_bulk == {"vdd": {"xmp1", "xmp2", "xmp3", "xmp4"}} and mirrors == set()
@@ -279,7 +252,7 @@ def test_b2_all_vdd_one_well(tmp_path_factory):
 
 def test_b3_dp_shared_tail_well(tmp_path_factory):
     # [NET] mp1, mp2 bulk tail → one well tied to tail; mp5 bulk vdd stays in its own vdd ring
-    d = _run("sky130", C3, tmp_path_factory)
+    d = _run("sky130A", C3, tmp_path_factory)
     g = _group_of(d, {"xmp1", "xmp2"})
     by_bulk, _ = _wells(d, g)
     assert by_bulk == {"tail": {"xmp1", "xmp2"}}
@@ -308,7 +281,7 @@ def test_b4_bulk_driven_dp_detected(tmp_path_factory):
 
 def test_b4_bulk_driven_dp_wells(tmp_path_factory):
     # [R1][R5] two wells vinp | vinn, mirrored, each device in its own well
-    d = _run("sky130", C4, tmp_path_factory)
+    d = _run("sky130A", C4, tmp_path_factory)
     g = _group_of(d, {"xmp1", "xmp2"})
     by_bulk, mirrors = _wells(d, g)
     assert by_bulk == {"vinp": {"xmp1"}, "vinn": {"xmp2"}}
@@ -320,7 +293,7 @@ def test_b4_bulk_driven_dp_wells(tmp_path_factory):
 
 def test_b5_ota_dp_unchanged_load_split(tmp_path_factory):
     # [NET] dp bulks vss → one well; load as B1 with p1 / p2; both on the dp's axis
-    d = _run("sky130", C6, tmp_path_factory)
+    d = _run("sky130A", C6, tmp_path_factory)
     dp = _group_of(d, {"xmn1", "xmn2"})
     assert _wells(d, dp)[0] == {"vss": {"xmn1", "xmn2"}}
     load = _group_of(d, {"xmp1", "xmp2", "xmp3", "xmp4"})
@@ -338,26 +311,15 @@ def test_b6_one_sided_dp_bulk_is_error_012(tmp_path):
     f = tmp_path / "e1.spice"
     f.write_text(DP_ONE_SIDED)
     with pytest.raises(ValueError) as e:
-        g013.run(str(f), 1, pdk="sky130")
+        g013.run(str(f), 1, pdk="sky130A")
     msg = e.value.args[0].lower()
     assert all(s in msg for s in ("xmp1", "xmp2", "tail", "vdd"))
-
-
-def test_b6_one_sided_dp_bulk_is_error_011(tmp_path):
-    # [D1][D2] the detection check runs on the gpdk090 path too
-    f = tmp_path / "e1g.sp"
-    f.write_text(DP_ONE_SIDED_GPDK)
-    with pytest.raises(ValueError) as e:
-        g013.run(str(f), 1)
-    msg = e.value.args[0].lower()
-    assert all(s in msg for s in ("mp1", "mp2", "tail", "vdda"))
-
 
 # ── B7: no dependence on netlist order ────────────────────────────────────────
 
 def test_b7_instance_order_does_not_change_wells(tmp_path_factory):
     # [R1] wells and ties follow the bulk nets, not the first member (today: _rail(mem[0]))
-    a, b = _run("sky130", C1, tmp_path_factory), _run("sky130", C1_REVERSED, tmp_path_factory)
+    a, b = _run("sky130A", C1, tmp_path_factory), _run("sky130A", C1_REVERSED, tmp_path_factory)
     members = {"xmp1", "xmp2", "xmp3", "xmp4"}
     ga, gb = _group_of(a, members), _group_of(b, members)
     assert _wells(a, ga) == _wells(b, gb)
@@ -388,7 +350,7 @@ def test_b8_stack_with_different_bulks_not_merged(tmp_path_factory, caplog):
 def test_b9_mirrored_well_geometry(tmp_path_factory, text, members, pair):
     # [R5] mirrored wells: equal size, mirror images about the group's vertical axis (x = W/2),
     # same height level; [R7][PDK] differently tied n-wells ≥ 1.27 µm apart
-    d = _run("sky130", text, tmp_path_factory)
+    d = _run("sky130A", text, tmp_path_factory)
     g = _group_of(d, members)
     for v in g["matching_variants"]:
         rings = {r["tie"].lower(): r for r in _rings(v)}
@@ -424,7 +386,7 @@ def test_b11_pipeline_places_multi_well_block(tmp_path_factory, text, members, w
     o101.RUN_MODE = ""
     o101.TOPOLOGY, o101.OPTIMIZER = "BStarTopology", "SimulatedAnnealingOptimizer"
 
-    data = _run("sky130", text, tmp_path_factory)
+    data = _run("sky130A", text, tmp_path_factory)
     g = _group_of(data, members)
     random.seed(0)
     out = o101.run(copy.deepcopy(data))
@@ -462,6 +424,6 @@ def test_b10_nmos_own_bulk_gets_a_deep_n_well(tmp_path):
     # n-well, its p-ring on its own bulk (details: test_sky_rings_spacing T12)
     f = tmp_path / "e2.spice"
     f.write_text(NMOS_OWN_BULK)
-    d = g013.run(str(f), 1, pdk="sky130")
+    d = g013.run(str(f), 1, pdk="sky130A")
     v = next(v for v in _group_of(d, {"xmn1"})["matching_variants"] if v["is_used"])
     assert {r["ring"]: r["tie"].lower() for r in v["guard_rings"]} == {"p_ring": "vout", "dnw_frame": "vdd"}

@@ -79,7 +79,7 @@ def test_g6_pin_slots_from_pdk_tracks(monkeypatch):
     monkeypatch.setattr(pdk_fallback, "fallbacks", [])
     placed = {"0": {"main_bbox": {"x_min": 0.0, "y_min": 0.0, "x_max": 2.0, "y_max": 1.0},
                     "pins": {"P1": {"x": 0.0, "y": 0.5}}}}
-    blocks = {"0": {"spacing_key": "sky130:n_ring"}}
+    blocks = {"0": {"spacing_key": "sky130A:n_ring"}}
     out = pin_optimizer.optimize_pin_positions(placed, [], blocks)
     r = out["0"]["pins"]["P1"]
     assert round((r["y_min"] + r["y_max"]) / 2, 6) in (0.14, 0.42, 0.70)    # [SKY] [PIN] hand calc

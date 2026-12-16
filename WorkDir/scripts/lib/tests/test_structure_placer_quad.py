@@ -16,7 +16,7 @@ import pytest
 import pcell
 import structure_placer as sp
 
-PDK = pcell.load_pdk("sky130")
+PDK = pcell.load_pdk("sky130A")
 NFET = "sky130_fd_pr__nfet_01v8"
 AR = (0.25, 4.0)
 

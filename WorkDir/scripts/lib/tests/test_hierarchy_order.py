@@ -33,7 +33,7 @@ g021 = _load("g021", "021_hierarchyOrder.py")
 
 
 def _sky(path) -> dict:
-    return g021.run(g013.run(str(path), 42, pdk="sky130"))
+    return g021.run(g013.run(str(path), 42, pdk="sky130A"))
 
 
 @pytest.fixture(scope="module")
@@ -108,7 +108,7 @@ def test_own_blocks_sky22(sky22):
 
 
 def test_own_blocks_a08(a08):
-    assert _own(a08, "nand_1") == {"xi1.xi2.xi0.m1", "xi1.xi2.xi0.m3", "xi1.xi2.xi0.m4"}
+    assert _own(a08, "nand_1") == {"xi1.xi2.xi0.xm1", "xi1.xi2.xi0.xm3", "xi1.xi2.xi0.xm4"}
     assert _own(a08, "nand") == set()
     assert _own(a08, "comparator1") == set()
 

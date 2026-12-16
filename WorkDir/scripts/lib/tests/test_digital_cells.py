@@ -3,7 +3,8 @@ Digital gates (inv, nand2, nor2, tg) as stacked rows: structure_placer.digital_v
 012 grouping and the device count through placement. Approved 2026-11-06.
 
 Sources of expected values:
-  [PDK]  WorkDir/pdk/sky130/pdk.json: nfet footprint w = 0.35 + 0.5 nf + nf*l, h = 0.75 + w,
+  [PDK]  sky130A pCells, numbers from the former WorkDir/pdk/sky130/pdk.json: nfet footprint
+         w = 0.35 + 0.5 nf + nf*l, h = 0.75 + w,
          ring clearance l/r 0.145, bottom 0.07, top 0.135, x_routed 0.02; pfet footprint
          w = 0.71 + 0.5 nf + nf*l, h = 1.11 + w, clearance l/r -0.035, bottom -0.11, top -0.09,
          x_routed -0.34; ring bbox = opening + 2*grw + 0.25, grw 0.23, opening corner at
@@ -32,7 +33,7 @@ from hierarchy_builder import COMPOSITE_ID_BASE
 
 _SCRIPTS = Path(__file__).resolve().parents[2]
 _NETLISTS = _SCRIPTS.parent / "#Netlists"
-PDK = pcell.load_pdk("sky130")
+PDK = pcell.load_pdk("sky130A")
 NFET, PFET = "sky130_fd_pr__nfet_01v8", "sky130_fd_pr__pfet_01v8"
 TOL = 1e-6
 # Approved 2026-12-07: pdk.json from the KLayout decks only; nfet top ring clearance 0.09, not 0.135 (magic)
@@ -116,7 +117,7 @@ def test_every_netlist_device_placed_exactly_once(name):
     o101.TOPOLOGY, o101.OPTIMIZER = "SequencePairTopology", "SimulatedAnnealingOptimizer"
 
     netlist = _NETLISTS / f"{name}.sp"
-    data = g013.run(str(netlist), 1, pdk="sky130", sym_mode="balanced")
+    data = g013.run(str(netlist), 1, pdk="sky130A", sym_mode="balanced")
     valid = [b["block_id"] for b in data["blocks"] if "error" not in b]
     assert len(valid) + len(data.get("netlist_dummies", [])) == _netlist_devices(netlist)
 

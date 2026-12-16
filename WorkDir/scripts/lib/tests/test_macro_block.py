@@ -3,7 +3,7 @@ lib/hier_placer: a placed child subckt as one macro block (plan hierarchical_pla
 
 Sources of expected values:
   [HAND] hand calculation, child = A 4 x 2 at (0, 0), B 3 x 5 at (6, 1) (lower-left corners).
-  [PDK]  pdk/sky130/pdk.json block_gap: p_ring|p_ring 0.38, p_ring|n_ring 0.30,
+  [PDK]  pdk/sky130A/gaps_sky130A.json block_gap: p_ring|p_ring 0.38, p_ring|n_ring 0.30,
          n_ring|n_ring 1.27 (@n_ring|var), p_ring|cap 1.14, n_ring|cap 1.14 (@p_ring|cap).
   [LEF]  LEF/DEF orientations (plan Q5): MX flips about the x-axis (y -> H - y),
          MY about the y-axis (x -> W - x), R180 = both.
@@ -42,25 +42,25 @@ def test_macro_box_is_shifted_to_the_origin():
 # --- 15. spacing = worst case over the members [PDK] ---------------------------------------
 
 @pytest.mark.parametrize("other, gap", [
-    ("sky130:p_ring", 0.38),
-    ("sky130:n_ring", 1.27),
-    ("sky130:cap", 1.14),
+    ("sky130A:p_ring", 0.38),
+    ("sky130A:n_ring", 1.27),
+    ("sky130A:cap", 1.14),
 ])
 def test_macro_spacing_worst_case(other, gap):
-    macro = {"spacing_key": hier_placer.macro_spacing_key(["sky130:p_ring", "sky130:n_ring"])}
+    macro = {"spacing_key": hier_placer.macro_spacing_key(["sky130A:p_ring", "sky130A:n_ring"])}
     s = compute_block_spacing(macro, {"spacing_key": other})
     assert s.x_spacing == pytest.approx(gap) and s.y_spacing == pytest.approx(gap)
 
 
 def test_macro_to_macro_spacing_worst_case():
-    a = {"spacing_key": hier_placer.macro_spacing_key(["sky130:p_ring", "sky130:n_ring"])}
-    b = {"spacing_key": hier_placer.macro_spacing_key(["sky130:p_ring", "sky130:cap"])}
+    a = {"spacing_key": hier_placer.macro_spacing_key(["sky130A:p_ring", "sky130A:n_ring"])}
+    b = {"spacing_key": hier_placer.macro_spacing_key(["sky130A:p_ring", "sky130A:cap"])}
     assert compute_block_spacing(a, b).x_spacing == pytest.approx(1.14)
 
 
 def test_nested_macro_keys_are_flattened():
-    inner = hier_placer.macro_spacing_key(["sky130:p_ring", "sky130:n_ring"])
-    assert hier_placer.macro_spacing_key([inner, "sky130:p_ring"]) == inner
+    inner = hier_placer.macro_spacing_key(["sky130A:p_ring", "sky130A:n_ring"])
+    assert hier_placer.macro_spacing_key([inner, "sky130A:p_ring"]) == inner
 
 
 # --- 16. port pins under each orientation [HAND], [LEF] -------------------------------------

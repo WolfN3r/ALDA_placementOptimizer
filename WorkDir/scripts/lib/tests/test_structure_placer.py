@@ -26,7 +26,7 @@ import structure_placer as sp
 
 _SCRIPTS = Path(__file__).resolve().parents[2]
 _DATA = Path(__file__).resolve().parent / "data"
-PDK = pcell.load_pdk("sky130")
+PDK = pcell.load_pdk("sky130A")
 NFET, PFET = "sky130_fd_pr__nfet_01v8", "sky130_fd_pr__pfet_01v8"
 RES = "sky130_fd_pr__res_xhigh_po_0p35"
 AR = (0.25, 4.0)
@@ -205,7 +205,7 @@ def _run_miller():
     spec = importlib.util.spec_from_file_location("g013", _SCRIPTS / "013_deviceGenerator.py")
     g013 = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(g013)
-    return g013.run(str(_DATA / "miller_ota_sized.spice"), 1, pdk="sky130")
+    return g013.run(str(_DATA / "miller_ota_sized.spice"), 1, pdk="sky130A")
 
 
 def test_s10_netlist_dummies_removed():

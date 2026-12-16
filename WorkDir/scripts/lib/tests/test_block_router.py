@@ -37,7 +37,7 @@ import block_router as br
 import pcell
 import structure_placer as sp
 
-PDK = pcell.load_pdk("sky130")
+PDK = pcell.load_pdk("sky130A")
 NFET, RES = "sky130_fd_pr__nfet_01v8", "sky130_fd_pr__res_high_po_0p69"
 AR = (0.25, 4.0)
 GRID = 0.005
@@ -691,7 +691,7 @@ def test_r4_sky01_routed_blocks_same_net_spacing():
     spec = importlib.util.spec_from_file_location("g013_r4", scripts / "013_deviceGenerator.py")
     g013 = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(g013)
-    out = g013.run(str(scripts.parent / "#Netlists" / "sky01_ota1.sp"), 7, pdk="sky130")
+    out = g013.run(str(scripts.parent / "#Netlists" / "sky01_ota1.sp"), 7, pdk="sky130A")
 
     def routed(o):
         if isinstance(o, dict):

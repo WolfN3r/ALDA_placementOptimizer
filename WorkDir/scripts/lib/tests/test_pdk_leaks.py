@@ -56,7 +56,7 @@ g013 = _load("013_deviceGenerator.py", "g013_leaks")
 def _generate_sky130(netlist: Path) -> dict:
     """The only place that names the generator: single_pass_device_generation.md Phase 4
     changes this function (file + call) and nothing else in this test."""
-    return g013.run(str(netlist), 1, pdk="sky130")
+    return g013.run(str(netlist), 1, pdk="sky130A")
 
 
 g021 = _load("021_hierarchyOrder.py", "g021_leaks")
@@ -141,7 +141,7 @@ def test_out_no_gpdk090_values_in_groups_and_blocks(netlist):
         if any("slots" not in v for v in g.get("matching_variants", [])):
             bad.append(f"group {g['group_id']} ({g.get('topology_type')}): variant without slots")
     for b in data["blocks"]:
-        if "error" not in b and not str(b.get("spacing_key", "")).startswith("sky130:"):
+        if "error" not in b and not str(b.get("spacing_key", "")).startswith("sky130A:"):
             bad.append(f"block {b['block_id']} ({b.get('device_type')}): spacing_key {b.get('spacing_key')!r}")
     assert not bad, "\n".join(bad)
 

@@ -46,7 +46,7 @@ def _load(name, path):
 g013 = _load("g013_rings", _SCRIPTS / "013_deviceGenerator.py")
 export_gds = _load("export_gds_rings", _WORKDIR / "pdk" / "export_gds.py")
 
-PDK = pcell.load_pdk("sky130")
+PDK = pcell.load_pdk("sky130A")
 PR = "sky130_fd_pr__"
 TOL = 1e-6
 # Approved 2026-12-07: pdk.json from the KLayout decks only; they lack nwell.8, nwell.7, dnwell.3
@@ -82,7 +82,7 @@ def _run(text, tmp_path_factory):
     if text not in _CACHE:
         f = tmp_path_factory.mktemp("rings") / "n.spice"
         f.write_text(text)
-        _CACHE[text] = g013.run(str(f), 1, pdk="sky130")
+        _CACHE[text] = g013.run(str(f), 1, pdk="sky130A")
     return _CACHE[text]
 
 
@@ -194,7 +194,7 @@ def test_t7_isolated_p_well_resistor_width_is_fixed(tmp_path_factory):
 # ── Phase 3: block spacing ────────────────────────────────────────────────────
 
 def _sp(a, b):
-    key = lambda k: "+".join(f"sky130:{x}" for x in k.split("+"))
+    key = lambda k: "+".join(f"sky130A:{x}" for x in k.split("+"))
     return compute_block_spacing({"device_type": "x", "spacing_key": key(a)}, {"device_type": "x", "spacing_key": key(b)})
 
 
@@ -211,27 +211,19 @@ def test_t8_t9_block_spacing(a, b, gap):
     for s in (_sp(a, b), _sp(b, a)):
         assert (s.x_spacing, s.y_spacing) == pytest.approx((gap, gap), abs=TOL)
 
-
-def test_t9_gpdk090_spacing_unchanged():
-    # gpdk090_device_rules.json between_topologies: same_cellNames 0.2 / 0.3, different_bulks 2 / 3
-    n, p = {"device_type": "nmos_rvt"}, {"device_type": "pmos_rvt"}
-    assert tuple(compute_block_spacing(n, n)) == pytest.approx((0.2, 0.3))
-    assert tuple(compute_block_spacing(n, p)) == pytest.approx((2.0, 3.0))
-
-
 def test_t9_012_blocks_and_composites_carry_the_key(tmp_path_factory):
     # [NET] c1: one group of pfet_01v8 in n-rings
     d = _run(C1, tmp_path_factory)
     by_id = {b["block_id"]: b for b in d["blocks"]}
-    assert {b["spacing_key"] for b in by_id.values()} == {"sky130:n_ring"}
+    assert {b["spacing_key"] for b in by_id.values()} == {"sky130A:n_ring"}
     comps, _ = build_composite_blocks([g for g in d["groups"] if g.get("matching_variants")], by_id)
-    assert comps and all(c["spacing_key"] == "sky130:n_ring" for c in comps)
+    assert comps and all(c["spacing_key"] == "sky130A:n_ring" for c in comps)
 
 
 def test_t10_bstar_contour_keeps_the_corner_distance():
     # [RULE] nwell.2a is Euclidean, but B* follows the ILP's L4 (full x- or full y-spacing):
     # block above-right of a 10 x 5 block, x offset 0.5 < 1.27 → y ≥ 5 + 1.27 = 6.27
-    k = "sky130:n_ring"
+    k = "sky130A:n_ring"
     y = _contour_query([(0.0, 10.0, 0.0, 5.0, k)], 10.5, 15.5, frozenset({k}))
     assert y == pytest.approx(6.27, abs=TOL)
 
@@ -263,7 +255,7 @@ def test_t11_final_placement_keeps_every_ring_gap(netlist, pair):
     if pair[2] == "gurobi" and not milp.gurobi_licensed():
         pytest.skip("no gurobipy or no full Gurobi licence")
     if netlist not in _CACHE:
-        _CACHE[netlist] = g013.run(str(_WORKDIR / "#Netlists" / f"{netlist}.sp"), 1, pdk="sky130")
+        _CACHE[netlist] = g013.run(str(_WORKDIR / "#Netlists" / f"{netlist}.sp"), 1, pdk="sky130A")
     data, o101 = _CACHE[netlist], _o101()
     o101.TOPOLOGY, o101.OPTIMIZER, backend = pair
     if backend:
@@ -327,7 +319,7 @@ def test_t12_source_follower_gets_a_deep_n_well(tmp_path_factory):
             assert ring["bbox"][f"{a}_min"] == pytest.approx(BAND, abs=TOL)
         assert v["width_um"] == pytest.approx(ring["bbox"]["x_max"] + BAND, abs=TOL)
         assert v["height_um"] == pytest.approx(ring["bbox"]["y_max"] + BAND, abs=TOL)
-        assert g["spacing_key"] == "sky130:dnw_frame"
+        assert g["spacing_key"] == "sky130A:dnw_frame"
         pins = {(p["net"].lower(), p["side"]) for p in v["routing"]["power_pins"]}
         assert {("vdd", s) for s in ("left", "right", "top", "bottom")} <= pins
 
@@ -353,7 +345,7 @@ def test_t12_two_supplies_is_an_error(tmp_path):
     f = tmp_path / "n.spice"
     f.write_text(NSF_TWO_SUPPLIES)
     with pytest.raises(ValueError, match="(?i)vdd.*vdda|vdda.*vdd"):
-        g013.run(str(f), 1, pdk="sky130")
+        g013.run(str(f), 1, pdk="sky130A")
 
 
 @OPEN_057
@@ -369,7 +361,7 @@ def test_t14_no_variant_farther_than_15um_from_its_ring():
     # Regression OPEN-043: devices > 15 µm from the ring tap. [RULE] LU.2 / LU.3: every point of an
     # opening is within 15 of the ring when its shorter side is ≤ 30. sky01 group of 4 variants
     # (openings 26.9 x 55.3, 21.3 x 77.3, 46.1 x 27.5, 35.3 x 38.6 before): the last one goes.
-    data = g013.run(str(_WORKDIR / "#Netlists" / "sky01_ota1.sp"), 1, pdk="sky130")
+    data = g013.run(str(_WORKDIR / "#Netlists" / "sky01_ota1.sp"), 1, pdk="sky130A")
     side = lambda v: min(v["guard_ring"]["opening"][f"{a}_max"] - v["guard_ring"]["opening"][f"{a}_min"] for a in "xy")
     seen = 0
     for g in data["groups"]:

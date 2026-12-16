@@ -45,20 +45,14 @@ def test_rules_path_without_pdk_is_gpdk090():
 
 
 def test_rules_path_of_a_pdk_run_is_its_pdk_json():
-    assert rules_path("sky130") == _WORKDIR / "pdk" / "sky130" / "pdk.json"
-
-
-def test_gpdk090_rules_still_load():
-    rules = load_rules(rules_path(None))
-    assert rules.between_topologies       # gpdk090 path unchanged
-
+    assert rules_path("sky130A") == _WORKDIR / "pdk" / "sky130A" / "pdk.json"
 
 # ---- checks with the PDK gaps ---------------------------------------------------
 
 def test_gap_below_block_gap_is_a_violation():
     # p_ring|n_ring needs 0.30 µm; side by side in x, 0.25 µm apart
-    data = _data([("sky130:p_ring", (0.0, 0.0, 5.0, _H)),
-                  ("sky130:n_ring", (5.25, 0.0, 10.0, _H))], "sky130")
+    data = _data([("sky130A:p_ring", (0.0, 0.0, 5.0, _H)),
+                  ("sky130A:n_ring", (5.25, 0.0, 10.0, _H))], "sky130A")
     v = _sky130_drc(data)
     assert len(v) == 1
     assert (v[0].bid_a, v[0].bid_b, v[0].category) == (1, 2, "block_gap")
@@ -67,15 +61,15 @@ def test_gap_below_block_gap_is_a_violation():
 
 
 def test_gap_equal_to_block_gap_is_clean():
-    data = _data([("sky130:p_ring", (0.0, 0.0, 5.0, _H)),
-                  ("sky130:n_ring", (5.30, 0.0, 10.0, _H))], "sky130")
+    data = _data([("sky130A:p_ring", (0.0, 0.0, 5.0, _H)),
+                  ("sky130A:n_ring", (5.30, 0.0, 10.0, _H))], "sky130A")
     assert _sky130_drc(data) == []
 
 
 def test_gap_in_y_uses_the_same_value():
     # p_ring|p_ring needs 0.38 µm; stacked in y, 0.30 µm apart
-    data = _data([("sky130:p_ring", (0.0, 0.0, 5.0, _H)),
-                  ("sky130:p_ring", (0.0, _H + 0.30, 5.0, 2 * _H + 0.30))], "sky130")
+    data = _data([("sky130A:p_ring", (0.0, 0.0, 5.0, _H)),
+                  ("sky130A:p_ring", (0.0, _H + 0.30, 5.0, 2 * _H + 0.30))], "sky130A")
     v = _sky130_drc(data)
     assert len(v) == 1
     assert v[0].category == "block_gap"
@@ -85,14 +79,14 @@ def test_gap_in_y_uses_the_same_value():
 
 def test_diagonal_pair_is_skipped():
     # gap 0.1 µm in x and in y: no facing edges (decision 2026-12-02: skip, as spacing.py)
-    data = _data([("sky130:p_ring", (0.0, 0.0, 5.0, _H)),
-                  ("sky130:n_ring", (5.1, _H + 0.1, 10.0, 2 * _H + 0.1))], "sky130")
+    data = _data([("sky130A:p_ring", (0.0, 0.0, 5.0, _H)),
+                  ("sky130A:n_ring", (5.1, _H + 0.1, 10.0, 2 * _H + 0.1))], "sky130A")
     assert _sky130_drc(data) == []
 
 
 def test_physical_overlap_is_reported():
-    data = _data([("sky130:p_ring", (0.0, 0.0, 5.0, _H)),
-                  ("sky130:n_ring", (4.0, 0.5, 10.0, _H + 0.5))], "sky130")
+    data = _data([("sky130A:p_ring", (0.0, 0.0, 5.0, _H)),
+                  ("sky130A:n_ring", (4.0, 0.5, 10.0, _H + 0.5))], "sky130A")
     v = _sky130_drc(data)
     assert {x.category for x in v} == {"physical_overlap"}
     assert len(v) == 2

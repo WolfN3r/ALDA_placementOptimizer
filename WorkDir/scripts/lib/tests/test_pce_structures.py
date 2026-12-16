@@ -4,7 +4,6 @@ approved 2026-12-15; G6 = the existing suite: pdk.json PDKs unchanged). Written 
 implementation.
 
 Expected values:
-  G1 sky130A routing / tracks / layout_policy = today's WorkDir/pdk/sky130/pdk.json (characterized).
   G2 gf180mcuD by hand from the KLayout deck (rule_decks/metal*.rb, via*.rb): Metal1..Metal5 34/36/42/
      46/81 (gf180mcuD.layermap, pins on drawing, labels purpose 10, blockage "blk" 5); M1.1 0.23 /
      M1.2a 0.23, M2..M4 0.28 / 0.28, MT.1 0.44 / MT.2a 0.46; Via1 35, Via2 38, V1.1 = V2.1 0.26,
@@ -15,7 +14,7 @@ Expected values:
      0.36, centred on each finger (fingers 0.44..0.72 and 1.24..1.52 for l 0.28, ld 0.44:
      test_pdk_cells hand values); the metal1 pad is the gate pin; with the scanned dy the device breaks
      no rule its bare pCell does not (pins named by the conductor, metal1); one grid step (0.005) closer it does.
-  G4 channel-layer insets: sky130 nfet as sky130 pdk.json's fit (inset_bottom 0, inset_top 0.02);
+  G4 channel-layer insets: sky130 nfet as the fit of the former sky130 pdk.json (inset_bottom 0, inset_top 0.02);
      gf180 nfet bottom: Nplus -0.23, poly -0.22 (test_pdk_cells hand values) -> 0.01.
   G5 013 on gf01, gf02, sky01, sky12 and sky17 (NMOS bulk off ground: deep n-well frame): every MOS
      group and every sensitive single has variants; nothing else is reported unbuilt.
@@ -57,14 +56,6 @@ gen013 = _load("gen013_pce_g", _WORKDIR / "scripts" / "013_deviceGenerator.py")
 
 
 # --- G1 / G2 routing data -----------------------------------------------------------------------
-
-def test_g1_sky130_routing_as_pdk_json():
-    old, new = pcell.load_pdk("sky130"), pcell.load_pdk("sky130A")
-    assert new["routing"] == old["routing"]
-    assert new["layout_policy"] == old["layout_policy"]
-    keys = ("layer", "width", "space", "pitch")
-    assert {k: new["tracks"][k] for k in keys} == {k: old["tracks"][k] for k in keys}
-
 
 def test_g2_gf180_routing_by_hand():
     m = pcell.load_pdk("gf180mcuD")

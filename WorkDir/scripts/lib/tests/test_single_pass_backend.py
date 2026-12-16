@@ -2,7 +2,7 @@
 The pdk.json back end [D] of the new generator 013_deviceGenerator.py builds every group
 (plan single_pass_device_generation.md, Phase 2; decision D3). Proposed 2026-12-02, for approval.
 
-  [GOLD]  013 (pdk="sky130") equals the 012 golden files: test_single_pass_golden.py [GOLD]
+  [GOLD]  013 (pdk="sky130A") equals the 012 golden files: test_single_pass_golden.py [GOLD]
           with the generator swapped in (same contract, same masks).
   [PAIR]  the 11 sky03 / sky22 passive pairs: the four checks of test_single_pass_golden.py
           [PAIR] on 013's output.
@@ -41,7 +41,7 @@ _cache: dict = {}
 
 def _run(name: str, sym_mode: str = "balanced") -> dict:
     if (name, sym_mode) not in _cache:
-        _cache[name, sym_mode] = g013.run(str(_NETLISTS / f"{name}.sp"), 42, pdk="sky130", sym_mode=sym_mode)
+        _cache[name, sym_mode] = g013.run(str(_NETLISTS / f"{name}.sp"), 42, pdk="sky130A", sym_mode=sym_mode)
     return _cache[name, sym_mode]
 
 
@@ -120,11 +120,11 @@ def rdp(tmp_path):
 
 def test_d3_unbuildable_group_stops(rdp):
     with pytest.raises(ValueError, match=r"(?s)paired_symmetric.*xr1.*xr2"):
-        g013.run(rdp, 1, pdk="sky130")
+        g013.run(rdp, 1, pdk="sky130A")
 
 
 def test_d3_drop_unknown(rdp):
-    data = g013.run(rdp, 1, pdk="sky130", drop_unknown=True)
+    data = g013.run(rdp, 1, pdk="sky130A", drop_unknown=True)
     assert sorted(d["inst"] for d in data["dropped_devices"]) == ["xr1", "xr2"]
     dropped = {b["block_id"] for b in data["blocks"] if b["inst"] in ("xr1", "xr2")}
     assert all("error" in b for b in data["blocks"] if b["block_id"] in dropped)

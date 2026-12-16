@@ -9,8 +9,6 @@ Expected values (hand, from the rules):
     dnwell over the tap d, nwell over the tap on both sides t: d + 0.23 + t = 1.03, t − d = 0.4
     -> d 0.2, t 0.6. hole = 0.13 − 0.125 = 0.005; margin (hole edge to frame edge) = t + grw + t
     = 1.43; inset (frame edge to tap opening) = 0.6 + 0.23 = 0.83; wall 0.85.
-    Today's frame (WorkDir/pdk/sky130/pdk.json dnw_frame): tap_to_well 0.13, wall 0.85,
-    tap_inside 0.6, fills nwell 0.6 (holes), dnwell 0.2 — the same numbers.
   gf180mcuD: pce_tech DF.5 LVPWELL over PCOMP 0.12 LV / 0.16 MV, DF.7 NCOMP in DNWELL to LVPWELL
     0.43 / 0.6, DF.4b DNWELL over NCOMP 0.62 / 0.66, DF.18 DNWELL to PCOMP outside 2.5; deck only:
     LPW.3 DNWELL over LVPWELL 2.5 (lvpwell.rb), LPW.2a LVPWELL to LVPWELL in DNWELL 1.4 / 1.7,
@@ -38,7 +36,6 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import pcell                 # noqa: E402
 import pdk_cells             # noqa: E402
 import pdk_gaps              # noqa: E402
 import pdk_model             # noqa: E402
@@ -176,16 +173,6 @@ def _part(w=3.0, h=2.0):
             "guard_ring": {"ring": "p_ring", "tie": "VB", "grw": 0.23, "in_w": 2.0, "in_l": 1.0,
                            "opening": {"x_min": 0.5, "y_min": 0.5, "x_max": 2.5, "y_max": 1.5}}}
 
-
-def test_e6_compose_wells_old_frame_unchanged():
-    """Old pdk.json frame: hole 0.005, band 2*0.6 + 0.23 = 1.43, margin 1.435, gap 0.85 + 0.01."""
-    pdk = pcell.load_pdk("sky130")
-    v = structure_placer.compose_wells(pdk, [_part(), _part()], [[0, 1]], ("dnw_frame", "VDD"))
-    assert [p["x"] for p in v["parts"]] == pytest.approx([1.435, 1.435 + 3.0 + 0.86])
-    assert v["width_um"] == pytest.approx(2 * 3.0 + 0.86 + 2 * 1.435)
-    assert v["guard_rings"][-1]["opening"]["x_min"] == pytest.approx(0.83)
-
-
 @pytest.mark.parametrize("pdk,kind,margin,gap,inset", [
     ("sky130A", "dnw_frame", 1.435, 0.86, 0.83),
     ("gf180mcuD", "dnw_frame", 5.48, 1.32, 4.0)])
@@ -212,15 +199,3 @@ def test_e7_export_draws_frame():
     assert float(inst.property("grw")) == pytest.approx(0.23)
     nwell = pya.Region(cell.begin_shapes_rec(ly.layer(64, 20))).merged()
     assert _same(nwell, _grow((0.0, 0.0, 4.0, 3.0), 0.83) - _box(0.6, 0.6, 3.4, 2.4))
-
-
-# --- E8 frame gaps against today's pdk.json -------------------------------------------------------
-
-@pytest.mark.parametrize("sec", ["structure_gap", "block_gap"])
-def test_e8_sky130_frame_gaps_as_today(sec):
-    new, old = pdk_model.load("sky130A")[sec], pcell.load_pdk("sky130")[sec]
-    old_by = {frozenset(k.split("|")): v["min"] for k, v in old.items() if "dnw_frame" in k}
-    new_by = {frozenset(k.split("|")): v["min"] for k, v in new.items() if "dnw_frame" in k}
-    both = set(old_by) & set(new_by)
-    assert both
-    assert {"|".join(sorted(k)): new_by[k] for k in both} == pytest.approx({"|".join(sorted(k)): old_by[k] for k in both})
