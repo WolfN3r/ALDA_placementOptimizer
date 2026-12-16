@@ -45,7 +45,7 @@ P = "sky130_fd_pr__pfet_01v8 W=4 L=0.5 nf=2 m=2"
 N = "sky130_fd_pr__nfet_01v8 W=4 L=0.5 nf=2 m=2"
 
 
-# ── netlists (sky130 for 012; gpdk090 copies for 011 where the case is checked there) ─────
+# ── netlists ─────────────────────────────────────────────────────────────────────────────
 
 C1 = f"""* cascode current mirror, cascode bulks on their own sources (n1, n2)
 .subckt c1 iref iout vbc vdd vss
@@ -115,21 +115,12 @@ XMn1 vdd vin vout vout {N}
 XMn2 vout vbn vss vss {N}
 .ends e2
 """
-STACK_GPDK = """* long-L series stack (same gate), lower device bulk on its own source
+STACK = f"""* long-L series stack (same gate), lower device bulk on its own source
 .subckt s1 vin out VDDA VSSA
-mp1 mid vin VDDA VDDA pmos_rvt W=4 Nf=2 M=2
-mp2 out vin mid mid pmos_rvt W=4 Nf=2 M=2
-mn1 out vin VSSA VSSA nmos_rvt W=2 Nf=2 M=2
+XMp1 mid vin VDDA VDDA {P}
+XMp2 out vin mid mid {P}
+XMn1 out vin VSSA VSSA {N}
 .ends s1
-"""
-C4_GPDK = """* C4 for the gpdk090 path
-.subckt c4g vinp vinn vout vbg vbp VDDA VSSA
-mp5 tail vbp VDDA VDDA pmos_rvt W=4 Nf=2 M=2
-mp1 x1 vbg tail vinp pmos_rvt W=4 Nf=2 M=2
-mp2 vout vbg tail vinn pmos_rvt W=4 Nf=2 M=2
-mn1 x1 x1 VSSA VSSA nmos_rvt W=2 Nf=2 M=2
-mn2 vout x1 VSSA VSSA nmos_rvt W=2 Nf=2 M=2
-.ends c4g
 """
 
 
@@ -142,7 +133,7 @@ def _run(pdk, text, tmp_path_factory):
     """013 run on an inline netlist; cached per (pdk, netlist)."""
     key = (pdk, text)
     if key not in _CACHE:
-        f = tmp_path_factory.mktemp("bulk") / ("n.sp" if pdk == "gpdk090" else "n.spice")
+        f = tmp_path_factory.mktemp("bulk") / "n.spice"
         f.write_text(text)
         _CACHE[key] = g013.run(str(f), 1, pdk=pdk)
     return _CACHE[key]
@@ -267,16 +258,16 @@ def test_b3_dp_shared_tail_well(tmp_path_factory):
 
 def test_b4_bulk_driven_dp_detected(tmp_path_factory):
     # [NET] same gate vbg, same source tail, bulks vinp / vinn → a bulk-driven dp; the input
-    # nets are a symmetric net pair and mp1/mp2 a symmetric device pair
-    d = _run("gpdk090", C4_GPDK, tmp_path_factory)
+    # nets are a symmetric net pair and xmp1/xmp2 a symmetric device pair
+    d = _run("sky130A", C4, tmp_path_factory)
     sc, name = d["symmetry_constraints"], _names(d)
     bulk_dp = [bb for bb in sc["building_blocks"] if bb["type"] == "dp" and bb.get("bulk_driven")]
     assert len(bulk_dp) == 1
     members = {name[b] for b in bulk_dp[0]["devices"]}     # building_blocks list block ids (fixed 2026-11-19, user OK)
-    assert members == {"mp1", "mp2"}
+    assert members == {"xmp1", "xmp2"}
     assert {frozenset((p["net_a"].lower(), p["net_b"].lower())) for p in sc["symmetric_net_pairs"]} >= {frozenset(("vinp", "vinn"))}
     pairs = {frozenset((name[a], name[b])) for cg in sc["groups"] for a, b in cg["pairs"]}
-    assert frozenset(("mp1", "mp2")) in pairs
+    assert frozenset(("xmp1", "xmp2")) in pairs
 
 
 def test_b4_bulk_driven_dp_wells(tmp_path_factory):
@@ -330,14 +321,14 @@ def test_b7_instance_order_does_not_change_wells(tmp_path_factory):
 # ── B8: same-gate stack with different bulks is not merged ────────────────────
 
 def test_b8_stack_with_different_bulks_not_merged(tmp_path_factory, caplog):
-    # [R8] mp1 (bulk VDDA) and mp2 (bulk mid) share gate vin and the 2-connection net mid:
+    # [R8] xmp1 (bulk VDDA) and xmp2 (bulk mid) share gate vin and the 2-connection net mid:
     # equal bulks would merge them; different bulks → two logical devices + a warning
     with caplog.at_level(logging.WARNING):
-        d = _run("gpdk090", STACK_GPDK, tmp_path_factory)
+        d = _run("sky130A", STACK, tmp_path_factory)
     sc, name = d["symmetry_constraints"], _names(d)
     logical = [{name[b] for b in ld} for ld in sc["logical_devices"]]
-    assert {"mp1"} in logical and {"mp2"} in logical
-    assert any("mp1" in r.getMessage() and "mp2" in r.getMessage() and "bulk" in r.getMessage().lower()
+    assert {"xmp1"} in logical and {"xmp2"} in logical
+    assert any("xmp1" in r.getMessage() and "xmp2" in r.getMessage() and "bulk" in r.getMessage().lower()
                for r in caplog.records if r.levelno >= logging.WARNING)
 
 

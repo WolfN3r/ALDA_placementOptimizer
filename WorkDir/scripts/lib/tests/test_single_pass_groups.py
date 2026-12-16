@@ -3,8 +3,7 @@
 Proposed 2026-12-02, for approval.
 
   [PLAN]  group_blocks knows no PDK: no group carries matching_variants or intra_spacing, and
-          it calls none of topology_library.get_topology_rules,
-          matching_engine.compute_matching_variants, spacing.compute_block_spacing; on the inputs
+          it does not call spacing.compute_block_spacing; on the inputs
           of data/golden_single_pass (013, sky130A). [GOLD] (equal to 011's groups) removed
           2026-12-15 with 011's goldens (plan remove_gpdk090_sky130_pdkjson 6c).
 """
@@ -20,8 +19,7 @@ import hierarchy_builder
 
 _GOLDEN = Path(__file__).resolve().parent / "data" / "golden_single_pass"
 _BACK_END_KEYS = ("matching_variants", "intra_spacing")
-_PDK_CALLS = [("topology_library", "get_topology_rules"), ("matching_engine", "compute_matching_variants"),
-              ("spacing", "compute_block_spacing")]
+_PDK_CALLS = [("spacing", "compute_block_spacing")]
 
 
 def _gold(name: str) -> dict:

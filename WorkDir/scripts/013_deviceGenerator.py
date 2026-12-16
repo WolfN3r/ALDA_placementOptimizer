@@ -12,18 +12,17 @@ Holds no PDK code: a back end per PDK kind reads the devices and builds the geom
           -> D3: a group the back end cannot build stops the run, unless drop_unknown: its
              devices are dropped (their blocks get "error", listed in "dropped_devices").
 
-Back ends (BACKENDS, the only place that names them): gpdk090 -> lib/backend_gpdk090.py,
-a PDK of the pCell model (WorkDir/pdk/<name>/devices_<name>.json: sky130A, gf180mcuD) ->
-lib/backend_pce.py, every <root>/<name>/pdk.json of the search
-path (lib/pcell) -> lib/backend_pdkjson.py. A new kind of PDK (e.g. another
-PCell source) is a new back-end module with the same interface and one line in BACKENDS.
+Back ends (BACKENDS, the only place that names them): a PDK of the pCell model
+(WorkDir/pdk/<name>/devices_<name>.json: sky130A, gf180mcuD) -> lib/backend_pce.py. A new kind of
+PDK (e.g. another PCell source) is a new back-end module with the same interface (lib/backend_pce)
+and one line in BACKENDS.
 
 Standalone:  python 013_deviceGenerator.py <netlist> <seed> [--pdk gf180mcuD][--pdk-root dir ...] [--params f.json ...]
              [--sym-mode balanced] [--drop-unknown] [--random-sizes] [--finger-split off|nfm]
              JSON on stdout (debugging only)
 Pipeline:    run(netlist_path, seed, pdk, params_paths, sym_mode, drop_unknown, random_sizes, top, finger_split)
-             (pdk default sky130A; random_sizes: gpdk090 and the pCell-model PDKs, pdk.json has no size ranges;
-             finger_split "nfm": pdk.json only, MOS variants per nf x M split, plan nf_m_split.md)
+             (pdk default sky130A; finger_split "nfm": MOS variants per nf x M split, plan nf_m_split.md,
+             not yet on the pCell-model PDKs: OPEN-069)
              regroup(data, blocks, top_ports)    groups of some blocks of a run (021 rounds)
 """
 
@@ -40,9 +39,7 @@ from log_setup         import get_logger
 from hierarchy_builder import group_blocks
 from netlist_blocks    import build_netlist_json, classify_nets, placement_config
 from pdk_detect        import DEFAULT_PDK
-import backend_gpdk090
 import backend_pce
-import backend_pdkjson
 import pcell
 
 # =============================================================================
@@ -50,12 +47,9 @@ import pcell
 # =============================================================================
 DEBUG = False
 
-GPDK090 = "gpdk090"
-
 # PDK name -> back-end module; a PDK of the pCell model (WorkDir/pdk/<name>/devices_<name>.json)
-# -> lib/backend_pce; any other name is a WorkDir/pdk/<name>/pdk.json
-BACKENDS = {GPDK090: backend_gpdk090, **{p: backend_pce for p in backend_pce.pdk_names()}}
-DEFAULT_BACKEND = backend_pdkjson
+# -> lib/backend_pce
+BACKENDS = {p: backend_pce for p in backend_pce.pdk_names()}
 
 # =============================================================================
 # 3. LOGGING
@@ -107,11 +101,17 @@ def randomize_sizes(devices: list, blocks: list, groups: list, sym_constraints: 
 # 5. ENTRY POINT
 # =============================================================================
 
+def _backend(pdk: str):
+    if pdk not in BACKENDS:
+        raise ValueError(f"unknown PDK {pdk!r}: one of {', '.join(sorted(BACKENDS))}")
+    return BACKENDS[pdk]
+
+
 def regroup(data: dict, blocks: list, top_ports: list) -> list:
     """Groups of some of a run's blocks ([C] + [D] again; 021's hierarchy rounds). top_ports: the
     nets that leave these blocks. ValueError if the back end cannot build a group."""
-    pdk = data["generation_params"].get("pdk", GPDK090)
-    backend = BACKENDS.get(pdk, DEFAULT_BACKEND).Backend(
+    pdk = data["generation_params"]["pdk"]
+    backend = _backend(pdk).Backend(
         pdk, finger_split=data["generation_params"].get("finger_split", "off"))
     backend.resume(data)
     sc, pconf = data["symmetry_constraints"], data["placement_config"]
@@ -125,7 +125,7 @@ def run(netlist_path: str, seed: int, pdk: str = DEFAULT_PDK, params_paths=(), s
     path = Path(netlist_path)
     if not path.exists():
         raise FileNotFoundError(f"Netlist not found: {path}")
-    backend = BACKENDS.get(pdk, DEFAULT_BACKEND).Backend(pdk, params_paths, finger_split)
+    backend = _backend(pdk).Backend(pdk, params_paths, finger_split)
     if finger_split != "off":
         logger.warning("--finger-split %s: MOS devices may be laid out with other nf / m than the netlist's; "
                        "this can change the circuit's parameters (layout effects the simulation does not see). "
@@ -177,20 +177,20 @@ def main_standalone() -> None:
     parser = argparse.ArgumentParser(description="Generate placement JSON from a SPICE netlist (one pass)")
     parser.add_argument("netlist", help="Path to SPICE netlist")
     parser.add_argument("seed", type=int, help="Seed")
-    parser.add_argument("--pdk", default=DEFAULT_PDK, help=f"{DEFAULT_PDK} (default), gf180mcuD, {GPDK090} or a <name>/pdk.json folder on the PDK search path (e.g. sky130)")
+    parser.add_argument("--pdk", default=DEFAULT_PDK, help=f"{DEFAULT_PDK} (default) or gf180mcuD")
     parser.add_argument("--pdk-root", action="append", default=[], dest="pdk_root",
                         help="folder of <name>/pdk.json PDK folders, searched before WorkDir/pdk (repeatable)")
     parser.add_argument("--params", action="append", default=[],
-                        help="JSON file of design parameter values (repeatable, later files win; pdk.json PDKs)")
+                        help="JSON file of design parameter values (repeatable, later files win)")
     parser.add_argument("--sym-mode", default="balanced", choices=["matched", "balanced", "mirrored"],
                         dest="sym_mode")
     parser.add_argument("--drop-unknown", action="store_true", dest="drop_unknown",
                         help="drop the devices of groups the back end cannot build (warning) instead of stopping")
     parser.add_argument("--random-sizes", action="store_true", dest="random_sizes",
-                        help="random device sizes, equal within a group (gpdk090 and the pCell-model PDKs)")
+                        help="random device sizes, equal within a group")
     parser.add_argument("--finger-split", default="off", choices=["off", "nfm"], dest="finger_split",
                         help="nfm: MOS layout variants per nf x M split at the netlist's nf*m and finger width; "
-                             "may change the circuit's parameters (pdk.json PDKs; default off)")
+                             "may change the circuit's parameters (not yet on the pCell-model PDKs: OPEN-069; default off)")
     args = parser.parse_args()
     pcell.set_pdk_roots(args.pdk_root)
     try:

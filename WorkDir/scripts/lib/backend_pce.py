@@ -10,7 +10,19 @@ lib/device_blocks (add_structures), on the routing data of lib/pdk_model.
 Random sizes (§7 Q9): per group one size; MOS w, l, nf inside the device's ranges in
 devices_<pdk>.json on its step, M in RANDOM_M; passives keep their netlist size.
 
-Back-end interface: see lib/backend_gpdk090.py.
+Back-end interface (same in every back-end module of 013):
+  Backend(pdk_name, params_paths)
+  .read(path, instances, top)                 -> (top_ports, devices, hierarchy_map); top "" = last .subckt
+  .blocks(devices, top_ports, hierarchy_map, seed)
+                                              -> (blocks, netlist, symmetry_constraints)
+  .structures(groups, blocks, sym_constraints, top_ports, placement_config)
+                                              -> (groups, ids of groups it cannot build)
+  .random_size(devices, rng)                  -> one random size for these devices (step [R];
+                                              ValueError when the PDK has no size ranges)
+  .resize(device, size)                       -> the device with that size
+  .generation_params, .technology, .extras(instances)   -> output keys of this back end
+  .resume(data)                               state .read() keeps, taken from a run's output
+                                              (021 rebuilds groups per round without a netlist)
 """
 from __future__ import annotations
 
@@ -128,7 +140,7 @@ def _snap(v: float, step: float | None) -> float:
 class Backend:
     def __init__(self, pdk_name: str, params_paths=(), finger_split: str = "off"):
         if finger_split != "off":
-            raise ValueError(f"{pdk_name}: --finger-split is for pdk.json PDKs only")
+            raise ValueError(f"{pdk_name}: --finger-split is not yet on the pCell-model PDKs (OPEN-069)")
         self.pdk_name, self.pdk = pdk_name, pcell.load_pdk(pdk_name)
         self.params = device_blocks._load_params(params_paths)
         self.technology = pdk_name

@@ -5,8 +5,7 @@ Phase 2 and pdk_rules_per_pdk.md Phases 1-3 are done; the failure lists every le
 
   [GUARD]  while generator -> 021 -> 101 (SP + SA, 3000 iterations, seed 1) runs on a sky*.sp
            netlist, every gpdk090 source is recorded (not blocked, so one run lists all):
-           any file opened under WorkDir/myPDK/, any call of topology_library.get_topology_rules,
-           matching_engine.compute_matching_variants, spacing._load_rules, spacing._resolve
+           any file opened under WorkDir/myPDK/, any call of spacing._load_rules, spacing._resolve
            (the _DEFAULT_X/Y_SPACING path), from wherever they are called. Pass: no hit.
   [OUT]    012's output: no group with the gpdk090 intra spacing -0.24 µm
            (topology_library.py, every MOS topology), every matching variant has slots
@@ -72,8 +71,7 @@ def _netlists():
 
 # gpdk090 sources guarded by their code object, so a call is seen however the caller
 # imported the function; a source deleted by the rewrite cannot leak and is skipped.
-GUARDED = [("topology_library", "get_topology_rules"), ("matching_engine", "compute_matching_variants"),
-           ("spacing", "_load_rules"), ("spacing", "_resolve")]
+GUARDED = [("spacing", "_load_rules"), ("spacing", "_resolve")]
 
 
 def _caller(frame) -> str:

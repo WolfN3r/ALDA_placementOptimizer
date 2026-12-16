@@ -329,18 +329,6 @@ def _component_symmetry(
     return result
 
 
-def build_groups(
-    sym_constraints: dict,
-    all_blocks:      list,
-    placement_config: dict,
-) -> List[dict]:
-    """group_blocks + the gpdk090 variants: the entry of 011 / 012 / 021 until
-    single_pass_device_generation.md Phase 4."""
-    from matching_engine import gpdk090_group_variants   # imports this module
-    return gpdk090_group_variants(group_blocks(sym_constraints, all_blocks, placement_config),
-                                  all_blocks, placement_config)
-
-
 def group_blocks(
     sym_constraints: dict,
     all_blocks:      list,
