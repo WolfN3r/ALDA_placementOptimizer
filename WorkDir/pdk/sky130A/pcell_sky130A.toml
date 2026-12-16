@@ -87,7 +87,7 @@ lines = [
     ["sky130_fd_pr__res_generic_po",    "len", "size",  1.65, 100.0, "pcell; chosen"],
     ["sky130_fd_pr__res_generic_po",    "w",   "size",  0.33, 100.0, "pcell; chosen"],
     ["sky130_fd_pr__res_iso_pw",        "len", "size",  26.5, 100.0, "pcell; chosen"],
-    ["sky130_fd_pr__res_iso_pw",        "w",   "size",  2.65, 100.0, "pcell; chosen"],
+    ["sky130_fd_pr__res_iso_pw",        "w",   "size",  2.65, 2.65,  "pwres.2 width exactly 2.65; not in the KLayout deck (user, 2026-12-16)"],
 
     # ---- Diffusion resistors ----
     # The pcell's names: its _lvt and _hvt are the low- and high-voltage forms (_hvt draws hvi and

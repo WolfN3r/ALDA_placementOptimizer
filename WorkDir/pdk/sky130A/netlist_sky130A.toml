@@ -32,18 +32,21 @@ prefix = "X"
 
 # Netlist device name -> model device name, where the two differ. A netlist name not listed here is
 # the model name itself.
+# The diffusion resistors: the model keeps the KLayout pcell's names (lvt/hvt there mean the low- and
+# high-voltage forms, not threshold). sky130.lvs extracts res_nd_lvt / res_pd_lvt as res_generic_nd /
+# res_generic_pd and res_nd_hvt / res_pd_hvt as res_generic_nd_hv / res_generic_pd_hv, each with
+# W = w and L = len (pcells drawn directly in klayout, LVS Match, 2026-12-16).
 [devices]
 "sky130_fd_pr__cap_mim_m3_1" = "sky130_fd_pr__model__cap_mim"
 "sky130_fd_pr__cap_mim_m3_2" = "sky130_fd_pr__model__cap_mim_m4"
+"sky130_fd_pr__res_generic_nd" = "sky130_fd_pr__res_nd_lvt"
+"sky130_fd_pr__res_generic_nd__hv" = "sky130_fd_pr__res_nd_hvt"
+"sky130_fd_pr__res_generic_pd" = "sky130_fd_pr__res_pd_lvt"
+"sky130_fd_pr__res_generic_pd__hv" = "sky130_fd_pr__res_pd_hvt"
 
 # Netlist names ALDA can't read, with what the user is told: the PDK's xschem symbols write each
-# of them (their default model names) but the layout model has no device for it. The diffusion
-# resistors: the model keeps the KLayout pcell's names (res_nd_lvt/_hvt, res_pd_lvt/_hvt; lvt/hvt
-# there mean the low- and high-voltage forms, not threshold), and an LVS run has not yet shown that the deck
-# extracts them as res_generic_nd/pd with W and L = w and len (docs cross-check, 2026-12-11).
+# of them (their default model names) but the layout model has no device for it.
 [refused]
-"sky130_fd_pr__res_generic_nd" = "the model's n-diffusion resistors are res_nd_lvt and res_nd_hvt (the PDK pcell's names); this name is not mapped to them until an LVS run confirms they are the same device"
-"sky130_fd_pr__res_generic_pd" = "the model's p-diffusion resistors are res_pd_lvt and res_pd_hvt (the PDK pcell's names); this name is not mapped to them until an LVS run confirms they are the same device"
 "sky130_fd_pr__res_high_po" = "the variable-width poly resistor: the PDK's pcell draws only the fixed widths, so ALDA can't build its layout; use res_high_po_0p35, _0p69, _1p41, _2p85 or _5p73"
 "sky130_fd_pr__res_xhigh_po" = "the variable-width poly resistor: the PDK's pcell draws only the fixed widths, so ALDA can't build its layout; use res_xhigh_po_0p35, _0p69, _1p41, _2p85 or _5p73"
 "sky130_fd_pr__nfet_20v0" = "no pcell draws it, so ALDA can't build its layout"
