@@ -65,11 +65,11 @@ def test_g1_five_transistor_ota_groups_are_self(tmp_path):
     # self-symmetric building blocks → role A, centred on the axis.
     data = _generate(tmp_path, """
 .subckt g1 inp inn x2 vb vdd vss
-m1 x1 inp tail vss nmos w=2 l=0.2
-m2 x2 inn tail vss nmos w=2 l=0.2
-mt tail vb vss vss nmos w=2 l=0.2
-m3 x1 x1 vdd vdd pmos w=2 l=0.2
-m4 x2 x1 vdd vdd pmos w=2 l=0.2
+m1 x1 inp tail vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+m2 x2 inn tail vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+mt tail vb vss vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+m3 x1 x1 vdd vdd sky130_fd_pr__pfet_01v8 w=2 l=0.2
+m4 x2 x1 vdd vdd sky130_fd_pr__pfet_01v8 w=2 l=0.2
 .ends
 """)
     _, groups = _view(data)
@@ -80,20 +80,20 @@ m4 x2 x1 vdd vdd pmos w=2 l=0.2
 
 _FIG3 = """
 .subckt fig3 inn inp out bias vdd vss
-mn1 n1 inn n5 vss nmos w=2 l=0.2
-mn2 n2 inp n5 vss nmos w=2 l=0.2
-mp1 n1 n1 vdd vdd pmos w=2 l=0.2
-mp3 n3 n1 vdd vdd pmos w=2 l=0.2
-mp7 n7 n1 vdd vdd pmos w=2 l=0.2
-mp2 n2 n2 vdd vdd pmos w=2 l=0.2
-mp6 n6 n2 vdd vdd pmos w=2 l=0.2
-mp4 n4 n2 vdd vdd pmos w=2 l=0.2
-mn3 n3 n3 vss vss nmos w=2 l=0.2
-mn4 n4 n3 vss vss nmos w=2 l=0.2
-mp5 out n4 vdd vdd pmos w=2 l=0.2
-mn5 bias bias vss vss nmos w=2 l=0.2
-mn6 n5 bias vss vss nmos w=2 l=0.2
-mn7 out bias vss vss nmos w=2 l=0.2
+mn1 n1 inn n5 vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+mn2 n2 inp n5 vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+mp1 n1 n1 vdd vdd sky130_fd_pr__pfet_01v8 w=2 l=0.2
+mp3 n3 n1 vdd vdd sky130_fd_pr__pfet_01v8 w=2 l=0.2
+mp7 n7 n1 vdd vdd sky130_fd_pr__pfet_01v8 w=2 l=0.2
+mp2 n2 n2 vdd vdd sky130_fd_pr__pfet_01v8 w=2 l=0.2
+mp6 n6 n2 vdd vdd sky130_fd_pr__pfet_01v8 w=2 l=0.2
+mp4 n4 n2 vdd vdd sky130_fd_pr__pfet_01v8 w=2 l=0.2
+mn3 n3 n3 vss vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+mn4 n4 n3 vss vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+mp5 out n4 vdd vdd sky130_fd_pr__pfet_01v8 w=2 l=0.2
+mn5 bias bias vss vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+mn6 n5 bias vss vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+mn7 out bias vss vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
 .ends
 """
 
@@ -116,17 +116,17 @@ def test_g3_reset_switches_one_block_per_side(tmp_path):
     # m19 (interp) and m12 (crossp) → B'. dp and both latches are A.
     data = _generate(tmp_path, """
 .subckt g3 vip vim clk vdd vss
-m7 net050 clk vss vss nmos w=2 l=0.2
-m5 intern vip net050 vss nmos w=2 l=0.2
-m6 interp vim net050 vss nmos w=2 l=0.2
-m4 crossn crossp intern vss nmos w=2 l=0.2
-m3 crossp crossn interp vss nmos w=2 l=0.2
-m14 crossn crossp vdd vdd pmos w=2 l=0.2
-m13 crossp crossn vdd vdd pmos w=2 l=0.2
-m18 intern clk vdd vdd pmos w=2 l=0.2
-m19 interp clk vdd vdd pmos w=2 l=0.2
-m10 crossn clk vdd vdd pmos w=2 l=0.2
-m12 crossp clk vdd vdd pmos w=2 l=0.2
+m7 net050 clk vss vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+m5 intern vip net050 vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+m6 interp vim net050 vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+m4 crossn crossp intern vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+m3 crossp crossn interp vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+m14 crossn crossp vdd vdd sky130_fd_pr__pfet_01v8 w=2 l=0.2
+m13 crossp crossn vdd vdd sky130_fd_pr__pfet_01v8 w=2 l=0.2
+m18 intern clk vdd vdd sky130_fd_pr__pfet_01v8 w=2 l=0.2
+m19 interp clk vdd vdd sky130_fd_pr__pfet_01v8 w=2 l=0.2
+m10 crossn clk vdd vdd sky130_fd_pr__pfet_01v8 w=2 l=0.2
+m12 crossp clk vdd vdd sky130_fd_pr__pfet_01v8 w=2 l=0.2
 .ends
 """)
     name, groups = _view(data)
@@ -142,15 +142,15 @@ def test_g4_resistor_loads_are_mirrored_raw_blocks(tmp_path):
     # Plan §2: passives become B/B', each resistor its own group; r1 on x1 (inp side) = L.
     data = _generate(tmp_path, """
 .subckt g4 inp inn x1 x2 vb vdd vss
-m1 x1 inp tail vss nmos w=2 l=0.2
-m2 x2 inn tail vss nmos w=2 l=0.2
-mt tail vb vss vss nmos w=2 l=0.2
-r1 vdd x1 res w=1 l=4
-r2 vdd x2 res w=1 l=4
+m1 x1 inp tail vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+m2 x2 inn tail vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+mt tail vb vss vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+xr1 vdd x1 vss sky130_fd_pr__res_high_po_0p69 l=4
+xr2 vdd x2 vss sky130_fd_pr__res_high_po_0p69 l=4
 .ends
 """)
     name, _ = _view(data)
-    g1, g2 = _group_of(data, name, "r1"), _group_of(data, name, "r2")
+    g1, g2 = _group_of(data, name, "xr1"), _group_of(data, name, "xr2")
     assert g1["group_id"] != g2["group_id"]
     assert g1["symmetry"]["role"] == g2["symmetry"]["role"] == "pair"
     assert g1["symmetry"]["partner"] == g2["group_id"] and g2["symmetry"]["partner"] == g1["group_id"]
@@ -164,15 +164,15 @@ def test_g5_output_inverters_are_paired_proximity_blocks(tmp_path):
     # Inverters on x1 → outm and x2 → outp are symmetric blocks → B (x1 = inp side, L) / B'.
     data = _generate(tmp_path, """
 .subckt g5 inp inn outm outp vb vdd vss
-m1 x1 inp tail vss nmos w=2 l=0.2
-m2 x2 inn tail vss nmos w=2 l=0.2
-mt tail vb vss vss nmos w=2 l=0.2
-r1 vdd x1 res w=1 l=4
-r2 vdd x2 res w=1 l=4
-mna outm x1 vss vss nmos w=2 l=0.2
-mpa outm x1 vdd vdd pmos w=4 l=0.2
-mnb outp x2 vss vss nmos w=2 l=0.2
-mpb outp x2 vdd vdd pmos w=4 l=0.2
+m1 x1 inp tail vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+m2 x2 inn tail vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+mt tail vb vss vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+xr1 vdd x1 vss sky130_fd_pr__res_high_po_0p69 l=4
+xr2 vdd x2 vss sky130_fd_pr__res_high_po_0p69 l=4
+mna outm x1 vss vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+mpa outm x1 vdd vdd sky130_fd_pr__pfet_01v8 w=4 l=0.2
+mnb outp x2 vss vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+mpb outp x2 vdd vdd sky130_fd_pr__pfet_01v8 w=4 l=0.2
 .ends
 """)
     name, groups = _view(data)
@@ -189,10 +189,10 @@ def test_g6_nand2_is_one_proximity_block(tmp_path):
     # Plan §3: nand2 = two series N (gates a, b) to out + two parallel P on a, b.
     data = _generate(tmp_path, """
 .subckt g6 a b out vdd vss
-mna out a mid vss nmos w=2 l=0.2
-mnb mid b vss vss nmos w=2 l=0.2
-mpa out a vdd vdd pmos w=2 l=0.2
-mpb out b vdd vdd pmos w=2 l=0.2
+mna out a mid vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+mnb mid b vss vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+mpa out a vdd vdd sky130_fd_pr__pfet_01v8 w=2 l=0.2
+mpb out b vdd vdd sky130_fd_pr__pfet_01v8 w=2 l=0.2
 .ends
 """)
     name, groups = _view(data)
@@ -254,17 +254,17 @@ def test_g9_passive_pair_merges_in_matched_mode(tmp_path):
     # matched/balanced (interleaved resistors match best); B/B' only in mirrored (G4).
     spice = """
 .subckt g9 inp inn x1 x2 vb vdd vss
-m1 x1 inp tail vss nmos w=2 l=0.2
-m2 x2 inn tail vss nmos w=2 l=0.2
-mt tail vb vss vss nmos w=2 l=0.2
-r1 vdd x1 res w=1 l=4
-r2 vdd x2 res w=1 l=4
+m1 x1 inp tail vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+m2 x2 inn tail vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+mt tail vb vss vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+xr1 vdd x1 vss sky130_fd_pr__res_high_po_0p69 l=4
+xr2 vdd x2 vss sky130_fd_pr__res_high_po_0p69 l=4
 .ends
 """
     for mode in ("matched", "balanced"):
         data = _generate(tmp_path, spice, mode)
         _, groups = _view(data)
-        assert _role(groups, {"r1", "r2"})["role"] == "self"
+        assert _role(groups, {"xr1", "xr2"})["role"] == "self"
 
 
 @pytest.mark.parametrize("mode", ["matched", "balanced"])
@@ -273,15 +273,15 @@ def test_g10_inverters_stay_paired_in_every_mode(tmp_path, mode):
     # speed) — B/B' in every mode.
     data = _generate(tmp_path, """
 .subckt g10 inp inn outm outp vb vdd vss
-m1 x1 inp tail vss nmos w=2 l=0.2
-m2 x2 inn tail vss nmos w=2 l=0.2
-mt tail vb vss vss nmos w=2 l=0.2
-r1 vdd x1 res w=1 l=4
-r2 vdd x2 res w=1 l=4
-mna outm x1 vss vss nmos w=2 l=0.2
-mpa outm x1 vdd vdd pmos w=4 l=0.2
-mnb outp x2 vss vss nmos w=2 l=0.2
-mpb outp x2 vdd vdd pmos w=4 l=0.2
+m1 x1 inp tail vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+m2 x2 inn tail vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+mt tail vb vss vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+xr1 vdd x1 vss sky130_fd_pr__res_high_po_0p69 l=4
+xr2 vdd x2 vss sky130_fd_pr__res_high_po_0p69 l=4
+mna outm x1 vss vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+mpa outm x1 vdd vdd sky130_fd_pr__pfet_01v8 w=4 l=0.2
+mnb outp x2 vss vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+mpb outp x2 vdd vdd sky130_fd_pr__pfet_01v8 w=4 l=0.2
 .ends
 """, mode)
     _, groups = _view(data)
@@ -296,19 +296,21 @@ def test_g11_bias_driven_current_sources_merge():
     # pair merges into one self-symmetric group, like the cascodes m5/m6.
     data = g013.run(str(_NETLISTS / "a30_telescopic_ota.sp"), 1, sym_mode="mirrored")
     _, groups = _view(data)
-    for members in ({"m9", "m10"}, {"m5", "m6"}, {"m7", "m8"}):
+    for members in ({"xm9", "xm10"}, {"xm5", "xm6"}, {"xm7", "xm8"}):
         assert _role(groups, members)["role"] == "self"
 
 
 def test_g12_inverter_proximity_layout_is_p_over_n(tmp_path):
     # Plan §3, standard-cell style: one row per polarity, P row above N row.
     # width  = max(row widths); one device per row here → max(w_P, w_N)
-    # height = h_P + gap + h_N, gap = gpdk090_device_rules.json between_topologies
-    #          "different_bulks" WPE_poly = 3 µm (nmos bulk VSSA ≠ pmos bulk VDDA).
+    # height = h_P + gap + h_N, gap = -0.035 between the block boxes [KL]: sky130A_mr.drc on the two
+    #          blocks stacked (pfet in n_ring over nfet in p_ring) is clean down to -0.035, difftap.3 at
+    #          -0.040. Hand: difftap.3 tap spacing 0.27 - p-ring tap to box 0.125 - n-ring tap to box 0.18
+    #          (nwell around the n tap) = -0.035.
     data = _generate(tmp_path, """
 .subckt g12 a y vdd vss
-mn y a vss vss nmos w=2 l=0.2
-mp y a vdd vdd pmos w=4 l=0.2
+mn y a vss vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+mp y a vdd vdd sky130_fd_pr__pfet_01v8 w=4 l=0.2
 .ends
 """)
     name, groups = _view(data)
@@ -322,4 +324,4 @@ mp y a vdd vdd pmos w=4 l=0.2
     (wn, hn), (wp, hp) = dims("mn"), dims("mp")
     [mv] = groups[frozenset({"mn", "mp"})]["matching_variants"]
     assert mv["width_um"] == pytest.approx(max(wn, wp), abs=1e-3)
-    assert mv["height_um"] == pytest.approx(hp + 3.0 + hn, abs=1e-3)
+    assert mv["height_um"] == pytest.approx(hp - 0.035 + hn, abs=1e-3)

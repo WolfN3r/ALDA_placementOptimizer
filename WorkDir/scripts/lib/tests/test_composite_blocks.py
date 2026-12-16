@@ -28,15 +28,15 @@ o101 = _load("101_placementOptimizer.py", "o101_composite")
 
 SPICE = """
 .subckt comp inp inn outm outp vb vdd vss
-m1 x1 inp tail vss nmos w=2 l=0.2
-m2 x2 inn tail vss nmos w=2 l=0.2
-mt tail vb vss vss nmos w=2 l=0.2
-r1 vdd x1 res w=1 l=4
-r2 vdd x2 res w=1 l=4
-mna outm x1 vss vss nmos w=2 l=0.2
-mpa outm x1 vdd vdd pmos w=4 l=0.2
-mnb outp x2 vss vss nmos w=2 l=0.2
-mpb outp x2 vdd vdd pmos w=4 l=0.2
+m1 x1 inp tail vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+m2 x2 inn tail vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+mt tail vb vss vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+xr1 vdd x1 vss sky130_fd_pr__res_high_po_0p69 l=4
+xr2 vdd x2 vss sky130_fd_pr__res_high_po_0p69 l=4
+mna outm x1 vss vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+mpa outm x1 vdd vdd sky130_fd_pr__pfet_01v8 w=4 l=0.2
+mnb outp x2 vss vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
+mpb outp x2 vdd vdd sky130_fd_pr__pfet_01v8 w=4 l=0.2
 .ends
 """
 
