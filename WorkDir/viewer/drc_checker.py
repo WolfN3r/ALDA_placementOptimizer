@@ -3,7 +3,7 @@
 Checks minimum spacing between placed main_bbox rectangles using topology
 rules from a PDK JSON file (gpdk090_device_rules.json format), or, for a run
 of a characterised PDK (generation_params.pdk), the gap of each spacing_key
-pair from pdk/<pdk>/pdk.json (lib/spacing, same in x and y).
+pair from pdk/<pdk>/gaps_<pdk>.json or pdk.json (lib/spacing, same in x and y).
 """
 from __future__ import annotations
 
@@ -74,9 +74,10 @@ class DRCViolation:
 # ---------------------------------------------------------------------------
 
 def rules_path(pdk: str | None) -> Path:
-    """Rules file of a run: its PDK's pdk.json, else the gpdk090 rules."""
+    """Rules file of a run: its PDK's gaps_<pdk>.json (pCell-model PDK) or pdk.json, else the gpdk090 rules."""
     if pdk:
-        return _WORKDIR / "pdk" / pdk / "pdk.json"
+        gaps = _WORKDIR / "pdk" / pdk / f"gaps_{pdk}.json"
+        return gaps if gaps.exists() else _WORKDIR / "pdk" / pdk / "pdk.json"
     return _WORKDIR / "myPDK" / "gpdk090_device_rules.json"
 
 
@@ -92,7 +93,7 @@ def load_rules(pdk_path: str | Path) -> DRCRules:
         raise FileNotFoundError(f"PDK file not found: {p}")
     raw: dict = json.loads(p.read_text(encoding="utf-8"))
     if "block_gap" in raw:
-        return DRCRules(device_topology={}, device_spacing={}, between_topologies={}, pdk=raw["pdk"])
+        return DRCRules(device_topology={}, device_spacing={}, between_topologies={}, pdk=raw.get("pdk", p.parent.name))
 
     missing = [k for k in ("device_topology", "device_spacing", "between_topologies")
                if k not in raw]

@@ -1,9 +1,9 @@
 """Viewer DRC uses the rules of the run's PDK (plan pdk_rules_per_pdk.md, G7 / D2).
 
-A run with generation_params.pdk is checked against pdk/<pdk>/pdk.json gaps (one gap per
+A run with generation_params.pdk is checked against pdk/<pdk>/gaps_<pdk>.json gaps (one gap per
 spacing_key pair, same in x and y); a run without one keeps gpdk090_device_rules.json.
-Expected gaps are read by hand from WorkDir/pdk/sky130/pdk.json block_gap:
-  p_ring|n_ring min 0.30 µm, p_ring|p_ring min 0.38 µm.
+Expected gaps from the SkyWater periphery rules (as test_sky_rings_spacing [RULE]):
+  p_ring|n_ring 0.30 µm (m3.2), p_ring|p_ring 0.38 µm (n/psd.2); gaps_sky130A.json block_gap agrees.
 """
 import sys
 from pathlib import Path
@@ -44,8 +44,8 @@ def test_rules_path_without_pdk_is_gpdk090():
     assert rules_path(None) == _WORKDIR / "myPDK" / "gpdk090_device_rules.json"
 
 
-def test_rules_path_of_a_pdk_run_is_its_pdk_json():
-    assert rules_path("sky130A") == _WORKDIR / "pdk" / "sky130A" / "pdk.json"
+def test_rules_path_of_a_pdk_run_is_its_gaps_file():
+    assert rules_path("sky130A") == _WORKDIR / "pdk" / "sky130A" / "gaps_sky130A.json"
 
 # ---- checks with the PDK gaps ---------------------------------------------------
 
