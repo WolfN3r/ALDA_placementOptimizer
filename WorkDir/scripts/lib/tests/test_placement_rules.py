@@ -1,7 +1,7 @@
 """
 Legality contract L1-L7 (plan ilp_warmstart_acceptance §6), anchor rule, variant picker, PDK grid.
 
-Hand-built layouts, nmos spacing x 0.2 / y 0.3 (gpdk090_device_rules.json), grid 0.005.
+Hand-built layouts, nmos in a p-ring: spacing 0.38 in x and y (gaps_sky130A.json p_ring|p_ring), grid 0.005.
 """
 import random
 
@@ -12,7 +12,7 @@ from spacing import pdk_grid
 
 
 def _b(*sizes):
-    return {"device_type": "nmos_rvt", "variants": [
+    return {"device_type": "sky130A:p_ring", "variants": [
         {"main_bbox": {"x_min": 0.0, "y_min": 0.0, "x_max": w, "y_max": h}, "pin_positions": {}}
         for w, h in sizes]}
 
@@ -27,10 +27,10 @@ PAIRED = {
 SYM = [{"axis": "vertical", "pairs": [["1", "2"], ["3", "4"]], "self_symmetric": ["5", "6"]}]
 LAYOUT = {
     "5": (2.5, 0.0),                       # centre 2.5 + 1.5 = 4
-    "1": (1.9, 1.3), "2": (4.1, 1.3),      # 1.9 + 4.1 + 2 = 8; gap 0.2
-    "6": (3.5, 2.6),                       # centre 4, between 3 and 4 in the same row
-    "3": (2.3, 2.6), "4": (4.7, 2.6),      # 2.3 + 4.7 + 1 = 8; gap to 6 = 0.2 both sides
-    "7": (0.0, 0.0), "8": (6.3, 0.0), "9": (6.3, 1.3),
+    "1": (1.81, 1.38), "2": (4.19, 1.38),  # 1.81 + 4.19 + 2 = 8; gap 0.38
+    "6": (3.5, 2.76),                      # centre 4, between 3 and 4 in the same row
+    "3": (2.12, 2.76), "4": (4.88, 2.76),  # 2.12 + 4.88 + 1 = 8; gap to 6 = 0.38 both sides
+    "7": (0.0, 0.0), "8": (6.57, 0.0), "9": (6.57, 1.38),
 }
 V0 = {b: 0 for b in PAIRED}
 
@@ -44,14 +44,14 @@ def test_legal_layout_has_no_violation():
 
 
 @pytest.mark.parametrize("moves, rule", [
-    ({"8": (6.302, 0.0)}, "L2"),                         # 6.302 is not a multiple of 0.005
+    ({"8": (6.572, 0.0)}, "L2"),                         # 6.572 is not a multiple of 0.005
     ({"7": (-0.1, 0.0)}, "L3"),                          # x < 0
-    ({"8": (15.0, 0.0)}, "L3"),                          # right edge 16 > U_x = 14 + 8*0.2 = 15.6
-    ({"9": (6.3, 1.2)}, "L4"),                           # y gap to 8 = 0.2 < 0.3
-    ({"4": (4.7, 2.605)}, "L5"),                         # partner not on the same y
-    ({"4": (4.705, 2.6)}, "L5"),                         # not mirrored about x = 4
-    ({"3": (4.7, 2.6), "4": (2.3, 2.6)}, "L5"),          # pair[0] on the right
-    ({"1": (1.95, 1.3), "2": (4.05, 1.3)}, "L5"),        # partner gap 0.1 < 0.2
+    ({"8": (16.5, 0.0)}, "L3"),                          # right edge 17.5 > U_x = 14 + 8*0.38 = 17.04
+    ({"9": (6.57, 1.2)}, "L4"),                          # y gap to 8 = 0.2 < 0.38
+    ({"4": (4.88, 2.765)}, "L5"),                        # partner not on the same y
+    ({"4": (4.885, 2.76)}, "L5"),                        # not mirrored about x = 4
+    ({"3": (4.88, 2.76), "4": (2.12, 2.76)}, "L5"),      # pair[0] on the right
+    ({"1": (1.86, 1.38), "2": (4.14, 1.38)}, "L5"),      # partner gap 0.28 < 0.38
     ({"5": (2.505, 0.0)}, "L6"),                         # centre 4.005, axis 4
 ])
 def test_one_broken_rule(moves, rule):
@@ -72,21 +72,21 @@ def test_missing_block_is_a_violation():
 
 
 def test_l4_uses_the_chosen_variant():
-    # 7 as 1x2 at (0, 0): x gap to 1 (from 1.9) = 0.9 -> legal; 5 as 1x3 at x 3.5 reaches y 3 -> overlaps 1, 2, 6
+    # 7 as 1x2 at (0, 0): x gap to 1 (from 1.81) = 0.81 -> legal; 5 as 1x3 at x 3.5 reaches y 3 -> overlaps 1, 2, 6
     assert _rules(LAYOUT, {**V0, "7": 1}) == set()
     assert "L4" in _rules({**LAYOUT, "5": (3.5, 0.0)}, {**V0, "5": 1})
 
 
-# No pairs, no rails: block 1 (largest) anchors both axes. W = 6.2, H = 3.3.
+# No pairs, no rails: block 1 (largest) anchors both axes. W = 6.38, H = 3.38.
 FREE = {"1": _b((4.0, 2.0)), "2": _b((2.0, 1.0)), "3": _b((1.0, 1.0))}
-FREE_POS = {"1": (0.0, 0.0), "2": (4.2, 0.0), "3": (0.0, 2.3)}
+FREE_POS = {"1": (0.0, 0.0), "2": (4.38, 0.0), "3": (0.0, 2.38)}
 F0 = {"1": 0, "2": 0, "3": 0}
 
 
 @pytest.mark.parametrize("pos, rules", [
-    (FREE_POS, set()),                                                        # centre (2, 1): 2 <= 3.1, 1 <= 1.65
-    ({"1": (2.2, 0.0), "2": (0.0, 0.0), "3": (5.2, 2.3)}, {"L7"}),            # x mirror: centre 4.2 > 3.1
-    ({"1": (0.0, 1.3), "2": (4.2, 2.3), "3": (0.0, 0.0)}, {"L7"}),            # y mirror: centre 2.3 > 1.65
+    (FREE_POS, set()),                                                        # centre (2, 1): 2 <= 3.19, 1 <= 1.69
+    ({"1": (2.38, 0.0), "2": (0.0, 0.0), "3": (5.38, 2.38)}, {"L7"}),         # x mirror: centre 4.38 > 3.19
+    ({"1": (0.0, 1.38), "2": (4.38, 2.38), "3": (0.0, 0.0)}, {"L7"}),         # y mirror: centre 2.38 > 1.69
 ])
 def test_l7_anchor(pos, rules):
     assert _rules(pos, F0, FREE, [], ("1", "1")) == rules
@@ -123,7 +123,6 @@ def test_pick_variants_is_seeded():
 
 
 def test_pdk_grid():
-    assert pdk_grid("gpdk090_simple_tech") == 0.005    # gpdk090_tech_simple.json manufacturing_grid
-    assert pdk_grid("sky130A") == 0.005                # pdk/sky130/pdk.json grid
+    assert pdk_grid("sky130A") == 0.005                # pdk/sky130A/pce_tech_sky130A.json grid
     with pytest.raises(KeyError):
         pdk_grid("unknown")

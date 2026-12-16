@@ -27,7 +27,7 @@ CASES = {  # (W, H, r, k, expected cost)
 
 
 def _blocks(w, h):
-    return {"1": {"block_id": 1, "device_type": "nmos_rvt", "variants": [
+    return {"1": {"block_id": 1, "device_type": "sky130A:p_ring", "variants": [
         {"main_bbox": {"x_min": 0.0, "y_min": 0.0, "x_max": w, "y_max": h}, "is_used": True,
          "pin_positions": {}}]}}
 

@@ -4,7 +4,7 @@ Sequence-pair decode with symmetry groups: both partners of a pair share one y
 so y_a = y_b). Approved 2026-11-29.
 
 Sizes (w × h) are chosen here, partners equal: 0, 1 2×3; 2, 3 1.5×4; free blocks 4 3×2.5,
-5 1×5.3. All nmos_rvt.
+5 1×5.3. All nmos in a p-ring (sky130A:p_ring).
 """
 import random
 
@@ -17,7 +17,7 @@ GROUPS = [{"pairs": [list(p) for p in PAIRS], "self_symmetric": []}]
 
 
 def _topology():
-    blocks = {k: {"device_type": "nmos_rvt", "variants": [
+    blocks = {k: {"device_type": "sky130A:p_ring", "variants": [
         {"main_bbox": {"x_min": 0.0, "y_min": 0.0, "x_max": w, "y_max": h}, "is_used": True}]}
         for k, (w, h) in SIZES.items()}
     topo = SequencePairTopology(blocks, [], GROUPS)

@@ -3,8 +3,8 @@ ILP start builder (plan ilp_warmstart_acceptance §3, phase 4): the start sets x
 (HiGHS also the grid integers, plan klayout_plugin/P01); the solver completes W, H, HPWL, x_sym,
 excess_ar and the grid integers. Run on both backends.
 
-Layouts are hand-built and legal (placement_rules.check_legal); spacings from
-gpdk090_device_rules.json: nmos-nmos x 0.2 / y 0.3, nmos-pmos (WPE) x 2.0 / y 3.0.
+Layouts are hand-built and legal (placement_rules.check_legal); spacings from gaps_sky130A.json,
+the same in x and y: nmos-nmos (p_ring|p_ring) 0.38.
 """
 import pytest
 
@@ -23,20 +23,11 @@ def _b(device_type, *sizes):
 
 
 def _n(*sizes):
-    return _b("nmos_rvt", *sizes)
+    return _b("sky130A:p_ring", *sizes)
 
 
 # ── r directions ──────────────────────────────────────────────────────────────
 # k = 0 i left of j, 1 i below j, 2 j left of i, 3 j below i
-
-def test_direction_is_the_largest_gap_minus_spacing():
-    # nmos 2x1 at (0, 0), pmos 2x1 at (4.1, 3.5): x gap 2.1 - 2.0 = +0.1, y gap 2.5 - 3.0 = -0.5
-    # (the raw y gap is the larger one, but too small)
-    blocks = {"1": _n((2.0, 1.0)), "2": _b("pmos_rvt", (2.0, 1.0))}
-    pos = {"1": (0.0, 0.0), "2": (4.1, 3.5)}
-    dims = {"1": (2.0, 1.0), "2": (2.0, 1.0)}
-    assert _start_directions(["1", "2"], pos, dims, blocks, set()) == {("1", "2"): 0}
-
 
 @pytest.mark.parametrize("p2, k", [((1.2, 0.0), 0), ((0.0, 1.3), 1), ((-1.2, 0.0), 2), ((0.0, -1.3), 3)])
 def test_the_four_directions(p2, k):
@@ -57,15 +48,15 @@ def test_directions_skip_symmetric_pairs():
 # 1 as variant 1 (1x2), 3 as variant 1 (1x1): variant-0 dims would overlap everything
 VARIANT = (
     {"1": _n((9.0, 9.0), (4.0, 2.0)), "2": _n((2.0, 1.0)), "3": _n((9.0, 9.0), (1.0, 1.0))},
-    {"1": (0.0, 0.0), "2": (4.2, 0.0), "3": (0.0, 2.3)}, {"1": 1, "2": 0, "3": 1}, [],
+    {"1": (0.0, 0.0), "2": (4.38, 0.0), "3": (0.0, 2.38)}, {"1": 1, "2": 0, "3": 1}, [],
 )
 # two pairs, two self nodes (one between the partners), three free blocks; axis x = 4
 PAIRED = (
     {"1": _n((2.0, 1.0), (1.0, 2.0)), "2": _n((2.0, 1.0), (1.0, 2.0)), "3": _n((1.0, 1.0)),
      "4": _n((1.0, 1.0)), "5": _n((1.0, 3.0), (3.0, 1.0)), "6": _n((1.0, 2.0)),
      "7": _n((1.0, 2.0), (2.0, 1.0)), "8": _n((1.0, 1.0)), "9": _n((1.0, 1.0))},
-    {"5": (2.5, 0.0), "1": (1.9, 1.3), "2": (4.1, 1.3), "6": (3.5, 2.6), "3": (2.3, 2.6),
-     "4": (4.7, 2.6), "7": (0.0, 0.0), "8": (6.3, 0.0), "9": (6.3, 1.3)},
+    {"5": (2.5, 0.0), "1": (1.81, 1.38), "2": (4.19, 1.38), "6": (3.5, 2.76), "3": (2.12, 2.76),
+     "4": (4.88, 2.76), "7": (0.0, 0.0), "8": (6.57, 0.0), "9": (6.57, 1.38)},
     {"1": 0, "2": 0, "3": 0, "4": 0, "5": 1, "6": 0, "7": 1, "8": 0, "9": 0},
     [{"axis": "vertical", "pairs": [["1", "2"], ["3", "4"]], "self_symmetric": ["5", "6"]}],
 )
@@ -110,14 +101,14 @@ def test_legal_start_is_accepted_with_its_cost(name, rails, backend, monkeypatch
 
 
 def test_start_on_the_wrong_side_costs_a_wider_canvas(backend, monkeypatch):
-    # Mirrored in x, block 1's centre 4.2 is right of W/2 = 3.1. The ILP no longer flips the
-    # start (the warmups hold the anchors since phase 5). The solver completes it with W = 2 * 4.2
-    # = 8.4 instead of 6.2 (mirror_x: 2x + w <= W): area term +2.2, AR term (W - H) +2.2.
+    # Mirrored in x, block 1's centre 4.38 is right of W/2 = 3.19. The ILP no longer flips the
+    # start (the warmups hold the anchors since phase 5). The solver completes it with W = 2 * 4.38
+    # = 8.76 instead of 6.38 (mirror_x: 2x + w <= W): area term +2.38, AR term (W - H) +2.38.
     blocks, pos, vmap, sym = VARIANT
-    mirrored = {"1": (2.2, 0.0), "2": (0.0, 0.0), "3": (5.2, 2.3)}
+    mirrored = {"1": (2.38, 0.0), "2": (0.0, 0.0), "3": (5.38, 2.38)}
     assert check_legal(mirrored, vmap, blocks, sym, mirror_anchors(blocks, sym, True)) != []
     first, _ = _solve(monkeypatch, backend, blocks, mirrored, vmap, sym)
-    expected = CostEvaluator(blocks, NETS, W).evaluate(mirrored, vmap) + 2.2 + 2.2
+    expected = CostEvaluator(blocks, NETS, W).evaluate(mirrored, vmap) + 2.38 + 2.38
     assert first == pytest.approx(expected, rel=1e-4)
 
 
@@ -137,8 +128,8 @@ def test_only_x_y_s_r_have_a_start(backend, monkeypatch):
     assert not any(n.startswith("x_sym") for n in starts)
     assert {n: starts[n] for n in ("s_5_0", "s_5_1", "s_7_0", "s_7_1")} == {
         "s_5_0": 0.0, "s_5_1": 1.0, "s_7_0": 0.0, "s_7_1": 1.0}
-    if backend == "highs":   # grid integer = position / GRID (0.005): block 5 x 2.5, block 1 y 1.3
-        assert (starts["gx_5"], starts["gy_1"]) == (500, 260)
+    if backend == "highs":   # grid integer = position / GRID (0.005): block 5 x 2.5, block 1 y 1.38
+        assert (starts["gx_5"], starts["gy_1"]) == (500, 276)
 
 
 # ── no solution ───────────────────────────────────────────────────────────────

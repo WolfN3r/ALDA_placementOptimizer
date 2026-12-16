@@ -1,11 +1,11 @@
 """
 CostEvaluator computes exactly the ILP objective (plan ilp_warmstart_acceptance §7, phase 3).
 
-Hand calculation, layout: A 2x1 at (0, 0), B 4x2 at (2.2, 0), C 1x1 (variant 1) at (0, 1.3), all nmos:
-W = 6.2, H = 2.3; block centres A (1, 0.5), B (4.2, 1), C (0.5, 1.8).
-  n1 A-B    3.2 + 0.5 = 3.7;  n2 A-B-C  (4.2 - 0.5) + (1.8 - 0.5) = 5.0;  2 counted nets
+Hand calculation, layout: A 2x1 at (0, 0), B 4x2 at (2.38, 0), C 1x1 (variant 1) at (0, 1.38), all nmos
+(sky130A p_ring|p_ring gap 0.38 in x and y): W = 6.38, H = 2.38; block centres A (1, 0.5), B (4.38, 1), C (0.5, 1.88).
+  n1 A-B    3.38 + 0.5 = 3.88;  n2 A-B-C  (4.38 - 0.5) + (1.88 - 0.5) = 5.26;  2 counted nets
   n3 is A-A (one block) and VDD/VSS are power nets: no HPWL, not counted
-  rails: VDD A.p y 0.5 -> 2.3 - 0.5 = 1.8, B.q y 1.5 -> 0.8; VSS C.r y 1.3 + 0.25 = 1.55; sum 4.15, 3 pins
+  rails: VDD A.p y 0.5 -> 2.38 - 0.5 = 1.88, B.q y 1.5 -> 0.88; VSS C.r y 1.38 + 0.25 = 1.63; sum 4.39, 3 pins
 """
 import pytest
 
@@ -18,9 +18,9 @@ def _v(w, h, **pins):
 
 
 BLOCKS = {
-    "1": {"device_type": "nmos_rvt", "variants": [_v(2.0, 1.0, p=0.5, s=0.0)]},
-    "2": {"device_type": "nmos_rvt", "variants": [_v(4.0, 2.0, q=1.5, s=0.0)]},
-    "3": {"device_type": "nmos_rvt", "variants": [_v(9.0, 9.0, r=4.0), _v(1.0, 1.0, r=0.25)]},
+    "1": {"device_type": "sky130A:p_ring", "variants": [_v(2.0, 1.0, p=0.5, s=0.0)]},
+    "2": {"device_type": "sky130A:p_ring", "variants": [_v(4.0, 2.0, q=1.5, s=0.0)]},
+    "3": {"device_type": "sky130A:p_ring", "variants": [_v(9.0, 9.0, r=4.0), _v(1.0, 1.0, r=0.25)]},
 }
 NETS = [
     {"net_id": "n1", "net_type": "signal", "pins": ["B1_s", "B2_s"]},
@@ -29,17 +29,17 @@ NETS = [
     {"net_id": "vdda", "net_type": "power", "pins": ["B1_p", "B2_q"]},
     {"net_id": "vssa", "net_type": "power", "pins": ["B3_r"]},
 ]
-POS = {"1": (0.0, 0.0), "2": (2.2, 0.0), "3": (0.0, 1.3)}
+POS = {"1": (0.0, 0.0), "2": (2.38, 0.0), "3": (0.0, 1.38)}
 VMAP = {"1": 0, "2": 0, "3": 1}
 
 # (weights, rails, expected). ar_weight * target_ar <= area_weight: no phantom W/H (OPEN-029).
 CASES = {
-    # 1*(6.2+2.3) + 2/2*(3.7+5.0) + 2/3*4.15 + 0.5*max(0, 6.2-1.5*2.3=2.75, 2.3-9.3)
-    "weights":   (CostWeights(1.0, 2.0, 0.5, 1.5), True, 8.5 + 8.7 + 8.3 / 3 + 1.375),
-    # 8.5 + 8.7/2 + 4.15/3 + (6.2 - 2.3)
-    "default":   (CostWeights(1.0, 1.0, 1.0, 1.0), True, 8.5 + 4.35 + 4.15 / 3 + 3.9),
+    # 1*(6.38+2.38) + 2/2*(3.88+5.26) + 2/3*4.39 + 0.5*max(0, 6.38-1.5*2.38=2.81, 2.38-9.57)
+    "weights":   (CostWeights(1.0, 2.0, 0.5, 1.5), True, 8.76 + 9.14 + 8.78 / 3 + 1.405),
+    # 8.76 + 9.14/2 + 4.39/3 + (6.38 - 2.38)
+    "default":   (CostWeights(1.0, 1.0, 1.0, 1.0), True, 8.76 + 4.57 + 4.39 / 3 + 4.0),
     # rails off: the power nets still have no HPWL
-    "no_rails":  (CostWeights(1.0, 1.0, 1.0, 1.0), False, 8.5 + 4.35 + 3.9),
+    "no_rails":  (CostWeights(1.0, 1.0, 1.0, 1.0), False, 8.76 + 4.57 + 4.0),
 }
 
 
@@ -84,9 +84,9 @@ def test_cost_is_translation_invariant():
 
 
 def test_breakdown_keeps_the_physical_metrics():
-    # area 6.2*2.3, AR 6.2/2.3; HPWL metric as before: 3.7 + 5.0 + 0 (n3: one block) + rails 4.15
+    # area 6.38*2.38, AR 6.38/2.38; HPWL metric as before: 3.88 + 5.26 + 0 (n3: one block) + rails 4.39
     b = CostEvaluator(BLOCKS, NETS, CASES["weights"][0], use_power_rails=True).evaluate_breakdown(POS, VMAP)
-    assert b.area_um2 == pytest.approx(14.26, abs=1e-9)
-    assert b.aspect_ratio == pytest.approx(6.2 / 2.3, abs=1e-9)
-    assert b.hpwl_um == pytest.approx(12.85, abs=1e-9)
+    assert b.area_um2 == pytest.approx(15.1844, abs=1e-9)
+    assert b.aspect_ratio == pytest.approx(6.38 / 2.38, abs=1e-9)
+    assert b.hpwl_um == pytest.approx(13.53, abs=1e-9)
     assert b.cost == pytest.approx(CASES["weights"][2], abs=1e-9)
