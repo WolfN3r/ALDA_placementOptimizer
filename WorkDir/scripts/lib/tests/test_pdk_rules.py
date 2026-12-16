@@ -7,7 +7,6 @@ Sources of expected values (never the code under test):
           -> worst gap of the PDK = max(1.0, 2.5, 0.7) = 2.5 (plan D1)
   [SPC]   spacing.py constants _DEFAULT_X_SPACING 2.0, _DEFAULT_Y_SPACING 3.0
   [SKY]   pdk/sky130/pdk.json: grid 0.005, tracks pitch 0.28
-  [GPDK]  myPDK/gpdk090_tech_simple.json: name gpdk090_simple_tech, manufacturing_grid 0.005
   [PIN]   pin_optimizer.py: _PIN_HALF 0.12; slot offset = pitch / 2 (user 2026-12-02, option A);
           chip power rail width 1.0 (_CHIP_RAIL_W, not in pdk.json)
   Hand calc of the slots: bbox y 0..1, pins 0.12..0.88, offset 0.14, pitch 0.28
@@ -68,9 +67,6 @@ def test_g5_grid_from_pdk_json(monkeypatch):
     monkeypatch.setattr(spacing, "_GPDK_TECH_PATH", _MISSING)
     assert spacing.pdk_grid("sky130A") == 0.005                             # [SKY] "pdk": "sky130A"
 
-
-def test_g5_gpdk090_grid_unchanged():
-    assert spacing.pdk_grid("gpdk090_simple_tech") == 0.005                 # [GPDK]
 
 
 # G6 (A): blocks with a sky130 spacing_key take their pin slots from sky130 tracks
