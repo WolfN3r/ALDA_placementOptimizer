@@ -142,9 +142,9 @@ def _abs_pins(v: dict, s: dict, members: dict, rail: str) -> list:
         params = v["unit_pcell"] if s["full_size_dummy"] else v["dummies"]["pcell"]
     else:
         model, params = members[s["block_id"]]["model"], v["unit_pcell"]
-    fp = PDK["devices"][model]["footprint"]
     w, h = pcell.footprint(PDK, model, params)
-    cx, cy = pcell._linear(fp["x0"], params) + w / 2, pcell._linear(fp["y0"], params) + h / 2
+    x0, y0 = pcell.origin(PDK, model, params)
+    cx, cy = x0 + w / 2, y0 + h / 2
     sgn = 1 if s["orient"] == "R0" else -1
 
     def place(r):
@@ -153,7 +153,7 @@ def _abs_pins(v: dict, s: dict, members: dict, rail: str) -> list:
         return (xs[0], ys[0], xs[1], ys[1])
 
     out = []
-    for group in PDK["devices"][model]["pins"]:
+    for group in pcell.pin_groups(PDK, model, params):
         rects = sorted((place(r) for r in pcell.pin_rects(PDK, model, params, group)), key=lambda r: r[0])
         for i, r in enumerate(rects):
             if s["block_id"] is None:
