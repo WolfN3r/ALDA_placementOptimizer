@@ -1,15 +1,20 @@
 """
 012 passive variants: resistors split into s series segments (one row, row-end
 dummies, ring), MIM caps reshaped at constant area — tests P1..P8, approved 2026-11-08.
+On sky130A (pCell model) P1-P3 + P7 are the spec of resistor segments (OPEN-070: no series model in
+devices_sky130A.json) and P6 + P8 of the cap reshape (OPEN-071: backend_pce has no cap_shapes); they
+fail until those are ported from the pdk.json back end.
 
 Sources of expected values:
   [MODEL] sky130A spice models (container): R = rcon + r_per_um * L;
           res_high_po_0p69 rcon 389.90, r_per_um 491.36 -> rcon / r_per_um = 0.793512 µm;
           res_xhigh_po_0p35 rcon -46.62/0.35² + 331.73/0.35 + 20.576 = 587.8046,
           r_per_um 2000 / 0.35 = 5714.2857 -> 0.102866 µm
-  [PDK]   pdk.json: res unit 1.27 x (4.72 + len), PCell len = L - 0.12 on 0.01, segment L >= 0.62 (len 0.5);
-          x gap 0p69 -0.37, 0p35 -0.71; res ring adds 2*0.155 + 0.46 + 0.25 = 1.02 (x, 0p35),
-          2*0.415 + 0.71 = 1.54 (y); MIM footprint (w + 1.86) x (l + 0.40), w/l on 0.005
+  [PDK]   sky130A pCell model (devices_sky130A.json, pcell_sky130A.toml): res unit 1.27 x (4.72 + len),
+          PCell len = L - 0.12 on 0.01, len 0.5..100 -> segment L >= 0.62; x gap 0p69 -0.37, 0p35 -0.71;
+          res ring clearance 0.155 / 0.415, grw 0.23: adds 2*0.155 + 0.46 + 0.25 = 1.02 (x, 0p35),
+          2*0.415 + 0.71 = 1.54 (y); MIM w, l 2..30 (pcell; magic), footprint (w + 1.86) x (l + 0.40)
+          (= miller GDS C1 8 x 12.67 -> 9.86 x 13.07), w/l on 0.005; a shape outside 2..30 is dropped
   [NET]   tests/data/ota1.spice + ota1_params.json: xr25 res_high_po_0p69 L = 2.9972
   [HAND]  hand calculation shown in the comment
 """
@@ -28,9 +33,9 @@ _spec = importlib.util.spec_from_file_location("g013", _SCRIPTS / "013_deviceGen
 g013 = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(g013)
 
-PDK = pcell.load_pdk("sky130")
+PDK = pcell.load_pdk("sky130A")
 R069, R035 = "sky130_fd_pr__res_high_po_0p69", "sky130_fd_pr__res_xhigh_po_0p35"
-CAP = "sky130_fd_pr__cap_mim_m3_1"
+CAP = "sky130_fd_pr__model__cap_mim"        # the model of netlist cap_mim_m3_1
 AR = (0.25, 4.0)
 TOL = 1e-6
 
@@ -92,11 +97,12 @@ def test_p5_chain_segments_in_series_order():
 
 def test_p6_cap_shapes():
     shapes = backend_pdkjson.cap_shapes(PDK, CAP, 19.095, 19.095)
-    assert len(shapes) == 7                                    # ratios 1/3 1/2 2/3 1 3/2 2 3
+    # [HAND] A = 364.619; r 3: w sqrt(3A) = 33.0735 -> 33.075 > 30, r 1/3: l 33.075 > 30 -> dropped [PDK]
+    assert len(shapes) == 5                                    # ratios 1/2 2/3 1 3/2 2
     by_ratio = {round(p["w"] / p["l"], 1): p for p in shapes}
-    # [HAND] A = 364.619; r 3: w sqrt(3A) = 33.0735 -> 33.075, l sqrt(A/3) = 11.0245 -> 11.025
-    assert (by_ratio[3.0]["w"], by_ratio[3.0]["l"]) == (pytest.approx(33.075), pytest.approx(11.025))
-    assert pcell.footprint(PDK, CAP, by_ratio[3.0]) == (pytest.approx(34.935), pytest.approx(11.425))
+    # [HAND] r 2: w sqrt(2A) = 27.0044 -> 27.005, l sqrt(A/2) = 13.5022 -> 13.5
+    assert (by_ratio[2.0]["w"], by_ratio[2.0]["l"]) == (pytest.approx(27.005), pytest.approx(13.5))
+    assert pcell.footprint(PDK, CAP, by_ratio[2.0]) == (pytest.approx(28.865), pytest.approx(13.9))
     assert (by_ratio[1.0]["w"], by_ratio[1.0]["l"]) == (pytest.approx(19.095), pytest.approx(19.095))
     for p in shapes:                                           # area kept within the 5 nm snap
         assert p["w"] * p["l"] == pytest.approx(364.619025, rel=1e-3)
@@ -105,7 +111,7 @@ def test_p6_cap_shapes():
 # ── P7 / P8: 012 end to end (ota1) ────────────────────────────────────────────
 
 def _ota1():
-    return g013.run(str(_DATA / "ota1.spice"), 1, pdk="sky130",
+    return g013.run(str(_DATA / "ota1.spice"), 1, pdk="sky130A",
                     params_paths=[str(_DATA / "ota1_params.json")])
 
 
@@ -127,8 +133,9 @@ def test_p8_ota1_cap_variants():
     out = _ota1()
     xc1 = next(b for b in out["blocks"] if b["inst"] == "xc1")
     vs = xc1["variants"]
-    # [HAND] 7 shapes, none with a square footprint (w + 1.86 vs l + 0.40), each also at 90°
-    assert len(vs) == 14 and [v["is_used"] for v in vs].count(True) == 1
+    # [HAND] xc1 20.88 x 20.88, A = 435.975: r 3 w 36.165 and r 1/3 l 36.165 > 30 dropped [PDK] -> 5 shapes,
+    # none with a square footprint (w + 1.86 vs l + 0.40), each also at 90°
+    assert len(vs) == 10 and [v["is_used"] for v in vs].count(True) == 1
     w, l = xc1["parameters"]["pcell"]["w"], xc1["parameters"]["pcell"]["l"]
     for v in vs:
         assert v["unit_pcell"]["w"] * v["unit_pcell"]["l"] == pytest.approx(w * l, rel=1e-3)

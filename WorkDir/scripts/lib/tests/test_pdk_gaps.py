@@ -14,8 +14,6 @@ Expected values:
   C3 hand device: diff 1x1 with nsdm over it by n/psdm.5a 0.125 (bbox = nsdm). In a p_ring with
      clearance c on one side the ring tap is c + 0.125 from the diff: difftap.3 0.27 -> c = 0.145
      (n/psdm.7 0.13 -> c >= 0.005 is weaker). Today's pdk.json nfet_01v8 clearance left/right 0.145.
-  C4 today's WorkDir/pdk/sky130/pdk.json (Docker characterisation, magic + KLayout deck): equal
-     within one grid step, else listed in KNOWN with its cause (user approves each entry).
   C5 every gf180mcuD scan finds a minimum.
   C6 the PDK's own DRC deck (host klayout): clean at the minimum, failing one grid step below
      (rules both the deck and pdk_rules have; the fixture's models' own deck hits subtracted).
@@ -45,37 +43,12 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import pcell                 # noqa: E402
 import pdk_cells             # noqa: E402
 import pdk_gaps              # noqa: E402
 import pdk_rules             # noqa: E402
 from test_pdk_rule_checks import KLAYOUT, TOP, _as_ids, _deck     # noqa: E402
 
 GRID = 0.005
-TOL = GRID + 1e-9
-# C4: differences to today's pdk.json, key -> cause. Filled after the first run, each entry
-# approved by the user.
-KNOWN: dict = {
-    # approved 2026-12-14: new 0.03 larger on all 9 MOS; limited by poly.6 (gate to tap 0.3,
-    # projection; pce_tech from the rule manual, not in sky130A_mr.drc) instead of difftap.3 0.27
-    "*fet*/clearance/bottom": "poly.6 gate to tap 0.3, a rule today's characterisation never checked",
-    # approved 2026-12-14: old 0.7 is the hvi.5 hand floor (characterize.json structure_gap_min),
-    # no checker has it; it moves into alda_<pdk>.json in phase 3d
-    "structure_gap/n_ring|p_ring_hv": "hvi.5 hand floor 0.70",
-    "structure_gap/p_ring_hv|riso": "hvi.5 hand floor 0.70",
-    "structure_gap/p_ring_hv|var": "hvi.5 hand floor 0.70",
-    "block_gap/n_ring|p_ring_hv": "hvi.5 hand floor 0.70",
-    "block_gap/p_ring_hv|riso": "hvi.5 hand floor 0.70",
-    "block_gap/p_ring_hv|var": "hvi.5 hand floor 0.70",
-    # approved 2026-12-14 (phase 3b-2: frames scanned): the same hvi.5 hand floor
-    "structure_gap/p_ring_hv|dnw_frame": "hvi.5 hand floor 0.70",
-    "block_gap/p_ring_hv|dnw_frame": "hvi.5 hand floor 0.70",
-    # approved 2026-12-15 (phase 4c: every facing side pair scanned): a mirrored MIM cap's met3 edge
-    # faces the other's capm plate; the old one-sided scan missed it (sky01 export broke capm.2a at 0.4)
-    "structure_gap/cap|cap": "capm.2a 0.44 with one cap mirrored",
-}
-
-
 def _cell(pdk: str, shapes: list) -> tuple:
     ly = pya.Layout()
     ly.dbu = 0.001
@@ -125,46 +98,11 @@ def test_c3_clearance_hand(side):
     assert pdk_gaps.clearance("sky130A", "p_ring", dev, side, -0.3, 2.0)["min"] == pytest.approx(0.145)
 
 
-# --- C4 / C5 whole PDKs -----------------------------------------------------------------------
+# --- C5 whole PDKs -----------------------------------------------------------------------
 
 @functools.cache
 def _result(pdk: str) -> dict:
     return pdk_gaps.characterize(pdk)
-
-
-def _pair(key: str) -> frozenset:
-    return frozenset(key.split("|"))
-
-
-def _known(key: str) -> bool:
-    return any(Path(key).match(k) or key == k for k in KNOWN)
-
-
-def test_c4_sky130_matches_todays_pdk_json():
-    new, old = _result("sky130A"), pcell.load_pdk("sky130")
-    diffs = []
-
-    def cmp(key, a, b):
-        if a is not None and b is not None and abs(a - b) > TOL and not _known(key):
-            diffs.append(f"{key}: new {a} old {b}")
-
-    for m, d in new["devices"].items():
-        o = old["devices"].get(m)
-        if not o or not o.get("clearance"):
-            continue
-        for s, v in d["clearance"].items():
-            cmp(f"{m}/clearance/{s}", v, o["clearance"][s])
-        cmp(f"{m}/gap/x", d["gap"]["x"], o["gap"]["x"])
-        if "x_routed" in d["gap"] and "x_routed" in o["gap"]:
-            cmp(f"{m}/gap/x_routed", d["gap"]["x_routed"], o["gap"]["x_routed"])
-        for p, v in d["gap"]["y"].items():
-            cmp(f"{m}/gap/y/{p}", v, o["gap"]["y"][p])
-    for sec in ("structure_gap", "block_gap"):
-        olds = {_pair(k): v for k, v in old[sec].items()}
-        for k, v in new[sec].items():
-            if _pair(k) in olds:
-                cmp(f"{sec}/{k}", v.get("min"), olds[_pair(k)].get("min"))
-    assert not diffs, "\n".join(diffs)
 
 
 def test_c5_gf180_every_scan_has_a_minimum():

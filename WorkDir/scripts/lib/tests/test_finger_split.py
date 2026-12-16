@@ -8,11 +8,13 @@ Sources of expected values (never the code under test):
          N <= 4 never splits; a candidate outside the PDK's limits is dropped
   [D2]   diff_pair / cross_coupled: M'_i >= 2 per member
   [D3]   a group with any member N <= 4 never splits
-  [PDK]  sky130 pdk.json: nfet PCell map w = W/nf, nf = nf
+  [PDK]  sky130A pCell model: nfet PCell w = W/nf, nf = nf
   [NET]  #Netlists/sky01_ota1.sp .param lines 19, 21: M0 W 32.82 nf 4 m 4; M9 W 3.48 nf 1 m 32
 
+Spec for the pCell-model path (sky130A; ported from the pdk.json back end, OPEN-069): fails until
+backend_pce takes --finger-split.
 Interface assumed by these tests (plan §2, D1): finger_splits(nf, M, W, limits) -> set of
-(nf', M', W'); _device_block(..., finger_split=) and add_structures(..., finger_split=) with
+(nf', M', W'); backend_pce.device_block(..., finger_split=) and add_structures(..., finger_split=) with
 "off" (default) | "nfm"; every variant built in "nfm" mode records its split:
 lone {"nf", "multiplier", "W"}, group {"nf", "copies": {block_id: M'}}.
 """
@@ -21,10 +23,12 @@ from pathlib import Path
 
 import pytest
 
+import backend_pce
 import backend_pdkjson as bp
+import device_sizes
 import pcell
 
-PDK = pcell.load_pdk("sky130")
+PDK = pcell.load_pdk("sky130A")
 NFET = "sky130_fd_pr__nfet_01v8"
 NFET_LVT = "sky130_fd_pr__nfet_01v8_lvt"
 SKY01 = Path(__file__).resolve().parents[2].parent / "#Netlists" / "sky01_ota1.sp"
@@ -38,11 +42,12 @@ def _pairs(splits):
 def _dev(bid, model, W, L, nf, copies, d, g, s, bulk="VSS"):
     return {"block_id": bid, "inst": f"XM{bid}", "pdk_type": model, "device_class": "nmos",
             "device_group": "mos", "terminals": {"drain": d, "gate": g, "source": s, "bulk": bulk},
-            "parsed": {"W": W, "L": L, "nf": nf}, "copies": copies}
+            "parsed": {"w": W, "l": L, "nf": nf}, "copies": copies,
+            "sized": device_sizes.size("sky130A", model, {"w": W, "l": L, "nf": nf})}
 
 
 def _block(dev, finger_split="off"):
-    b = bp._device_block(dev, PDK, {}, "sky130", finger_split=finger_split)
+    b = backend_pce.device_block(dev, PDK, {}, "sky130A", finger_split=finger_split)
     b["terminals"] = dev["terminals"]
     return b
 
@@ -86,8 +91,8 @@ def test_t1_limits_drop():
 # ── T2: off (default) keeps the netlist's nf and M ────────────────────────────
 
 def test_t2_off_keeps_netlist_split():
-    _, devs, hier = bp.netlist_devices(SKY01, PDK, {})
-    blocks, _, _ = bp.generate_blocks(devs, PDK, [], hier, "sky130")
+    _, devs, hier = backend_pce.read_devices(SKY01, PDK, {})
+    blocks, _, _ = bp.generate_blocks(devs, PDK, [], hier, "sky130A", device_block=backend_pce.device_block)
     by_inst = {b["inst"].lower(): b for b in blocks if "error" not in b}
     # [NET] M0 nf 4 m 4; M9 nf 1 m 32
     for inst, nf, m in (("xm0", 4, 4), ("xm9", 1, 32)):
