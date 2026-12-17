@@ -16,7 +16,8 @@ DEBUG = False
 
 
 # Minimum centre-to-centre distance between any two pins on the same bbox edge.
-# 0.5 um pin square + 0.12 um M1 min_spacing (gpdk090 DRM).
+# 0.5 um pin square + 0.12 um M1 min_spacing (removed 90 nm generic tech).
+# TODO(OPEN-072): from the run's PDK.
 _PIN_MIN_PITCH = 0.62
 
 logger = get_logger(__name__, DEBUG)

@@ -37,7 +37,7 @@ class Block:
     power_rail: str | None   # VDD | VSS | None
     placed: dict | None = None  # {x, y, rotation_deg, variant_index, ...} when placed
     inst: str = ""              # netlist instance name (netlist-driven generators)
-    spacing_key: str = ""       # 012: "<pdk>:<ring class>", its pdk.json gap (lib/spacing)
+    spacing_key: str = ""       # 012: "<pdk>:<ring class>", its PDK gap (lib/spacing)
 
 
 @dataclass

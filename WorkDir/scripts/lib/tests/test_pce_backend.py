@@ -16,7 +16,7 @@ Expected values:
 
 Interface assumed:
   pcell.load_pdk(pdk) for a folder with devices_<pdk>.json -> pdk_model.load(pdk), "source": "pce"
-  pcell.pcell_params / footprint / pin_rects as for pdk.json PDKs; pcell.origin(pdk, model, params)
+  pcell.pcell_params / footprint / pin_rects; pcell.origin(pdk, model, params)
   -> (x0, y0); pcell.pin_groups(pdk, model, params) -> {group: layer}
   013 run(netlist, seed, pdk="sky130A" | "gf180mcuD", random_sizes=...) through lib/backend_pce
 """
@@ -137,7 +137,7 @@ F4 = [("sky130A", p) for p in sorted(_NETLISTS.glob("sky*.sp"))] + \
      [("gf180mcuD", _NETLISTS / "gf180" / "gf01_opc.sp"), ("gf180mcuD", _NETLISTS / "gf180" / "gf02_vbgen_ota.sp")]
 
 
-# sky16 is built to be rejected (symmetric pair on different bulk nets, as test_b6 for pdk.json);
+# sky16 is built to be rejected (symmetric pair on different bulk nets, as the former test_b6);
 # approved 2026-12-14: F4 expects that error for it
 REJECTED = {"sky16_ex_dp_one_sided_bulk.sp": "Symmetric devices on different bulk nets"}
 

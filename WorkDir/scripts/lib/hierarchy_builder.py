@@ -81,7 +81,7 @@ logger = get_logger(__name__, DEBUG)
 # =============================================================================
 
 def _is_passive_block(blk: dict) -> bool:
-    """device_class (PDK-generic, set by 012) wins; gpdk090 names start res_/cap_."""
+    """device_class (PDK-generic, set by 012) wins; device names without one start res_/cap_."""
     if blk.get("device_class"):
         return blk["device_class"] in _PASSIVE_CLASSES
     return blk.get("device_type", "").startswith(_PASSIVE_DEVICE_PREFIXES)

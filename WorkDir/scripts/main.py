@@ -234,7 +234,7 @@ if __name__ == "__main__":
                              "always on without --netlist)")
     parser.add_argument("--finger-split", dest="finger_split", default="off", choices=["off", "nfm"],
                         help="With --netlist: nfm = MOS layout variants per nf x M split at the netlist's nf*m and "
-                             "finger width; may change the circuit's parameters (pdk.json PDKs; default: %(default)s)")
+                             "finger width; may change the circuit's parameters (not yet on the pCell-model PDKs: OPEN-069; default: %(default)s)")
     parser.add_argument("--top", default="",
                         help="With --netlist: name of the top .subckt (default: the last one in the file)")
     parser.add_argument("--stop-after", dest="stop_after", default="", choices=["", "generate"],
@@ -244,10 +244,9 @@ if __name__ == "__main__":
                         help="With --netlist: PDK of the pCell model (sky130A, gf180mcuD); "
                              "default: picked from the netlist's device models")
     parser.add_argument("--gds", nargs="?", const="", default=None,
-                        help="With a pdk.json PDK: write the placement as GDS (.oas: OASIS) with instance "
+                        help="Write the placement as GDS (.oas: OASIS) with instance "
                              "properties, net labels, airwires and the placement as meta info; without a file: "
-                             "<output-dir>/s<seed>_n<N>_py101_<version>.gds (job file: \"gds\": \"\" or a path; "
-                             "needs $PDK_ROOT for the PCells)")
+                             "<output-dir>/s<seed>_n<N>_py101_<version>.gds (job file: \"gds\": \"\" or a path)")
     parser.add_argument("--drop-unknown", dest="drop_unknown", action="store_true", default=False,
                         help="With --netlist: drop devices without a valid block (sizing / limits) "
                              "with a warning instead of stopping; listed in dropped_devices")

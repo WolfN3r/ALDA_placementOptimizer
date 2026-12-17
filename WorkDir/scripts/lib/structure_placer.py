@@ -18,7 +18,7 @@ plus W_FACE per neighbouring S/D sides on different nets (each copy may swap
 S and D; the best swaps per row are exact), plus W_WIRE per µm of each
 device's copy spanning tree.
 
-Geometry from pdk.json only: x gap = gap.x_routed (every contact can take its
+Geometry from the PDK dict (lib/pdk_model) only: x gap = gap.x_routed (every contact can take its
 own via), row gap poly to poly = max(layout_policy.row_gap_poly_min,
 n_nets * track pitch + track space) rounded up to row_gap_round, n_nets =
 distinct gate nets (gates face each other) or S/D nets (S/D face each other)
@@ -555,18 +555,13 @@ def compose_wells(pdk: dict, parts: list, rows: list, frame: tuple | None = None
     frame = (ring name, net): all parts share one deep n-well: they sit apart by its n-well
     wall, the frame is the last ring (holes = the parts' p-wells) with power pins of its net.
     A frame of lib/pdk_model gives hole, margin (hole edge to frame edge) and inset (frame edge to
-    the tap opening) itself; a pdk.json frame has them from tap_to_well and tap_inside."""
+    the tap opening) itself."""
     sg, grid = pdk["structure_gap"], pdk["grid"]
     hole = band = 0.0
     if frame:
         fr = pdk["guard_rings"][frame[0]]
         spec = fr["frame"]
-        if "margin" in spec:
-            hole, band, inset = spec["hole"], spec["margin"], spec["inset"]
-        else:
-            hole = pcell.snap(spec["tap_to_well"] - pdk["guard_rings"][spec["around"]]["tap_inset"], grid)
-            band = round(2 * spec["tap_inside"] + fr["grw_min"], _ROUND)
-            inset = round(band - spec["tap_inside"], _ROUND)
+        hole, band, inset = spec["hole"], spec["margin"], spec["inset"]
 
     def gap(a: int, b: int) -> float:
         if frame:

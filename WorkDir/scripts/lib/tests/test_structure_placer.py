@@ -2,7 +2,7 @@
 lib/structure_placer (matched structures for 012) — tests S1..S11, approved 2026-11-04.
 
 Sources of expected values:
-  [PDK]  WorkDir/pdk/sky130/pdk.json (DRC-characterised): nfet x gap 0.02 (also with a
+  [PDK]  the former sky130 characterisation (DRC): nfet x gap 0.02 (also with a
          met2 via on every S/D contact), pfet x gap -0.34, res x gap -0.71, res y gap 0.84;
          ring clearance nfet l/r 0.145 bottom 0.07 top 0.145, pfet -0.035 / -0.11 / -0.08,
          res 0.155 / 0.415 / 0.415 (top/bottom swap for R180); grw 0.23; ring PCell bbox =
@@ -36,7 +36,7 @@ NFET, PFET = "sky130_fd_pr__nfet_01v8", "sky130_fd_pr__pfet_01v8"
 RES = "sky130_fd_pr__res_xhigh_po_0p35"
 AR = (0.25, 4.0)
 TOL = 1e-6
-# Approved 2026-12-07: pdk.json from the KLayout decks only; nfet top ring clearance 0.09, not 0.135 (magic)
+# Approved 2026-12-07: PDK gaps from the KLayout decks only; nfet top ring clearance 0.09, not 0.135 (magic)
 OPEN_057 = pytest.mark.xfail(strict=True, reason="OPEN-057: rule missing from the KLayout DRC decks")
 
 

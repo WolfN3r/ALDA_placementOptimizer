@@ -32,7 +32,7 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Install engine packages
         run: python -m pip install -r requirements.txt
-      - name: ILP with warmups (random gpdk090 netlist)
+      - name: ILP with warmups (random sky130A netlist)
         run: python WorkDir/scripts/main.py --num-blocks 12 --run-mode user --topology ILPTopology --optimizer ILPOptimizer --solver highs --solver-preset fast --output-dir ci_out --log ci_out/ilp.jsonl
       - name: Exhaustive (all four placers)
         run: python WorkDir/scripts/main.py --num-blocks 12 --run-mode exhaustive --solver highs --solver-preset fast --output-dir ci_out --log ci_out/exhaustive.jsonl

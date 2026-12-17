@@ -2,7 +2,7 @@
 lib/route_reserve: routing room inside a child subckt (plan hierarchical_placement.md, P3, D7).
 
 Sources of expected values:
-  [PDK]  pdk/sky130/pdk.json tracks: pitch 0.28, width 0.14 (gpdk090 metal M2: the same).
+  [PDK]  sky130A tracks (alda_sky130A.json): pitch 0.28, width 0.14.
   [HAND] hand calculation shown in the comment; rectangles are (x_min, y_min, x_max, y_max).
 """
 import pytest

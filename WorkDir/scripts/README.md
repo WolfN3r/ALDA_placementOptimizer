@@ -1,6 +1,6 @@
 # ALDA Placement Optimizer — Scripts
 
-Analog IC block placement engine for gpdk090 technology.
+Analog IC block placement engine for the pCell-model PDKs sky130A and gf180mcuD.
 Separates **topology**, **optimizer**, and **cost evaluation** into independent layers so any combination can be compared with a single run.
 
 ---
@@ -62,7 +62,7 @@ Runs all stages in sequence. Edit the configuration block at the top:
 
 ### `001_netlistGenerator.py` — Random Netlist Generator
 
-Writes a random gpdk090 SPICE netlist (diff pairs, current mirrors, single devices, random wiring) for runs without `--netlist`; `main.py` then runs it through `013_deviceGenerator.py` with random sizes (equal within a group).
+Writes a random sky130A SPICE netlist (diff pairs, current mirrors, single devices, random wiring) for runs without `--netlist`; `main.py` then runs it through `013_deviceGenerator.py` with random sizes (equal within a group).
 
 **Reads from:** `WorkDir/myPDK/`
 **Outputs:** `WorkDir/#Netlists/generated/r_s{seed}_n{N}.sp`
@@ -92,7 +92,7 @@ Tries multiple (topology, optimizer) combinations and reports which produced the
 ```json
 {
   "generation_params": { ... },
-  "technology": "gpdk090_simple_tech",
+  "technology": "sky130A",
   "netlist": { ... },
   "symmetry_constraints": { ... },
   "placement_results": {
@@ -134,7 +134,7 @@ Tries multiple (topology, optimizer) combinations and reports which produced the
 | File | What it does |
 |------|-------------|
 | `log_setup.py` | Shared logger — always writes to `logs/`, mirrors to stderr when `DEBUG=True` |
-| `spacing.py` | `compute_block_spacing(a, b) → SpacingResult` — DRC clearance between two blocks, backed by `gpdk090_device_rules.json` |
+| `spacing.py` | `compute_block_spacing(a, b) → SpacingResult` — DRC clearance between two blocks: the PDK gap of their spacing_keys (`lib/pdk_model`) |
 | `topology_base.py` | Abstract base classes: `TopologyBase`, `SAMixin`, `GAMixin` — the interface that optimizers program against |
 | `cost_evaluator.py` | `CostEvaluator.evaluate(positions)` — normalized area + HPWL + aspect-ratio cost, topology-agnostic |
 | `sa_optimizer.py` | `SimulatedAnnealingOptimizer` — Huang 1986 adaptive cooling, undo-closure loop, auto-calibration |

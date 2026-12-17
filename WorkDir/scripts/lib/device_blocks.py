@@ -1,6 +1,6 @@
 """
 Device blocks and structures of the one-pass generator (013_deviceGenerator.py), shared by its
-back ends (lib/backend_pce; lib/backend_pdkjson until plan remove_gpdk090_sky130_pdkjson 6e):
+back end (lib/backend_pce):
 blocks from the PCell footprints (lib/pcell; 012's block generator; the device's block comes from
 the back end's device_block), and a structure for every group (from 012):
 every active MOS group, sensitive single transistor and resistor chain as rows of PCells in a
@@ -95,7 +95,7 @@ def copy_variants(w: float, h: float, copies: int, gx: float, gy: float) -> list
 def finger_splits(nf: int, M: int, W: float, limits: dict) -> set:
     """Splits (nf', M', W') of a MOS device (nf fingers, M copies, width W per copy) at its
     finger width W / nf: its own, plus every even nf' dividing N = nf * M (none when
-    N <= _SPLIT_N_MAX_KEEP). A split outside the PDK's limits (pdk.json "limits") is dropped."""
+    N <= _SPLIT_N_MAX_KEEP). A split outside the PDK's "limits" is dropped."""
     nf, M = int(nf), int(M)
     n = nf * M
     out = {(nf, M, W)}
@@ -126,7 +126,7 @@ def segment_pcell(pdk: dict, model: str, L: float, s: int) -> dict | None:
 def segment_counts(pdk: dict, model: str, L: float, k: int) -> list:
     """Segment counts s = 1, 2, ... for a chain of k equal resistors of length
     L, up to the first whose one row of k*s segments is at least as wide as tall.
-    Only s = 1 for a model without a series (end-resistance) model in pdk.json."""
+    Only s = 1 for a model without a series (end-resistance) model in the PDK dict."""
     if "series" not in pdk["devices"][model]:
         return [1]
     gx = pdk["devices"][model]["gap"]["x"]
@@ -164,7 +164,7 @@ def _gaps(pdk: dict, model: str, params: dict) -> tuple[float, float]:
 def _cap_detail(pdk: dict, model: str, params: dict, slots: list, terminals: dict) -> dict:
     """Viewer / export detail of a MIM cap variant in the block frame (same "routing" shape as
     lib/block_router): per copy the met3 bottom plate (the whole cell), capm (w x l at the PCell
-    origin), the met4 top plate and the met4 bottom-plate strap (pdk.json pins), both as block
+    origin), the met4 top plate and the met4 bottom-plate strap (PDK pins), both as block
     pins. magic extracts the cap as (*mimcap, *m3): n1 = top plate, n2 = bottom plate."""
     x0, y0 = pcell.origin(pdk, model, params)
     layer = {g: next(n for n, l in pdk["routing"]["layers"].items() if l["gds"] == pcell.layer_gds(pdk, gds))
@@ -185,7 +185,7 @@ def _cap_detail(pdk: dict, model: str, params: dict, slots: list, terminals: dic
 
 
 def _pin_detail(pdk: dict, model: str, params: dict, slots: list, terminals: dict) -> dict:
-    """Viewer detail of a variant without in-block routing: per copy every pdk.json pin
+    """Viewer detail of a variant without in-block routing: per copy every PDK pin
     rect in the block frame with its layer (gds) and terminal. A group named after a
     terminal is that terminal; "ends" (res) are _ENDS by order; others (MOS sd) have none."""
     x0, y0 = pcell.origin(pdk, model, params)
@@ -576,7 +576,7 @@ def _built(g: dict, variants: list) -> dict:
 
 def add_structures(groups: list, blocks: list, sym_constraints: dict, top_ports: list, pdk: dict,
                    dnw_net: str | None, finger_split: str = "off") -> list:
-    """Structure variants for every group the pdk.json back end can build (a group it cannot
+    """Structure variants for every group the back end can build (a group it cannot
     build keeps no matching_variants); new groups for sensitive single transistors, isolated
     NMOS (deep n-well on dnw_net) and resistor chains (replacing their passive groups).
     finger_split "nfm": MOS groups also get variants per nf x M split (_group_splits)."""

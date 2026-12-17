@@ -5,7 +5,7 @@ pdk_detect: pick the PDK from a netlist's device models
 Expected PDKs come from the model names written in each netlist: sky130A names are
 WorkDir/pdk/sky130A/devices_sky130A.json devices, gf180mcuD names gf180mcuD's; a token naming
 a .subckt is a call whatever the instance's first letter. The PDKs are the pCell-model PDKs
-(plan remove_gpdk090_sky130_pdkjson 6b).
+(plan pce_only_pdks 6b).
 """
 from pathlib import Path
 

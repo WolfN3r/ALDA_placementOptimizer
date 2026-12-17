@@ -1,5 +1,5 @@
 """
-The pdk.json back end [D] of the new generator 013_deviceGenerator.py builds every group
+The back end [D] of the new generator 013_deviceGenerator.py builds every group
 (plan single_pass_device_generation.md, Phase 2; decision D3). Proposed 2026-12-02, for approval.
 
   [GOLD]  013 (pdk="sky130A") equals the 012 golden files: test_single_pass_golden.py [GOLD]
@@ -9,7 +9,7 @@ The pdk.json back end [D] of the new generator 013_deviceGenerator.py builds eve
   [ALL]   every sky* netlist but sky16 in sym_mode balanced, and sky01/03/21/22 in mirrored
           (passive pairs become one group per device): every group but passive_free has a
           variant, every variant has slots (export_gds.build_block iterates them, OPEN-054), no
-          group carries the gpdk090 intra spacing -0.24 um (topology_library.py).
+          group carries the old intra spacing -0.24 um (former topology_library.py).
   [OPEN]  a matched resistor pair is two resistors the block does not join: every routing
           shape and pin of its variants lies on one member's end pad (routing["devices"][].pads;
           slots overlap: gap.x < 0), every pin carries one of that member's nets.
@@ -75,7 +75,7 @@ def test_all_groups_built(name, sym_mode):
         if not vs or any("slots" not in v for v in vs):
             bad.append(f"group {g['group_id']} ({g['topology_type']}): {len(vs)} variant(s), slots missing")
         if g.get("intra_spacing", {}).get("x_um") == GPDK_INTRA_SPACING_X:
-            bad.append(f"group {g['group_id']} ({g['topology_type']}): gpdk090 intra spacing")
+            bad.append(f"group {g['group_id']} ({g['topology_type']}): old intra spacing -0.24")
     assert not bad, "\n".join(bad)
 
 

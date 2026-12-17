@@ -13,7 +13,7 @@ Expected values:
   C2 [PCE] difftap.3 diff_or_tap space 0.27; m1.2 met1 space 0.14 (bare 1x1 squares).
   C3 hand device: diff 1x1 with nsdm over it by n/psdm.5a 0.125 (bbox = nsdm). In a p_ring with
      clearance c on one side the ring tap is c + 0.125 from the diff: difftap.3 0.27 -> c = 0.145
-     (n/psdm.7 0.13 -> c >= 0.005 is weaker). Today's pdk.json nfet_01v8 clearance left/right 0.145.
+     (n/psdm.7 0.13 -> c >= 0.005 is weaker). In the former sky130 characterisation: nfet_01v8 clearance left/right 0.145.
   C5 every gf180mcuD scan finds a minimum.
   C6 the PDK's own DRC deck (host klayout): clean at the minimum, failing one grid step below
      (rules both the deck and pdk_rules have; the fixture's models' own deck hits subtracted).

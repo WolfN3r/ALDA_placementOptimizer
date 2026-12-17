@@ -7,7 +7,7 @@ Sources of expected values:
              about the array centre because the channel gaps alternate a, b, a, ...)
   [HASTINGS] Hastings, The Art of Analog Layout, §7.2: matched devices share a common
              centroid and have equal shares of each orientation
-  [PDK]      sky130A pCell, number from the former WorkDir/pdk/sky130/pdk.json: nfet footprint w = 0.35 + 0.5 nf + nf*l
+  [PDK]      sky130A pCell, number from the former sky130 characterisation: nfet footprint w = 0.35 + 0.5 nf + nf*l
 DP terminals are tail / out / gate, never the dummy rail (vss): the two row-end dummies of
 every DP row always face a mismatched side, so the minimum facing count is 2 per row.
 """

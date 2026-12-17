@@ -1,5 +1,5 @@
 """
-pcell.pin_rects — pin rectangles of one PCell copy from pdk.json "pins" (P1..P3), proposed 2026-11-08.
+pcell.pin_rects — pin rectangles of one PCell copy from the PDK's pins (P1..P3), proposed 2026-11-08.
 
 pin_rects(pdk, model, pcell_params, group) -> [(x0, y0, x1, y1)] in the PCell frame (same frame as
 footprint x0/y0), one per pin shape in `order`; size = max(linear size, <size>_min); every edge

@@ -1,5 +1,5 @@
 """
-The PDK's own KLayout decks as the oracle for 013 on sky130A (plan remove_gpdk090_sky130_pdkjson
+The PDK's own KLayout decks as the oracle for 013 on sky130A (plan pce_only_pdks
 6c, D1/D2; tests approved 2026-12-15). Expected values are not ours: the layout is the PDK's pCells
 (export_gds.build_block, pdk_gaps fixtures), the judge is WorkDir/pdk/sky130A/libs.tech/klayout
 drc/sky130A_mr.drc (feol, beol, offgrid) and lvs/sky130.lvs, run by the `klayout` binary.

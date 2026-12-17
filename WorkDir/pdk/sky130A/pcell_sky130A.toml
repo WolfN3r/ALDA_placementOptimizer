@@ -117,8 +117,8 @@ lines = [
 #   contacts    [cut layer, conductor below, conductor above]
 #   joins       conductors joined where they overlap, without a cut
 #   pin_layers  conductors that can be pins, bottom to top: a net's pin is the highest one it reaches
-#   also_pins   conductors that are always pins of their net, besides the highest (the n-well, as in
-#               gpdk090: a pfet without a tap still has its body)
+#   also_pins   conductors that are always pins of their net, besides the highest (the n-well: a pfet
+#               without a tap still has its body)
 [connectivity]
 conductors = [
     { name = "nwell", layer = "nwell drawing" },

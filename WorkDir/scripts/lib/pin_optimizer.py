@@ -25,7 +25,8 @@ import milp
 import pcell
 import pdk_fallback
 
-# PDK geometry constants (gpdk090, from gpdk090_tech_simple.json)
+# Pin geometry constants of the removed 90 nm generic tech, used for every PDK.
+# TODO(OPEN-072): take them from the run's PDK (routing / tracks).
 _PIN_W       = 0.24   # signal pin rectangle width/height (µm); VIA1 cut+2×enc
 _PIN_HALF    = _PIN_W / 2     # 0.12
 _M1_SPC      = 0.12   # M1 min_spacing (µm)
@@ -204,7 +205,7 @@ def _compute_chip_rails(placed_blocks: dict, nets: list, pdk: dict) -> dict:
     """Wide M1 rails above (VDD) and below (VSS) the full placement bounding box.
 
     Clearance between the outermost block edge and the near edge of the rail is
-    10× the routing-grid vertical pitch (≈ 2.80 µm for gpdk090), giving the
+    10× the routing-grid vertical pitch (2.80 µm for sky130A), giving the
     router sufficient space between the chip rail and the top/bottom block edges.
     """
     chip_bboxes = [

@@ -30,7 +30,7 @@ def _data(blocks: list[tuple[str, tuple[float, float, float, float]]], pdk: str 
                          hpwl_um=0.0, aspect_ratio=1.0, n_iterations=0, t_total_ms=0.0,
                          placed_blocks=placed, all_runs=[])
     return PlacementData(file_path="", generation_params={"pdk": pdk} if pdk else {},
-                         technology=pdk or "gpdk090", blocks=bl, nets=[], symmetry_constraints={},
+                         technology=pdk or "", blocks=bl, nets=[], symmetry_constraints={},
                          groups=[], placement_config={}, has_placement=True, placement_result=pr)
 
 

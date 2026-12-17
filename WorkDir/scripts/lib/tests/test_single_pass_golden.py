@@ -4,14 +4,14 @@ The device generators' output is the contract of the single-pass rework
 
   [GOLD]  data/golden_single_pass/<netlist>.json.gz: the full run() output of 013 on sky130A,
           seed 42, sym_mode balanced, netlist sizes; every key must stay equal. Frozen 2026-12-15
-          (plan remove_gpdk090_sky130_pdkjson 6c, D1) only for netlists whose variants pass the PDK's
+          (plan pce_only_pdks 6c, D1) only for netlists whose variants pass the PDK's
           own DRC and LVS decks (test_klayout_oracle K1, K2): a06, a08, sky01, sky10, sky12, sky13,
           sky14, sky15, sky17. The other netlists of the 011/012 goldens get one once their
           OPEN items (OPEN-001, 050, 052, 063-065) are fixed.
 
   [PAIR]  the 11 passive pairs of sky03 / sky22 get a sky130 structure (plan Phase 2; fails
           until then). Approved 2026-12-02: four checks per pair, sizes by hand from
-          WorkDir/pdk/sky130/pdk.json (not exact sizes: the arrangement is Phase 2's choice and
+          the former sky130 characterisation (not exact sizes: the arrangement is Phase 2's choice and
           routing may grow a variant):
           1. every variant has slots;
           2. the non-dummy slots hold exactly the pair's blocks;
@@ -81,7 +81,7 @@ def test_output_equals_golden(golden):
 
 
 # --- [PAIR] passive pairs get a sky130 structure -----------------------------------------
-# pdk.json, sky130_fd_pr__<model>:
+# the former sky130 characterisation, sky130_fd_pr__<model>:
 #   res_xhigh_po_0p69: footprint w 1.27, h len + 4.72; clearance l/r 0.325, b/t 0.415; gap x -0.37, y 0.84
 #   res_xhigh_po_0p35: footprint w 1.27, h len + 4.72; clearance l/r 0.155, b/t 0.415; gap x -0.71, y 0.84
 #   cap_mim_m3_1:      footprint w w + 1.86, h l + 0.40; no ring; structure_gap cap|cap allows 0.0

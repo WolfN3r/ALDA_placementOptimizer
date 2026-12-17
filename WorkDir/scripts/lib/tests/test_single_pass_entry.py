@@ -5,7 +5,7 @@ Phase 4). Proposed 2026-12-02, for approval.
   [ROUND] the hierarchical sky130 netlists (sky20, sky21, sky22) through 013 (PDK detected from
           the netlist) and 021: in every round, every group but passive_free has a variant and
           every variant has slots (export_gds.build_block iterates them, OPEN-054); no round
-          group carries the gpdk090 intra spacing -0.24 um (topology_library.py).
+          group carries the old intra spacing -0.24 um (former topology_library.py).
 """
 import importlib.util
 from pathlib import Path
@@ -45,5 +45,5 @@ def test_round_groups_built(name):
             if not vs or any("slots" not in v for v in vs):
                 bad.append(f"{r['subckt']} group {g['group_id']} ({g['topology_type']}): no slotted variant")
             if g.get("intra_spacing", {}).get("x_um") == GPDK_INTRA_SPACING_X:
-                bad.append(f"{r['subckt']} group {g['group_id']} ({g['topology_type']}): gpdk090 intra spacing")
+                bad.append(f"{r['subckt']} group {g['group_id']} ({g['topology_type']}): old intra spacing -0.24")
     assert not bad, "\n".join(bad)

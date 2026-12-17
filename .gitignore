@@ -50,8 +50,8 @@ __pycache__/
 .DS_Store
 Thumbs.db
 *.numbers
-# Routing stage 201 (MAGICAL Anaroute, gpdk090): kept locally, not in git (plan pce_only_pdks 6e)
+# Routing stage 201 (MAGICAL Anaroute): kept locally, not in git (plan pce_only_pdks 6e)
 WorkDir/scripts/201_routingOptimizer.py
 WorkDir/scripts/lib/magical_transponder.py
 WorkDir/Anaroute/
-WorkDir/myPDK/gpdk090_tech_simple.json
+WorkDir/myPDK/*_tech_simple.json

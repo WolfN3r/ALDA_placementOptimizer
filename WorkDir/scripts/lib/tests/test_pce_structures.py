@@ -1,6 +1,6 @@
 """
 013 builds structures for the pCell-model PDKs (plan pce_model_devices.md phase 4a, tests G1–G5
-approved 2026-12-15; G6 = the existing suite: pdk.json PDKs unchanged). Written before the
+approved 2026-12-15; G6 = the existing suite unchanged). Written before the
 implementation.
 
 Expected values:
@@ -14,13 +14,13 @@ Expected values:
      0.36, centred on each finger (fingers 0.44..0.72 and 1.24..1.52 for l 0.28, ld 0.44:
      test_pdk_cells hand values); the metal1 pad is the gate pin; with the scanned dy the device breaks
      no rule its bare pCell does not (pins named by the conductor, metal1); one grid step (0.005) closer it does.
-  G4 channel-layer insets: sky130 nfet as the fit of the former sky130 pdk.json (inset_bottom 0, inset_top 0.02);
+  G4 channel-layer insets: sky130 nfet as the fit of the former sky130 characterisation (inset_bottom 0, inset_top 0.02);
      gf180 nfet bottom: Nplus -0.23, poly -0.22 (test_pdk_cells hand values) -> 0.01.
   G5 013 on gf01, gf02, sky01, sky12 and sky17 (NMOS bulk off ground: deep n-well frame): every MOS
      group and every sensitive single has variants; nothing else is reported unbuilt.
 
 Interface assumed:
-  pcell.load_pdk(pdk)["routing" | "tracks" | "layout_policy"] in the pdk.json shape
+  pcell.load_pdk(pdk)["routing" | "tracks" | "layout_policy"] in the PDK dict shape (lib/pdk_model)
   pdk_contacts.geometry(pdk, device, params, dy=None) -> pdk_cells.device_geometry with landings;
   pdk_contacts._scanned(pdk)[device] -> dy; pcell.insets(pdk, model, params) -> (bottom, top)
 """

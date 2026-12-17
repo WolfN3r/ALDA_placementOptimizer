@@ -140,7 +140,7 @@ def _terminal_nets(dev: dict) -> Dict[str, str]:
 
 
 def _polarity(L: dict) -> str:
-    """device_class (PDK-generic, set by lib/device_blocks / the 013 back ends) wins; gpdk090 names carry "pmos"."""
+    """device_class (PDK-generic, set by lib/device_blocks / the 013 back ends) wins; device names without one carry "pmos"."""
     if L.get("device_class"):
         return "p" if L["device_class"] == "pmos" else "n"
     return "p" if "pmos" in L["pdk_type"].lower() else "n"

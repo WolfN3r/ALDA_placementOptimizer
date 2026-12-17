@@ -37,7 +37,7 @@ When `--drc` is supplied the app never opens a window. The placement is checked 
 ```bash
 python WorkDir/viewer/main.py \
     --input WorkDir/json_files/s13_n7_py101_v01.json \
-    --drc   WorkDir/myPDK/gpdk090_device_rules.json
+    --drc   WorkDir/pdk/sky130A/gaps_sky130A.json
 ```
 
 ### Arguments
@@ -45,7 +45,7 @@ python WorkDir/viewer/main.py \
 | Argument | Required | Description |
 |----------|----------|-------------|
 | `--input <JSON>` | yes (CLI) | Placement JSON file to check |
-| `--drc <PDK_JSON>` | — | PDK rules file; enables CLI mode when present |
+| `--drc <PDK_JSON>` | — | the run's `gaps_<pdk>.json`; enables CLI mode when present |
 
 ### Exit codes
 
@@ -59,18 +59,17 @@ python WorkDir/viewer/main.py \
 
 ```
 Input   : …/json_files/s13_n7_py101_v01.json
-PDK     : …/myPDK/gpdk090_device_rules.json
+PDK     : …/pdk/sky130A/gaps_sky130A.json
 Blocks  : 7 placed
 
 DRC result: 10 violation(s) found
 ------------------------------------------------------------------------
-  B0 <-> B1: different_bulks (active)  required 2.000 µm,  actual 1.000 µm
-  B0 <-> B2: different_bulks (poly)    required 3.000 µm,  actual 1.500 µm
+  B0 <-> B1: block_gap (active)  required 1.270 µm,  actual 1.000 µm
+  B0 <-> B2: block_gap (poly)    required 0.380 µm,  actual 0.300 µm
   …
 ------------------------------------------------------------------------
 Summary:
-    5  different_bulks
-    5  different_deviceGroups
+   10  block_gap
 ```
 
 ---
@@ -204,12 +203,12 @@ Click the **DRC** toolbar button to open the DRC window.
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│  PDK Rules: […/gpdk090_device_rules.json]        [ Browse…] │
+│  PDK Rules: […/gaps_sky130A.json]                 [ Browse…] │
 │  [ Run DRC ]                          27 violations found   │
 │  Violations:                                                 │
 │  ┌───────────────────────────────────────────────────────┐  │
-│  │ B0 <-> B1: different_bulks (active)  req 2µm  act 1µm│  │
-│  │ B0 <-> B2: different_bulks (poly)    req 3µm  act 1µm│  │
+│  │ B0 <-> B1: block_gap (active)  req 1.27µm  act 1µm   │  │
+│  │ B0 <-> B2: block_gap (poly)    req 0.38µm  act 0.3µm │  │
 │  │ …                                                     │  │
 │  └───────────────────────────────────────────────────────┘  │
 │  [ ] Show All Errors                      [ Clear Highlights]│
@@ -218,10 +217,10 @@ Click the **DRC** toolbar button to open the DRC window.
 
 **Workflow:**
 
-1. Click **Browse…** (or edit the path directly) to point to a PDK rules JSON.
+1. The path is the run's `WorkDir/pdk/<pdk>/gaps_<pdk>.json`; **Browse…** picks another.
 2. Click **Run DRC** — the file is validated and all block pairs are checked.
 3. Click any violation in the list → the gap between the two offending blocks is highlighted on the canvas.
-4. Check **Show All Errors** → all violations are drawn simultaneously, each category in its own color.
+4. Check **Show All Errors** → all violations are drawn simultaneously.
 5. Click **Clear Highlights** to remove overlays without closing the window.
 6. Closing the DRC window removes all overlays automatically.
 
@@ -229,11 +228,7 @@ Click the **DRC** toolbar button to open the DRC window.
 
 | Category | Color | Meaning |
 |----------|-------|---------|
-| `same_cellNames` | Yellow | Same device type, insufficient spacing |
-| `same_deviceGroups` | Orange | Same voltage class, different cell |
-| `different_cellNames` | Purple | Different cell types |
-| `different_bulks` | Magenta | Different well/bulk connections |
-| `different_deviceGroups` | Red | Different voltage class (LV ↔ HV) |
+| `block_gap` | Red | Gap below the PDK gap of the two blocks' spacing_keys |
 | Physical overlap | Red stripe | Bboxes physically intersect |
 
 Each highlight is a filled rectangle drawn in the gap between the two blocks' closest facing edges, clipped to the shared band where those edges actually face each other.
@@ -242,60 +237,12 @@ Each highlight is a filled rectangle drawn in the gap between the two blocks' cl
 
 ## DRC evaluation — how it works
 
-### PDK rules file
+### PDK gaps
 
-The checker reads `gpdk090_device_rules.json`, which contains three relevant sections:
-
-**`device_topology`** — classifies each device type into a voltage group and a bulk connection:
-
-```json
-"device_topology": {
-  "nmos1v_nat": { "device_group": "LV", "bulk": "VSSA" },
-  "nmos2v_nat": { "device_group": "HV", "bulk": "VSSD" },
-  "pmos1v_nat": { "device_group": "LV", "bulk": "VDDA" },
-  "pmos2v_nat": { "device_group": "HV", "bulk": "VDDD" }
-}
-```
-
-**`device_spacing`** — minimum spacing values (µm) for pairs of the **same** device type. Negative values mean a controlled overlap is allowed (e.g. merged diffusion):
-
-```json
-"nmos1v_nat": {
-  "common_bulk":    { "active": -0.24, "poly": 1.0 },
-  "common_active":  { "active": -0.24, "poly": 1.0 },
-  "same_cellNames": { "active":  1.0,  "poly": 1.0 }
-}
-```
-
-**`between_topologies`** — spacing costs for pairs of **different** device types, keyed by the topology category determined by the decision tree:
-
-```json
-"same_cellNames":         { "active": 2, "poly": 3 },
-"same_deviceGroups":      { "active": 4, "poly": 5 },
-"different_cellNames":    { "active": 6, "poly": 7 },
-"different_bulks":        { "WPE_active": 2, "WPE_poly": 3 },
-"different_deviceGroups": { "WPE_active": 5, "WPE_poly": 6 }
-```
-
-`WPE_active` / `WPE_poly` are Well-Proximity-Effect distances; they apply whenever devices cross a bulk or voltage-class boundary.
-
-### Topology decision tree
-
-For each block pair the checker walks this tree (read from the PDK, not hardcoded):
-
-```
-Are the device types the same?
-  YES → device_spacing / same_cellNames
-  NO  →
-    Same device_group (LV/HV)?
-      NO  → different_deviceGroups  (WPE rules)
-      YES →
-        Same bulk (VSSA/VDDA/…)?
-          NO  → different_bulks      (WPE rules)
-          YES → same_deviceGroups
-```
-
-Unknown device types fall back to `different_deviceGroups` (worst case).
+Every block of a run carries a `spacing_key` `"<pdk>:<ring class>"` (013). The required gap of a pair is the
+PDK gap of their two keys (`block_gap`, or `structure_gap` without a ring) from `WorkDir/pdk/<pdk>/gaps_<pdk>.json`,
+measured by `lib/pdk_gaps.py` with the PDK's own pCells and rules (`lib/spacing.compute_block_spacing`). The gap
+is the same in x and y. A composite block (keys joined by `+`) takes the worst gap over its members.
 
 ### Spacing directions — active vs poly
 
@@ -316,7 +263,7 @@ For two axis-aligned bounding boxes:
 
 - **Active check** fires when the blocks share a horizontal band (Y-extents touch or overlap). The gap measured is in X (active direction, rot=0).
 - **Poly check** fires when the blocks share a vertical band (X-extents touch or overlap). The gap measured is in Y (poly direction, rot=0).
-- **Diagonal pairs** (gaps in both X and Y simultaneously) have no facing edges and are skipped for non-WPE categories. For WPE categories (`different_bulks`, `different_deviceGroups`) a Euclidean corner-distance check is applied instead: `sqrt(active_gap² + poly_gap²)` must exceed `max(req_active, req_poly)`. This avoids false positives where one dimension has a large gap (e.g. 13 µm in Y) that makes the actual corner distance safe even though the other dimension's gap is small.
+- **Diagonal pairs** (gaps in both X and Y simultaneously) have no facing edges and are skipped.
 
 This avoids false positives for blocks that are side-by-side horizontally but happen to have zero vertical gap — a naive algorithm would report a poly violation of 0 µm for every horizontal neighbor.
 
@@ -333,9 +280,9 @@ All spacing values are in **micrometers (µm)** and reference the placed `main_b
 
 ---
 
-## GDS export (optional)
+## GDS export
 
-A `gds_exporter.py` stub is included. It requires `pip install gdstk` and is not yet wired to a menu item.
+**Tools → Export GDS** writes the placement of a `sky130A` / `gf180mcuD` run with the PDK's own pCells (`WorkDir/pdk/export_gds.py`), optionally with DRC.
 
 ---
 
@@ -344,10 +291,6 @@ A `gds_exporter.py` stub is included. It requires `pip install gdstk` and is not
 ### Marginal spacing — boundary pairs
 
 The optimizer sometimes places blocks at **exactly** the required spacing (gap == threshold). These are technically compliant but fragile — any floating-point rounding or PDK update would flip them into violations. The DRC checker currently treats them as clean (gap is not strictly less than threshold). A future improvement would be a separate "marginal" warning level that flags pairs within, say, 5 % of the required spacing.
-
-### `same_deviceGroups` category currently unreachable
-
-With the four device types in `gpdk090_device_rules.json` (`nmos1v`, `nmos2v`, `pmos1v`, `pmos2v`) every same-group pair (LV–LV or HV–HV) always has a different bulk, so all same-group pairs are classified as `different_bulks`. The `same_deviceGroups` spacing rules (active=4 µm, poly=5 µm) are never exercised. Once passive devices (RES, MIMCAP) are added to the PDK they will introduce pairs within the same group and same bulk, making this category active and its spacing rules testable.
 
 ### Mixed-rotation block pairs
 

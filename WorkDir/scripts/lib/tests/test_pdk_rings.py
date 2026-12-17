@@ -10,7 +10,7 @@ Expected values are hand calculations from rule values, cited by rule ID:
 sky130A (all four kinds): band carries one row of licon1 + mcon (stacked, same places).
   cut size  = max(licon.1 0.17, ct.1 0.17) = 0.17; cut space = max(MR_licon.SP.1 0.17, ct.2 0.19) = 0.19
   grw_min   = max(difftap.1_c 0.15, li.1 0.17, m1.1 0.14,
-                  0.17 + 2*max(licon.7 0, li.5 0, ct.4 0, m1.4 0.03)) = 0.23   (= today's pdk.json grw_min)
+                  0.17 + 2*max(licon.7 0, li.5 0, ct.4 0, m1.4 0.03)) = 0.23   (= grw_min of the former sky130 characterisation)
   implant   = tap sized by n/psdm.5b 0.125
   fills     n_ring: nwell 0.18 (difftap.10); p_ring_hv: hvi 0.18 (hvdifftap.22);
             n_ring_hv: nwell and hvi 0.33 (hvdifftap.19, hvi_and_nwell over tap)

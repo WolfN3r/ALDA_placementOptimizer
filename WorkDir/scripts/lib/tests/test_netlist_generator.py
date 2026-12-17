@@ -1,7 +1,7 @@
 """
 001_netlistGenerator: random sky130A netlist (diff pairs, current mirrors, single devices),
 replaces 001_L1blocksGenerator (plan single_pass_device_generation.md D5; tests approved
-2026-12-02; sky130A since plan remove_gpdk090_sky130_pdkjson 6b). Device names say what was
+2026-12-02; sky130A since plan pce_only_pdks 6b). Device names say what was
 generated: xmdp<k>a/b = diff pair, xmcm<k>a/b = current mirror, xms<k> = single.
 
   [NG1] same seed -> same text; another seed -> different text

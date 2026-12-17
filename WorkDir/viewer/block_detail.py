@@ -9,10 +9,9 @@ Modes (user 2026-11-09):
   "abstract" — slots filled in their group colour with the gate side as a bar, routing as
                centrelines (met3 thick, met2 / met1 thin), via2 dots.
 MIM caps (012 cap detail): met3 bottom plate, capm, met4 top plate and bottom-plate strap.
-Unrouted variants (012 "detail": every other class) draw their pdk.json pin rects per copy:
+Unrouted variants (012 "detail": every other class) draw their PDK pin rects per copy:
 "layers" hatched in the pin layer's colour, "abstract" outlined in the group colour.
-Layer colours come from the run's PDK (set_pdk: WorkDir/pdk/<pdk>/layers.json, written by
-pdk_convert from the PDK's .lyp), else the built-in table.
+Layer colours come from the run's PDK (set_pdk: WorkDir/pdk/<pdk>/layers.json), else the built-in table.
 Both draw the guard ring, its power pins (band outlined in the rail colour) and the block
 pins (tab + net name). Coordinates are the
 variant's own frame (µm, y up); `place(x, y)` maps a point to the scene (offset, y flip,
@@ -54,7 +53,7 @@ _GDS_NAME: dict = {}    # (layer, datatype) -> name, from set_pdk
 
 def set_pdk(name: str | None) -> None:
     """Layer names and colours of the run's PDK (WorkDir/pdk/<name>/layers.json); none
-    there (e.g. gpdk090 runs): the built-in colours."""
+    there: the built-in colours."""
     LAYER.clear()
     LAYER.update(_BUILTIN_LAYER)
     _GDS_NAME.clear()

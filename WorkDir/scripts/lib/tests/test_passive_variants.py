@@ -3,7 +3,7 @@
 dummies, ring), MIM caps reshaped at constant area — tests P1..P8, approved 2026-11-08.
 On sky130A (pCell model) P1-P3 + P7 are the spec of resistor segments (OPEN-070: no series model in
 devices_sky130A.json) and P6 + P8 of the cap reshape (OPEN-071: backend_pce has no cap_shapes); they
-fail until those are ported from the pdk.json back end.
+fail until those are ported from the removed back end.
 
 Sources of expected values:
   [MODEL] sky130A spice models (container): R = rcon + r_per_um * L;

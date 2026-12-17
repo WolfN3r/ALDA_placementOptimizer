@@ -1,7 +1,7 @@
 """
 One loader for a PDK of the pCell model (plan pce_model_devices.md, §7 Q3): devices_<pdk>.json
 (szaboga1's model structure), alda_<pdk>.json (our additions) and gaps_<pdk>.json (pdk_gaps scans)
-merged into the spacing and ring parts of a pdk.json-shaped dict, so pdk.json readers work on it.
+merged into one PDK dict, read by pcell, spacing, structure_placer and block_router.
 Phase 3d: classes, groups, rings, gaps; footprint and pins come with phase 2b.
 
 load(pdk) -> {"pdk", "source": "pce", "grid", "devices", "guard_rings", "structure_gap", "block_gap",
@@ -17,7 +17,7 @@ load(pdk) -> {"pdk", "source": "pce", "grid", "devices", "guard_rings", "structu
   routing {layers {met1..met5: gds, pin, label, blockage, width, space}, vias {via1, via2: gds, cut,
       below, above, enc_below, enc_above [short, long], space}}, tracks {layer, width, space, pitch},
       layout_policy, channel_layer ([layer, datatype]): alda routing / tracks / layout_policy with
-      the rule IDs read (phase 4a; the pdk.json shape block_router and structure_placer read)
+      the rule IDs read (phase 4a; the shape block_router and structure_placer read)
   export_layers {annotation, blockage}: export_gds's non-mask layers (phase 4c)
 """
 from __future__ import annotations

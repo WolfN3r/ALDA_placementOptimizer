@@ -270,7 +270,7 @@
   "channel_layer": "Poly2",
   "_about_export_layers": "export_gds: annotation = non-mask layer of the slot names (VTEXT drawing); blockage = the outer-router blockage boxes, viewing only (250/0: in no layer map, no rule reads it).",
   "export_layers": {"annotation": [63, 63], "blockage": [250, 0]},
-  "_about_layout_policy": "Layout choices, not DRC (user 2026-11-04, as sky130 pdk.json): poly-to-poly row gap at least row_gap_poly_min and the channel tracks' need, rounded up to row_gap_round; tap_distance_max: largest distance of diffusion to the guard-ring tap (latch-up). channel_layer: row gaps are poly to poly.",
+  "_about_layout_policy": "Layout choices, not DRC (user 2026-11-04): poly-to-poly row gap at least row_gap_poly_min and the channel tracks' need, rounded up to row_gap_round; tap_distance_max: largest distance of diffusion to the guard-ring tap (latch-up). channel_layer: row gaps are poly to poly.",
   "layout_policy": {
     "row_gap_poly_min": 1.0,
     "row_gap_round": 0.1,

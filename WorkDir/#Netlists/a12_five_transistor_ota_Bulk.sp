@@ -1,4 +1,4 @@
-* converted from gpdk090 2026-12-15 (plans/remove_gpdk090_sky130_pdkjson.md §3)
+* converted 2026-12-15 (plans/pce_only_pdks.md §3)
 * ============================================================
 * Circuit : five_transistor_ota_Bulk
 * Source  : ALIGN analog layout examples

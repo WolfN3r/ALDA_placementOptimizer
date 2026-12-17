@@ -1,7 +1,7 @@
 """
 Step [R] of the one-pass generator: random device sizes after grouping (plan
 single_pass_device_generation.md D5; tests approved 2026-12-02; sky130A since plan
-remove_gpdk090_sky130_pdkjson 6c). 013.run(..., random_sizes=True) gives every member of a group one
+pce_only_pdks 6c). 013.run(..., random_sizes=True) gives every member of a group one
 random (w, l, nf, m) draw and every other device its own; w, l, nf ranges and steps from the PDK's
 pCell parameters (WorkDir/pdk/sky130A/devices_sky130A.json), m 1 to 4 (plan 2b assumption).
 
@@ -20,7 +20,7 @@ import pytest
 _SCRIPTS = Path(__file__).resolve().parents[2]
 _NETLISTS = _SCRIPTS.parent / "#Netlists"
 _DEVICES = json.loads((_SCRIPTS.parent / "pdk" / "sky130A" / "devices_sky130A.json").read_text())["devices"]
-_M_RANGE = (1, 4)                # plan remove_gpdk090_sky130_pdkjson 2b: copies of a random MOS size
+_M_RANGE = (1, 4)                # plan pce_only_pdks 2b: copies of a random MOS size
 _A08 = _NETLISTS / "a08_comparator1.sp"
 _STEP_TOL = 1e-6
 

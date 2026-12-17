@@ -11,7 +11,7 @@ Sources of expected values (never the code under test):
   [PDK]  sky130A pCell model: nfet PCell w = W/nf, nf = nf
   [NET]  #Netlists/sky01_ota1.sp .param lines 19, 21: M0 W 32.82 nf 4 m 4; M9 W 3.48 nf 1 m 32
 
-Spec for the pCell-model path (sky130A; ported from the pdk.json back end, OPEN-069): fails until
+Spec for the pCell-model path (sky130A; ported from the removed back end, OPEN-069): fails until
 backend_pce takes --finger-split.
 Interface assumed by these tests (plan §2, D1): finger_splits(nf, M, W, limits) -> set of
 (nf', M', W'); backend_pce.device_block(..., finger_split=) and add_structures(..., finger_split=) with

@@ -5,7 +5,7 @@ Proposed 2026-12-02, for approval.
   [PLAN]  group_blocks knows no PDK: no group carries matching_variants or intra_spacing, and
           it does not call spacing.compute_block_spacing; on the inputs
           of data/golden_single_pass (013, sky130A). [GOLD] (equal to 011's groups) removed
-          2026-12-15 with 011's goldens (plan remove_gpdk090_sky130_pdkjson 6c).
+          2026-12-15 with 011's goldens (plan pce_only_pdks 6c).
 """
 import gzip
 import importlib

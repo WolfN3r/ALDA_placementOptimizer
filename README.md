@@ -1,9 +1,9 @@
 # ALDA Placement Optimizer
 
-Analog-IC block placement engine for the `gpdk090` (90 nm) like technology.
+Analog-IC block placement engine for the pCell-model PDKs `sky130A` and `gf180mcuD`.
 Generates blocks (random or from a SPICE netlist), then optimizes their 2D arrangement
 (`B*-tree` / `Sequence Pair` topologies, Simulated Annealing, ILP, PSO) under symmetry constraints.
-Includes a PyQt6 viewer with DRC checking, routing via MAGICAL Anaroute, and GDS export.
+Includes a PyQt6 viewer with DRC checking and GDS export.
 
 ## Setup
 
@@ -49,9 +49,6 @@ python main.py --netlist "../#Netlists/a11_five_transistor_ota.sp" --seed 42
 
 # Single topology/optimizer pair
 python main.py --run-mode user --topology BStarTopology --optimizer SimulatedAnnealingOptimizer
-
-# With the Anaroute routing stage (needs the MAGICAL Docker image)
-python main.py --route
 ```
 
 ### CLI flags
@@ -65,14 +62,14 @@ python main.py --route
 | `--topology CLASS` | — | Required when `--run-mode user`. Available: `BStarTopology`, `SequencePairTopology`, `ILPTopology`, `PSOTopology` |
 | `--optimizer CLASS` | — | Required when `--run-mode user`. Available: `SimulatedAnnealingOptimizer`, `ILPOptimizer`, `PSOOptimizer` |
 | `--version TAG` | `v01` | Version suffix appended to all output JSON filenames |
-| `--route` | false | Run stage 201 (Anaroute, MAGICAL Docker); off unless given or `RUN_ROUTING = True` in the config block |
+| `--route` | false | Routing stage 201 is not available in this version; only logs a warning |
 | `--native auto\|off` | `auto` | `auto`: native (Rust) kernels when `alda_native` is installed; `off`: Python only (sets `ALDA_NATIVE=0`) |
 
 Output JSON → `WorkDir/json_files/`, logs → `WorkDir/logs/`.
 
 ## Viewer
 
-The viewer is a PyQt6 GUI for inspecting placements, running simulations, checking DRC, routing, and exporting GDS.
+The viewer is a PyQt6 GUI for inspecting placements, running simulations, checking DRC, and exporting GDS.
 
 ### Launch
 
@@ -86,7 +83,7 @@ python WorkDir/viewer/main.py --input WorkDir/json_files/s42_n15_py101_v01.json
 # Headless DRC check — no GUI (exit 0 = clean, 1 = violations, 2 = error)
 python WorkDir/viewer/main.py \
     --input WorkDir/json_files/s42_n15_py101_v01.json \
-    --drc   WorkDir/myPDK/gpdk090_device_rules.json
+    --drc   WorkDir/pdk/sky130A/gaps_sky130A.json
 ```
 
 ### Run a simulation — Tools → Simulate Circuit
@@ -100,23 +97,18 @@ python WorkDir/viewer/main.py \
 
 1. Load a placement JSON that contains a placement result (stage 101 or later).
 2. Open **Tools → DRC Check**.
-3. Confirm the PDK rules path (`WorkDir/myPDK/gpdk090_device_rules.json`) and click **Run DRC**.
+3. Confirm the rules path (`WorkDir/pdk/<pdk>/gaps_<pdk>.json`, set from the run's PDK) and click **Run DRC**.
 4. Violations appear in the list and are highlighted on the canvas; click any entry to zoom to it.
 
-### Run routing — Tools → Route Placement
+### Routing
 
-> **Warning:** Docker Desktop must be running before starting a simulation or routing. If the Docker engine is not started, the routing stage will fail with exit code 127. Start Docker Desktop from the Start Menu and wait until the whale icon in the system tray stops animating before proceeding.
-
-Requires the MAGICAL Docker image (`magical_szaboga1_dev_wmi:latest`) to be running locally.
-
-1. Load a placed py101 JSON.
-2. Open **Tools → Route Placement** — Anaroute runs in the background and the routed result (py201) loads automatically.
+Routing (stage 201, MAGICAL Anaroute) is not available in this version; **Tools → Route Placement** only shows a notice.
 
 ### Export GDS — Tools → Export GDS
 
-1. Load any placement JSON (routing is not required).
+1. Load a placement JSON of a `sky130A` or `gf180mcuD` run.
 2. Open **Tools → Export GDS**.
-3. Adjust GDS layer assignments if needed, set the output path, and click **Export GDS**.
+3. Set the output path (optionally DRC) and click **Export GDS** — the PDK's own pCells, by `WorkDir/pdk/export_gds.py`.
 4. Enable **Open in KLayout (WSL)** to preview the layout immediately after export.
 
 ## Project layout
@@ -124,9 +116,10 @@ Requires the MAGICAL Docker image (`magical_szaboga1_dev_wmi:latest`) to be runn
 | Path | Contents |
 |------|----------|
 | `WorkDir/scripts/` | Placement engine — see its `README.md` for module details |
-| `WorkDir/viewer/` | PyQt6 viewer (simulate, DRC, route, GDS export) |
+| `WorkDir/viewer/` | PyQt6 viewer (simulate, DRC, GDS export) |
 | `WorkDir/#Netlists/` | 47 analog netlists (ALIGN / MAGICAL SPICE format) |
-| `WorkDir/myPDK/` | gpdk090 device rules, GDS layers, tech config |
+| `WorkDir/pdk/` | the pCell-model PDKs (`sky130A`, `gf180mcuD`) and the GDS export (`export_gds.py`) |
+| `WorkDir/myPDK/` | `generation_config.json` of the random netlist generator (001) |
 | `WorkDir/json_files/` | Optimizer output (generated at runtime) |
 | `WorkDir/testFiles/` | Sample placement JSONs for quick testing |
 

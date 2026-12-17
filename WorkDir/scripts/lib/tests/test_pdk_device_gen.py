@@ -173,15 +173,15 @@ def test_copy_variants_prime_and_single():
     assert len(v1) == 1 and v1[0]["main_bbox"]["x_max"] == pytest.approx(1.375)
 
 
-# ── T5: polarity / passive from device_class (gpdk090 names keep working) ─────
+# ── T5: polarity / passive from device_class (device names without device_class keep working) ─────
 
 def test_polarity_and_passive_from_device_class():
     assert hierarchy_builder._polarity({"device_type": PFET, "device_class": "pmos"}) == "p"
     assert hierarchy_builder._polarity({"device_type": NFET, "device_class": "nmos"}) == "n"
-    assert hierarchy_builder._polarity({"device_type": "pmos_rvt"}) == "p"          # gpdk090 path
+    assert hierarchy_builder._polarity({"device_type": "pmos_rvt"}) == "p"          # name path
     assert hierarchy_builder._is_passive_block({"device_type": RES, "device_class": "res"})
     assert not hierarchy_builder._is_passive_block({"device_type": NFET, "device_class": "nmos"})
-    assert hierarchy_builder._is_passive_block({"device_type": "res_poly"})         # gpdk090 path
+    assert hierarchy_builder._is_passive_block({"device_type": "res_poly"})         # name path
 
 
 def test_symmetry_detector_sees_sky130_inverter(tmp_path):

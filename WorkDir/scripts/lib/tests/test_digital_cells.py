@@ -3,7 +3,7 @@ Digital gates (inv, nand2, nor2, tg) as stacked rows: structure_placer.digital_v
 012 grouping and the device count through placement. Approved 2026-11-06.
 
 Sources of expected values:
-  [PDK]  sky130A pCells, numbers from the former WorkDir/pdk/sky130/pdk.json: nfet footprint
+  [PDK]  sky130A pCells, numbers from the former sky130 characterisation: nfet footprint
          w = 0.35 + 0.5 nf + nf*l, h = 0.75 + w,
          ring clearance l/r 0.145, bottom 0.07, top 0.135, x_routed 0.02; pfet footprint
          w = 0.71 + 0.5 nf + nf*l, h = 1.11 + w, clearance l/r -0.035, bottom -0.11, top -0.09,
@@ -36,7 +36,7 @@ _NETLISTS = _SCRIPTS.parent / "#Netlists"
 PDK = pcell.load_pdk("sky130A")
 NFET, PFET = "sky130_fd_pr__nfet_01v8", "sky130_fd_pr__pfet_01v8"
 TOL = 1e-6
-# Approved 2026-12-07: pdk.json from the KLayout decks only; nfet top ring clearance 0.09, not 0.135 (magic)
+# Approved 2026-12-07: PDK gaps from the KLayout decks only; nfet top ring clearance 0.09, not 0.135 (magic)
 OPEN_057 = pytest.mark.xfail(strict=True, reason="OPEN-057: rule missing from the KLayout DRC decks")
 
 

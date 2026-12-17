@@ -49,7 +49,7 @@ export_gds = _load("export_gds_rings", _WORKDIR / "pdk" / "export_gds.py")
 PDK = pcell.load_pdk("sky130A")
 PR = "sky130_fd_pr__"
 TOL = 1e-6
-# Approved 2026-12-07: pdk.json from the KLayout decks only; they lack nwell.8, nwell.7, dnwell.3
+# Approved 2026-12-07: PDK gaps from the KLayout decks only; they lack nwell.8, nwell.7, dnwell.3
 OPEN_057 = pytest.mark.xfail(strict=True, reason="OPEN-057: rule missing from the KLayout DRC decks")
 P = f"{PR}pfet_01v8 W=4 L=0.5 nf=2 m=2"
 
@@ -207,7 +207,7 @@ def _sp(a, b):
     pytest.param("n_ring+p_ring", "riso", 4.5 - 0.4, marks=OPEN_057), ("n_ring+p_ring", "n_ring", 1.27),  # T9: worst member
 ])
 def test_t8_t9_block_spacing(a, b, gap):
-    # Regression OPEN-006: sky130 blocks were spaced by gpdk090 rules (same type 0.2 / 0.3) [RULE][GEO][USER]
+    # Regression OPEN-006: sky130 blocks were spaced by the old 90 nm generic rules (same type 0.2 / 0.3) [RULE][GEO][USER]
     for s in (_sp(a, b), _sp(b, a)):
         assert (s.x_spacing, s.y_spacing) == pytest.approx((gap, gap), abs=TOL)
 
