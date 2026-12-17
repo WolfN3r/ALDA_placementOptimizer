@@ -12,7 +12,7 @@ annotation_layer.
 Composite blocks take their variant from groups[group_id].matching_variants
 [variant_index], single blocks from blocks[].variants[variant_index] (rotated
 by rotation_deg). A variant's in-block routing (lib/block_router) is drawn on the
-pdk.json "routing" layers, block pins also on their pin and label layers (net
+PDK's "routing" layers, block pins also on their pin and label layers (net
 name), its outer-router blockage boxes on the spec's blockage_layer (viewing
 only, no mask layer). Nothing between blocks is routed.
 
@@ -31,14 +31,10 @@ reduced to the drawn run, alda_netlist = {path, sha256} (or {name} without the f
 An out file ending in .oas is written as OASIS.
 
 Usage:   .venv/bin/python WorkDir/pdk/export_gds.py <s*_py101_*.json> <out.gds|.oas> [--drc]
-             [--pdk-root dir ...] [--netlist file.sp]
-         (the PDK folder <name>/{characterize,pdk}.json: first on the search path of
-         lib/pcell, --pdk-root folders before WorkDir/pdk)
-         (in this Python: the pip `klayout` module plus the PDK's PCell macro
-         from $PDK_ROOT, which for sky130 needs gdsfactory; no KLayout program.
-         --drc also runs every checker of the spec ($KLAYOUT or klayout on PATH)
-         and writes <out>.drc.json: violations per rule, the block they are in,
-         intrinsic PCell rules from pdk.json listed apart)
+             [--netlist file.sp]
+         (in this Python: the pip `klayout` module and the PDK's pCells in WorkDir/pdk/<name>;
+         no KLayout program. --drc also runs lib/pdk_rules and writes <out>.drc.json:
+         violations per rule, the block they are in, intrinsic PCell rules listed apart)
 """
 
 # =============================================================================
@@ -52,23 +48,17 @@ import hashlib
 import json
 import logging
 import math
-import os
 import sys
-import tempfile
 from pathlib import Path
 
 import pya                          # the pip `klayout` module
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))   # drc_tools, klayout_job, pdk_tree
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "lib"))   # pcell
-import drc_tools
-import klayout_job
 import pcell
 import pdk_cells
 import pdk_contacts
 import pdk_rings
 import pdk_rules
-import pdk_tree
 
 # =============================================================================
 # 2. CONSTANTS
@@ -95,22 +85,15 @@ logger = logging.getLogger("export_gds")     # handler: __main__ only (main.py i
 # 4. ALGORITHM
 # =============================================================================
 
-def _ev(expr, env: dict) -> float:
-    return eval(str(expr), {"__builtins__": {}}, env)
-
-
 class _Cells:
-    """PCell variants of one library, parameters coerced to the declared types."""
+    """Device cells of one layout: per model and parameter set one cell."""
 
     def __init__(self, ly, lib):
         self.ly, self.lib, self._cache = ly, lib, {}
 
     def device(self, pdk: dict, model: str, params: dict) -> int:
-        """The device's cell: a pdk.json PCell variant; for a pCell-model PDK (lib/pdk_model) a cell
-        holding the PDK's pCell and its gate landings (lib/pdk_contacts), as 013 measured it."""
-        if pdk.get("source") != "pce":
-            d = pdk["devices"][model]
-            return self.get(d["pcell"], {**d["fixed"], **params})
+        """The device's cell: a cell holding the PDK's pCell and its gate landings (lib/pdk_contacts),
+        as 013 measured it."""
         key = ("pce", model, tuple(sorted((k, str(v)) for k, v in params.items())))
         if key not in self._cache:
             doc = pdk_cells.load_devices(pdk["pdk"])
@@ -120,16 +103,6 @@ class _Cells:
             cell.insert(pya.CellInstArray(proxy.cell_index(), pya.Trans()))
             pdk_contacts.draw_into(pdk["pdk"], model, params, self.ly, cell)
             self._cache[key] = cell.cell_index()
-        return self._cache[key]
-
-    def get(self, pcell: str, params: dict) -> int:
-        key = (pcell, tuple(sorted((k, str(v)) for k, v in params.items())))
-        if key not in self._cache:
-            decl = self.lib.layout().pcell_declaration(pcell)
-            types = {p.name: p.type for p in decl.get_parameters()}
-            p = {k: (int(round(v)) if types.get(k) == pya.PCellParameterDeclaration.TypeInt
-                     and isinstance(v, float) else v) for k, v in params.items()}
-            self._cache[key] = self.ly.add_pcell_variant(self.lib, self.lib.layout().pcell_id(pcell), p)
         return self._cache[key]
 
 
@@ -233,33 +206,19 @@ def row_key(slot: dict) -> tuple:
 
 
 def draw_ring(ly, cell, cells: _Cells | None, pdk: dict, ring: dict):
-    """One guard ring of a variant (structure_placer's ring record) into cell. A ring or deep n-well
-    frame of a pCell-model PDK (generator "pdk_rings", lib/pdk_model) is drawn by lib/pdk_rings into a cell of its own,
-    placed with properties ring and grw; else the PDK's ring PCell plus its fills."""
+    """One guard ring or deep n-well frame of a variant (structure_placer's ring record), drawn by
+    lib/pdk_rings into a cell of its own, placed in cell with properties ring and grw."""
     r = pdk["guard_rings"][ring["ring"]]
     o = ring["opening"]
-    if r.get("generator") == "pdk_rings":
-        sub = ly.create_cell(f"{cell.name}_RING{sum(1 for _ in cell.each_inst())}")
-        box = (o["x_min"], o["y_min"], o["x_max"], o["y_max"])
-        if "frame" in r:                # deep n-well frame: the p-wells inside are its holes
-            holes = [(h["x_min"], h["y_min"], h["x_max"], h["y_max"]) for h in ring["holes"]]
-            pdk_rings.draw_frame(pdk["pdk"], ring["ring"], box, holes, ly, sub, ring["grw"])
-        else:
-            pdk_rings.draw(pdk["pdk"], ring["ring"], box, ly, sub, ring["grw"])
-        inst = cell.insert(pya.DCellInstArray(sub.cell_index(), pya.DTrans()))
-        _set_props(inst, {"ring": ring["ring"], "grw": ring["grw"]})
-        return inst
-    env = {"IW": ring["in_w"], "IL": ring["in_l"], "GRW": ring["grw"]}
-    rid = cells.get(r["pcell"], {**r["fixed"], **{k: round(_ev(v, env), 6) for k, v in r["map"].items()}})
-    t = pya.DTrans(o["x_min"] - _ev(r["opening"]["x0"], env), o["y_min"] - _ev(r["opening"]["y0"], env))
-    inst = cell.insert(pya.DCellInstArray(rid, t))
-    tap = pya.Region(ly.cell(rid).begin_shapes_rec(ly.layer(*r["tap_layer"]))).bbox().to_dtype(ly.dbu).transformed(t)
-    for f in r["fill"]:
-        area = pya.Region(tap.enlarged(f["enclosure"], f["enclosure"]).to_itype(ly.dbu))
-        if f.get("holes"):              # deep n-well frame: the p-wells inside
-            for h in ring["holes"]:
-                area -= pya.Region(pya.DBox(h["x_min"], h["y_min"], h["x_max"], h["y_max"]).to_itype(ly.dbu))
-        cell.shapes(ly.layer(*f["layer"])).insert(area)
+    sub = ly.create_cell(f"{cell.name}_RING{sum(1 for _ in cell.each_inst())}")
+    box = (o["x_min"], o["y_min"], o["x_max"], o["y_max"])
+    if "frame" in r:                    # deep n-well frame: the p-wells inside are its holes
+        holes = [(h["x_min"], h["y_min"], h["x_max"], h["y_max"]) for h in ring["holes"]]
+        pdk_rings.draw_frame(pdk["pdk"], ring["ring"], box, holes, ly, sub, ring["grw"])
+    else:
+        pdk_rings.draw(pdk["pdk"], ring["ring"], box, ly, sub, ring["grw"])
+    inst = cell.insert(pya.DCellInstArray(sub.cell_index(), pya.DTrans()))
+    _set_props(inst, {"ring": ring["ring"], "grw": ring["grw"]})
     return inst
 
 
@@ -357,17 +316,10 @@ def airwire_edges(points: list) -> list:
     return edges
 
 
-def build(data: dict, pdk: dict, text_layer: list, blockage_layer: list, lib=None):
-    """(layout, top cell, {block title: absolute DBox}); lib: the pCell library of a pCell-model PDK."""
+def build(data: dict, pdk: dict, text_layer: list, blockage_layer: list, lib):
+    """(layout, top cell, {block title: absolute DBox}); lib: the PDK's pCell library."""
     ly = pya.Layout()
-    if lib is None:
-        ly.dbu = pdk["dbu"]
-        lib = (pya.Library.library_by_name(pdk["library"], pdk["technology"])
-               if pdk.get("technology") else pya.Library.library_by_name(pdk["library"]))
-    else:
-        ly.dbu = lib.layout().dbu
-    if lib is None:
-        raise RuntimeError(f"PCell library {pdk['library']!r} not loaded (pcell_macro?)")
+    ly.dbu = lib.layout().dbu
     cells = _Cells(ly, lib)
     top = ly.create_cell("TOP")
     text = ly.layer(*text_layer)
@@ -407,19 +359,6 @@ def build(data: dict, pdk: dict, text_layer: list, blockage_layer: list, lib=Non
     for c in [c for c in ly.top_cells() if c.cell_index() != top.cell_index()]:
         c.prune_cell()                  # PCell variants no block uses
     return ly, top, boxes
-
-
-def drc_report(spec: dict, pdk: dict, ly, top, boxes: dict, work: str) -> dict:
-    """DRC on a flat copy: the KLayout deck reports markers in the coordinates
-    of the cell it finds them in, so only a flat layout gives top coordinates."""
-    flat = pya.Layout()
-    flat.assign(ly)
-    flat_top = flat.cell(top.name)
-    flat_top.flatten(True)
-    gds = os.path.join(work, "flat_for_drc.gds")
-    flat.write(gds)
-    markers = drc_tools.all_markers(spec["container"]["drc"], gds, flat_top.name, "export", work)
-    return _report(pdk, markers, boxes)
 
 
 def _report(pdk: dict, markers: list, boxes: dict) -> dict:
@@ -462,8 +401,7 @@ def export(placement_json: str, out_gds: str, drc: bool = False, netlist=None) -
 
 
 def pce_drc_report(pdk: dict, ly, top, boxes: dict) -> dict:
-    """drc_report on the host for a pCell-model PDK: lib/pdk_rules (the pCell model's rule set) on a
-    flat copy."""
+    """DRC on the host: lib/pdk_rules (the pCell model's rule set) on a flat copy."""
     flat = pya.Layout()
     flat.assign(ly)
     flat_top = flat.cell(top.name)
@@ -498,31 +436,13 @@ def _write(ly, data: dict, out_gds: Path, netlist, boxes: dict) -> None:
 
 
 def export_data(data: dict, out_gds: str, drc: bool = False, netlist=None) -> dict | None:
-    """Build the GDS (.oas: OASIS) in this process. Returns the DRC report (drc=True). A pCell-model
-    PDK (WorkDir/pdk/<name>/devices_<name>.json): its pCells on the host, DRC by lib/pdk_rules."""
+    """Build the GDS (.oas: OASIS) in this process with the PDK's pCells (WorkDir/pdk/<name>/
+    devices_<name>.json) on the host. Returns the DRC report by lib/pdk_rules (drc=True)."""
     out_gds = Path(out_gds).resolve()
     pdk_name = data.get("generation_params", {}).get("pdk")
     if not pdk_name:
         raise KeyError("export: placement JSON has no generation_params.pdk (not a --pdk run)")
-    if (pdk_cells.PDK_DIR / pdk_name / f"devices_{pdk_name}.json").exists():
-        return _export_pce(data, out_gds, drc, netlist, pdk_name)
-    pdk_dir = pcell.pdk_dirs().get(pdk_name)
-    if pdk_dir is None:
-        raise FileNotFoundError(f"export: no {pdk_name}/pdk.json in {', '.join(map(str, pcell.PDK_ROOTS))}")
-    spec = pdk_tree.load(pdk_dir / "characterize.json")
-    pdk = pdk_tree.load(pdk_dir / "pdk.json")
-    klayout_job.pdk_env(spec["pdk"])
-    klayout_job.load_pcells(spec["container"]["pcell_macro"])
-    rep_path = out_gds.with_suffix(".drc.json")
-    rep_path.unlink(missing_ok=True)
-    ly, top, boxes = build(data, pdk, spec["annotation_layer"], spec["blockage_layer"])
-    _write(ly, data, out_gds, netlist, boxes)
-    if not drc:
-        return None
-    with tempfile.TemporaryDirectory(prefix="alda_gds_") as work:
-        rep = drc_report(spec, pdk, ly, top, boxes, work)
-    rep_path.write_text(json.dumps(rep, indent=1), encoding="utf-8")
-    return rep
+    return _export_pce(data, out_gds, drc, netlist, pdk_name)
 
 
 if __name__ == "__main__":
@@ -533,10 +453,7 @@ if __name__ == "__main__":
     parser.add_argument("out_gds")
     parser.add_argument("--drc", action="store_true")
     parser.add_argument("--netlist", help="the run's netlist: path and sha256 go into the meta info")
-    parser.add_argument("--pdk-root", action="append", default=[], dest="pdk_root",
-                        help="folder of <name>/pdk.json PDK folders, searched before WorkDir/pdk (repeatable)")
     args = parser.parse_args()
-    pcell.set_pdk_roots(args.pdk_root)
     rep = export(args.placement_json, args.out_gds, drc=args.drc, netlist=args.netlist)
     if rep is not None:
         logger.info("DRC: %s %s", "clean" if rep["clean"] else "VIOLATIONS", rep["summary"])

@@ -58,7 +58,7 @@ PARAMS = {
     "warmup_n_runs":   Param("int", 0),
 }
 # Generation / hierarchy options: one value for all runs (plan D8)
-SHARED = {"netlist", "num_blocks", "pdk", "pdk_root", "top", "sym_mode", "random_sizes", "params", "drop_unknown"}
+SHARED = {"netlist", "num_blocks", "pdk", "top", "sym_mode", "random_sizes", "params", "drop_unknown"}
 
 _INT = re.compile(r"[+-]?\d+")
 _FLOAT = re.compile(r"[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?")

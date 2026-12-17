@@ -13,7 +13,7 @@ python WorkDir/scripts/main.py --job job.json --log run.jsonl
 ```
 
 - `--job FILE`: a JSON object; each key is an option name below. A flag on the command line
-  wins over the job file; for the list options (`pdk_root`, `params`) command-line values are
+  wins over the job file; for the list option `params` command-line values are
   appended after the job's.
 - `--log FILE`: events on stderr and in `FILE` (truncated at start); `--log` alone: stderr only;
   no `--log`: no events, plain log files in `WorkDir/logs`.
@@ -31,7 +31,6 @@ python WorkDir/scripts/main.py --job job.json --log run.jsonl
 | `top` | str | `""` | name of the top `.subckt` (any case); empty = the last `.subckt` of the file |
 | `stop_after` | `""`\|`generate` | `""` | `generate`: stop after the device generation — parse report, PDK and devices (013 JSON) without placing |
 | `pdk` | str | `""` | PDK folder name (e.g. `sky130`) or `gpdk090`; empty = picked from the netlist's models |
-| `pdk_root` | path or list | `[]` | folders of `<name>/pdk.json` searched before `WorkDir/pdk`, first wins per name |
 | `params` | list of paths | `[]` | JSON files of design parameter values (later files win) |
 | `seed` | int | `42` | random seed of every stage |
 | `num_blocks` | int | `15` | devices of the random netlist (ignored with `netlist`) |

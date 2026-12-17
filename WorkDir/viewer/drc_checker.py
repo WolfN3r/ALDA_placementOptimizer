@@ -3,7 +3,7 @@
 Checks minimum spacing between placed main_bbox rectangles using topology
 rules from a PDK JSON file (gpdk090_device_rules.json format), or, for a run
 of a characterised PDK (generation_params.pdk), the gap of each spacing_key
-pair from pdk/<pdk>/gaps_<pdk>.json or pdk.json (lib/spacing, same in x and y).
+pair from pdk/<pdk>/gaps_<pdk>.json (lib/spacing, same in x and y).
 """
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ class DRCRules:
     device_topology: dict   # {device_type: {"device_group": str, "bulk": str}}
     device_spacing: dict    # {device_type: {category: {"active": float, "poly": float}}}
     between_topologies: dict  # {category: {"active|WPE_active": float, ...}}
-    pdk: str = ""             # set for a pdk.json file: gaps come from spacing_key pairs
+    pdk: str = ""             # set for a gaps_<pdk>.json file: gaps come from spacing_key pairs
 
 
 @dataclass
@@ -74,10 +74,9 @@ class DRCViolation:
 # ---------------------------------------------------------------------------
 
 def rules_path(pdk: str | None) -> Path:
-    """Rules file of a run: its PDK's gaps_<pdk>.json (pCell-model PDK) or pdk.json, else the gpdk090 rules."""
+    """Rules file of a run: its PDK's gaps_<pdk>.json, else the gpdk090 rules."""
     if pdk:
-        gaps = _WORKDIR / "pdk" / pdk / f"gaps_{pdk}.json"
-        return gaps if gaps.exists() else _WORKDIR / "pdk" / pdk / "pdk.json"
+        return _WORKDIR / "pdk" / pdk / f"gaps_{pdk}.json"
     return _WORKDIR / "myPDK" / "gpdk090_device_rules.json"
 
 

@@ -17,7 +17,7 @@ Back ends (BACKENDS, the only place that names them): a PDK of the pCell model
 PDK (e.g. another PCell source) is a new back-end module with the same interface (lib/backend_pce)
 and one line in BACKENDS.
 
-Standalone:  python 013_deviceGenerator.py <netlist> <seed> [--pdk gf180mcuD][--pdk-root dir ...] [--params f.json ...]
+Standalone:  python 013_deviceGenerator.py <netlist> <seed> [--pdk gf180mcuD] [--params f.json ...]
              [--sym-mode balanced] [--drop-unknown] [--random-sizes] [--finger-split off|nfm]
              JSON on stdout (debugging only)
 Pipeline:    run(netlist_path, seed, pdk, params_paths, sym_mode, drop_unknown, random_sizes, top, finger_split)
@@ -40,7 +40,6 @@ from hierarchy_builder import group_blocks
 from netlist_blocks    import build_netlist_json, classify_nets, placement_config
 from pdk_detect        import DEFAULT_PDK
 import backend_pce
-import pcell
 
 # =============================================================================
 # 2. CONSTANTS
@@ -178,8 +177,6 @@ def main_standalone() -> None:
     parser.add_argument("netlist", help="Path to SPICE netlist")
     parser.add_argument("seed", type=int, help="Seed")
     parser.add_argument("--pdk", default=DEFAULT_PDK, help=f"{DEFAULT_PDK} (default) or gf180mcuD")
-    parser.add_argument("--pdk-root", action="append", default=[], dest="pdk_root",
-                        help="folder of <name>/pdk.json PDK folders, searched before WorkDir/pdk (repeatable)")
     parser.add_argument("--params", action="append", default=[],
                         help="JSON file of design parameter values (repeatable, later files win)")
     parser.add_argument("--sym-mode", default="balanced", choices=["matched", "balanced", "mirrored"],
@@ -192,7 +189,6 @@ def main_standalone() -> None:
                         help="nfm: MOS layout variants per nf x M split at the netlist's nf*m and finger width; "
                              "may change the circuit's parameters (not yet on the pCell-model PDKs: OPEN-069; default off)")
     args = parser.parse_args()
-    pcell.set_pdk_roots(args.pdk_root)
     try:
         result = run(args.netlist, args.seed, args.pdk, params_paths=args.params, sym_mode=args.sym_mode,
                      drop_unknown=args.drop_unknown, random_sizes=args.random_sizes, finger_split=args.finger_split)

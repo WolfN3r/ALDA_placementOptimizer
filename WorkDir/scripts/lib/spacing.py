@@ -19,7 +19,7 @@ its member types.
 
 Blocks of a characterised PDK (012) carry a spacing_key "<pdk>:<ring or ringless
 class>" instead: their spacing is the measured gap of the pair in
-pdk/<pdk>/pdk.json (block_gap, structure_gap without a ring), the same in x and y.
+the PDK dict (lib/pdk_model: block_gap, structure_gap without a ring), the same in x and y.
 Rings of equal potential are never merged, so the bulk net does not matter.
 """
 from __future__ import annotations
@@ -74,10 +74,6 @@ def pdk_grid(technology: str) -> float:
     PDK (WorkDir/pdk/<name>/devices_<name>.json) first."""
     if (pcell._PDK_ROOT / technology / f"devices_{technology}.json").exists():
         return pcell.load_pdk(technology)["grid"]
-    for folder in pcell.pdk_dirs().values():
-        pdk = json.loads((folder / "pdk.json").read_text(encoding="utf-8"))
-        if pdk["pdk"] == technology:
-            return pdk["grid"]
     tech = json.loads(_GPDK_TECH_PATH.read_text(encoding="utf-8"))["technology_info"]
     if technology == tech["name"]:
         return tech["manufacturing_grid"]
