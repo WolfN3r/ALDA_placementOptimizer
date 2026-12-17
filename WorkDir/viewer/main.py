@@ -151,7 +151,7 @@ Examples:
   Run DRC check in CLI mode (no GUI):
       python WorkDir/viewer/main.py \\
           --input  WorkDir/json_files/s42_n10_py001_v01.json \\
-          --drc    WorkDir/myPDK/gpdk090_device_rules.json
+          --drc    WorkDir/pdk/sky130A/gaps_sky130A.json
 
 Exit codes (CLI mode only):
   0  DRC clean

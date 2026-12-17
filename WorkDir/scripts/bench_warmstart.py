@@ -8,7 +8,7 @@ then re-solves the same ILP with further solver seeds. Per ILP solve it records 
 solver accepted the start, the incumbent timeline, final objective/bound/gap, warmup time and
 netlist features. "nostart" runs the ILP without a MIP start (reference).
 
-Input:  SPICE netlists in WorkDir/#Netlists (gpdk via 011, sky* via 012 with sky130).
+Input:  SPICE netlists in WorkDir/#Netlists, all on sky130A (013).
 Output: WorkDir/logs/bench_warmstart_<ts>.jsonl (one record per ILP solve), solver logs in
         WorkDir/logs/bench_warmstart_<ts>/, summary table in bench_warmstart_<ts>.summary.txt
         (and WorkDir/logs/bench_warmstart.log). Summary metrics vs nostart: time to best known
@@ -49,7 +49,7 @@ SCRIPTS_DIR  = Path(__file__).parent
 NETLIST_DIR  = SCRIPTS_DIR.parent / "#Netlists"
 LOG_DIR      = SCRIPTS_DIR.parent / "logs"
 NETLIST_SEED = 1             # seed passed to 011/012 (sizes come from the netlist)
-SKY_PDK      = "sky130"
+PDK          = "sky130A"
 
 DEFAULT_NETLISTS = "a11,a30,m01,a33,sky01,a34,sky03"
 DEFAULT_MODES    = "matched,balanced,mirrored"
@@ -199,9 +199,8 @@ def run(netlists: list[str], modes: list[str], warmups: list[str], tl: float, nr
     with open(out_path, "w", encoding="utf-8") as out:
         for net in netlists:
             path = next(NETLIST_DIR.glob(net + "_*.sp"))
-            sky = net.startswith("sky")
             for mode in modes:
-                data = m013.run(str(path), NETLIST_SEED, SKY_PDK if sky else "gpdk090", (), mode)
+                data = m013.run(str(path), NETLIST_SEED, PDK, (), mode)
                 for solver, wu in ((sv, w) for sv in solvers for w in warmups):
                     nostart = wu == "nostart"
                     m101.WARMUP_N_RUNS = 0 if nostart else nruns
@@ -241,7 +240,7 @@ def run(netlists: list[str], modes: list[str], warmups: list[str], tl: float, nr
                                              {b: blocks[b] for b in bids}, sym_groups, anchors):
                             start_viol[v[:2]] = start_viol.get(v[:2], 0) + 1
                     base = {
-                        "net": net, "pdk": SKY_PDK if sky else "gpdk090", "mode": mode,
+                        "net": net, "pdk": PDK, "mode": mode,
                         "warmup": wu, "tl": tl, "nruns": 0 if nostart else nruns,
                         "t_warmup": round(timing.get("warmup", 0.0), 3),
                         "n_var_nonzero": sum(1 for b in bids if vmap.get(b, 0) != 0),

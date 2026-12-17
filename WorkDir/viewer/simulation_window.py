@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import (
     QRadioButton, QScrollArea, QSpinBox, QTextEdit, QVBoxLayout, QWidget,
 )
 
-from routing_window import RoutingSettingsDialog, find_routing_output
+from routing_window import RoutingSettingsDialog
 
 try:
     import winsound as _winsound
@@ -28,11 +28,10 @@ _MAIN_PY       = _SCRIPTS_DIR / "main.py"
 _PIPELINE_PY   = _SCRIPTS_DIR / "lib" / "pipeline.py"
 _OUTPUT_DIR    = _VIEWER_DIR.parent / "json_files"
 _NETLISTS_DIR  = _VIEWER_DIR.parent / "#Netlists"
-_ROUTER_SCRIPT       = _SCRIPTS_DIR / "201_routingOptimizer.py"
 _VIEWER_SETTINGS_PATH = _VIEWER_DIR / "viewer_settings.json"
 
 # Netlist name prefix -> PDK folder under WorkDir/pdk/ (main.py --pdk: real-device generator 012)
-_PDK_BY_PREFIX: dict[str, str] = {"sky": "sky130"}
+_PDK_BY_PREFIX: dict[str, str] = {"sky": "sky130A"}
 
 
 def _pdk_for_netlist(name: str) -> str | None:
@@ -152,8 +151,6 @@ class SimulationWindow(QMainWindow):
         self.setWindowTitle("Run Simulation")
         self.resize(560, 620)
         self._process: QProcess | None = None
-        self._router_process: QProcess | None = None
-        self._placement_out: Path | None = None
         self._all_pairs: list[tuple[str, str]] = _load_supported_pairs()
         self._pairs: list[tuple[str, str]] = self._apply_pair_filter(self._all_pairs)
         self._netlist_mode: bool = False
@@ -504,8 +501,6 @@ class SimulationWindow(QMainWindow):
     def _on_stop(self) -> None:
         if self._process and self._process.state() != QProcess.ProcessState.NotRunning:
             self._process.kill()
-        if self._router_process and self._router_process.state() != QProcess.ProcessState.NotRunning:
-            self._router_process.kill()
         self._status_label.setText("Stopped")
         self._run_btn.setEnabled(True)
         self._stop_btn.setEnabled(False)
@@ -547,13 +542,7 @@ class SimulationWindow(QMainWindow):
         self._log_warmup_table(out)
 
         if self._cb_routing.isChecked():
-            self._placement_out = out
-            self._log.append(f"\n[viewer] Placement done: {out.name}  — starting router…")
-            self._status_label.setText("Routing…")
-            self._run_btn.setEnabled(False)
-            self._stop_btn.setEnabled(True)
-            self._start_router(out)
-            return
+            self._log.append("\n[viewer] Routing (stage 201) is not available in this version; loading the placement")
 
         self._status_label.setText("Done")
         self._log.append(f"\n[viewer] Loading: {out.name}")
@@ -580,60 +569,6 @@ class SimulationWindow(QMainWindow):
             lines.append(f"{r['strategy']:<9} {r['run']:>3} {r['seed']:>7} {time_s:>8} {cost:>11}  {legal:<6} {note}")
         self._log.append("\n".join(lines))
 
-    def _start_router(self, py101_path: Path) -> None:
-        s = self._routing_settings
-        args = [
-            str(_ROUTER_SCRIPT),
-            str(py101_path),
-            "--routing-mode",    s["routing_mode"],
-            "--signal-width-nm", str(s["signal_width_nm"]),
-            "--power-width-nm",  str(s["power_width_nm"]),
-            "--output-format",   s["output_format"],
-        ]
-        if s["fallback_isolated"]:
-            args.append("--fallback-isolated")
-
-        self._log.append("\n--- Router ---\n")
-        self._router_process = QProcess(self)
-        self._router_process.setProgram(sys.executable)
-        self._router_process.setArguments(args)
-        self._router_process.readyReadStandardOutput.connect(self._on_router_stdout)
-        self._router_process.readyReadStandardError.connect(self._on_router_stderr)
-        self._router_process.finished.connect(self._on_router_finished)
-        self._router_process.start()
-
-    def _on_router_stdout(self) -> None:
-        if self._router_process:
-            text = bytes(self._router_process.readAllStandardOutput()).decode(errors="replace")
-            self._log.moveCursor(QTextCursor.MoveOperation.End)
-            self._log.insertPlainText(text)
-
-    def _on_router_stderr(self) -> None:
-        if self._router_process:
-            text = bytes(self._router_process.readAllStandardError()).decode(errors="replace")
-            self._log.moveCursor(QTextCursor.MoveOperation.End)
-            self._log.insertPlainText(text)
-
-    def _on_router_finished(self, exit_code: int, exit_status) -> None:
-        self._run_btn.setEnabled(True)
-        self._stop_btn.setEnabled(False)
-
-        if self._placement_out is None:
-            self._status_label.setText("Done — placement path lost")
-            return
-
-        out = find_routing_output(self._placement_out) if exit_code == 0 else None
-        if out is not None:
-            self._status_label.setText("Done (routed)")
-            self._log.append(f"\n[viewer] Loading: {out.name}")
-            self._maybe_beep()
-            self.result_ready.emit(out)
-        else:
-            self._status_label.setText("Done (routing failed — loading placement)")
-            self._log.append(f"\n[viewer] Router exit {exit_code}. Loading placement: {self._placement_out.name}")
-            self._maybe_beep()
-            self.result_ready.emit(self._placement_out)
-
     # ------------------------------------------------------------------
 
     def _maybe_beep(self) -> None:
@@ -643,6 +578,4 @@ class SimulationWindow(QMainWindow):
     def closeEvent(self, event) -> None:
         if self._process and self._process.state() != QProcess.ProcessState.NotRunning:
             self._process.kill()
-        if self._router_process and self._router_process.state() != QProcess.ProcessState.NotRunning:
-            self._router_process.kill()
         super().closeEvent(event)

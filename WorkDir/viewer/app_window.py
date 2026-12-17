@@ -5,7 +5,6 @@ import json
 import math
 import subprocess
 from pathlib import Path
-from xml.etree.ElementTree import Element, SubElement, ElementTree, indent as _xml_indent
 
 from PyQt6.QtWidgets import (
     QMainWindow, QFileDialog, QSplitter, QWidget, QVBoxLayout,
@@ -1099,64 +1098,20 @@ class TikZExportWindow(QMainWindow):
 # GDS Export window  (Tools > Export GDS…)
 # -----------------------------------------------------------------------
 class GDSExportWindow(QMainWindow):
-    """Export placement to GDS-II with configurable layer assignments and KLayout (WSL) integration."""
+    """Export the placement of a pCell-model PDK run to GDS (WorkDir/pdk/export_gds.py), with KLayout
+    (WSL) integration."""
 
-    _PDK_LAYERS_PATH = Path(__file__).parent.parent / "myPDK" / "gpdk090_gds_layers.json"
-    # --pdk runs (012): real PCells, built inside the PDK container
     _PDK_EXPORT_PY = Path(__file__).parent.parent / "pdk" / "export_gds.py"
-
-    _DEFAULT_ACTIVE: dict[str, str] = {
-        "nmos_hvt": "OD_25", "pmos_hvt": "OD_25",
-        "nmos_rvt": "OD",    "nmos_lvt": "OD",
-        "pmos_rvt": "OD",    "pmos_lvt": "OD",
-        "res_poly": "RPO",   "cap_mom":  "M1",
-    }
-    _DEFAULT_GATE = "PO"
-
-    # Layer → color used in generated .lyp files
-    _LYP_COLORS: dict[str, str] = {
-        "NW": "#aa44aa", "OD": "#44cc44", "OD_25": "#88dd44",
-        "PO": "#dddd00", "PP": "#cc4488", "NP": "#4488cc",
-        "RPO": "#cc8844", "CO": "#aaaaaa", "M1": "#4488ff",
-        "M2": "#ff8844", "M3": "#44ffff", "M4": "#ff44ff",
-        "M5": "#ffcc44", "M6": "#44ccff", "ANN": "#666666",
-    }
 
     def __init__(self, data: json_loader.PlacementData, parent=None) -> None:
         super().__init__(parent)
         self._data = data
-        self._pdk_layers: dict[str, int] = {}
-        self._layer_names: list[str] = []
-        self._active_combos: dict[str, QComboBox] = {}
-        self._gate_combos:   dict[str, QComboBox] = {}
-        self._pin_combo: QComboBox | None = None
         self._pdk = data.generation_params.get("pdk")
         self._process = None
 
         self.setWindowTitle("Export GDS")
         self.resize(720, 580)
-        self._load_pdk()
         self._build_ui()
-
-    # ---- PDK loading --------------------------------------------------------
-
-    def _load_pdk(self) -> None:
-        try:
-            raw = json.loads(self._PDK_LAYERS_PATH.read_text(encoding="utf-8"))
-            self._pdk_layers = {name: info["layer"] for name, info in raw["layers"].items()}
-            self._layer_names = sorted(self._pdk_layers.keys(), key=lambda n: self._pdk_layers[n])
-        except Exception:
-            self._pdk_layers = {"OD": 6, "PO": 17, "OD_25": 18, "RPO": 29, "M1": 31, "ANN": 100}
-            self._layer_names = list(self._pdk_layers.keys())
-
-    def _layer_items(self) -> list[str]:
-        return [f"{n}  ({self._pdk_layers[n]})" for n in self._layer_names]
-
-    def _layer_idx(self, name: str) -> int:
-        try:
-            return self._layer_names.index(name)
-        except ValueError:
-            return 0
 
     # ---- UI -----------------------------------------------------------------
 
@@ -1167,46 +1122,7 @@ class GDSExportWindow(QMainWindow):
         layout.setContentsMargins(10, 10, 10, 10)
         layout.setSpacing(8)
 
-        # Layer assignments
-        la_group = QGroupBox("Layer Assignments")
-        la_layout = QVBoxLayout(la_group)
-
-        layer_items = self._layer_items()
-        tbl = QGridLayout()
-        tbl.setSpacing(4)
-        tbl.addWidget(QLabel("<b>Device Type</b>"),  0, 0)
-        tbl.addWidget(QLabel("<b>Active Layer</b>"), 0, 1)
-        tbl.addWidget(QLabel("<b>Gate Layer</b>"),   0, 2)
-
-        dt_present = sorted({b.device_type for b in self._data.blocks})
-        for row, dt in enumerate(dt_present, start=1):
-            tbl.addWidget(QLabel(dt), row, 0)
-
-            active_cb = QComboBox()
-            active_cb.addItems(layer_items)
-            active_cb.setCurrentIndex(self._layer_idx(self._DEFAULT_ACTIVE.get(dt, "OD")))
-            tbl.addWidget(active_cb, row, 1)
-            self._active_combos[dt] = active_cb
-
-            gate_cb = QComboBox()
-            gate_cb.addItems(layer_items)
-            gate_cb.setCurrentIndex(self._layer_idx(self._DEFAULT_GATE))
-            tbl.addWidget(gate_cb, row, 2)
-            self._gate_combos[dt] = gate_cb
-
-        pin_row = len(dt_present) + 1
-        tbl.addWidget(QLabel("Pins / Power Rails"), pin_row, 0)
-        self._pin_combo = QComboBox()
-        self._pin_combo.addItems(layer_items)
-        self._pin_combo.setCurrentIndex(self._layer_idx("M1"))
-        tbl.addWidget(self._pin_combo, pin_row, 1)
-        tbl.addWidget(QLabel("—"), pin_row, 2)
-
-        la_layout.addLayout(tbl)
-        layout.addWidget(la_group)
-
         if self._pdk:
-            la_group.setVisible(False)          # gpdk090 rectangles do not apply
             pdk_group = QGroupBox(f"{self._pdk} export")
             pg = QVBoxLayout(pdk_group)
             pg.addWidget(QLabel(
@@ -1216,6 +1132,9 @@ class GDSExportWindow(QMainWindow):
             self._drc_check.setChecked(True)
             pg.addWidget(self._drc_check)
             layout.addWidget(pdk_group)
+        else:
+            layout.addWidget(QLabel("No generation_params.pdk in this run: GDS export needs a run of a "
+                                    "pCell-model PDK (sky130A, gf180mcuD)."))
 
         # Output file
         out_group = QGroupBox("Output File")
@@ -1257,12 +1176,7 @@ class GDSExportWindow(QMainWindow):
         src_row = QHBoxLayout()
         src_row.addWidget(QLabel("Layer design:"))
         self._kl_lyp_source = QComboBox()
-        _builtin = Path(__file__).parent.parent / "lib" / "alda_layers.lyp"
-        _items = []
-        if _builtin.exists():
-            _items.append("Built-in ALDA design")
-        _items += ["Auto-generate from assignments", "Custom file…", "None (no .lyp)"]
-        self._kl_lyp_source.addItems(_items)
+        self._kl_lyp_source.addItems(["Custom file…", "None (no .lyp)"])
         self._kl_lyp_source.currentIndexChanged.connect(self._on_lyp_source_changed)
         src_row.addWidget(self._kl_lyp_source)
         src_row.addStretch()
@@ -1281,18 +1195,6 @@ class GDSExportWindow(QMainWindow):
         cr.addWidget(kl_browse)
         kl_layout.addWidget(self._kl_custom_row)
         self._kl_custom_row.setVisible(False)
-
-        # Auto-generate options (shown only when "Auto-generate" selected)
-        self._kl_autogen_row = QWidget()
-        ar = QHBoxLayout(self._kl_autogen_row)
-        ar.setContentsMargins(0, 0, 0, 0)
-        ar.addWidget(QLabel("Include layers:"))
-        self._kl_display_combo = QComboBox()
-        self._kl_display_combo.addItems(["All PDK layers", "Active device layers only"])
-        ar.addWidget(self._kl_display_combo)
-        ar.addStretch()
-        kl_layout.addWidget(self._kl_autogen_row)
-        self._kl_autogen_row.setVisible(False)
 
         wsl_row = QHBoxLayout()
         wsl_row.addWidget(QLabel("WSL KLayout command:"))
@@ -1314,7 +1216,6 @@ class GDSExportWindow(QMainWindow):
     def _on_lyp_source_changed(self, _idx: int) -> None:
         label = self._kl_lyp_source.currentText()
         self._kl_custom_row.setVisible(label == "Custom file…")
-        self._kl_autogen_row.setVisible(label == "Auto-generate from assignments")
 
     def _browse_output(self) -> None:
         start_dir = str(Path(__file__).parent.parent)
@@ -1325,7 +1226,7 @@ class GDSExportWindow(QMainWindow):
             self._out_path.setText(path)
 
     def _browse_lyp(self) -> None:
-        start_dir = str(Path(__file__).parent.parent / "lib")
+        start_dir = str(Path(__file__).parent.parent)
         path, _ = QFileDialog.getOpenFileName(
             self, "Select KLayout layer properties", start_dir,
             "KLayout layer properties (*.lyp);;All files (*)"
@@ -1333,42 +1234,15 @@ class GDSExportWindow(QMainWindow):
         if path:
             self._kl_custom_path.setText(path)
 
-    def _get_layer_overrides(self) -> dict[str, list[int]]:
-        overrides: dict[str, list[int]] = {}
-        for dt, active_cb in self._active_combos.items():
-            active_num = self._pdk_layers[self._layer_names[active_cb.currentIndex()]]
-            gate_num   = self._pdk_layers[self._layer_names[self._gate_combos[dt].currentIndex()]]
-            overrides[dt] = [active_num, gate_num]
-        return overrides
-
     def _export(self) -> None:
         out_path = self._out_path.text().strip()
         if not out_path:
             self._status_label.setText("Error: no output path specified")
             return
-        if self._pdk:
-            self._export_pdk(out_path)
+        if not self._pdk:
+            self._status_label.setText("Error: the run has no generation_params.pdk (no pCell-model PDK)")
             return
-
-        assert self._pin_combo is not None
-        pin_layer_num = self._pdk_layers[self._layer_names[self._pin_combo.currentIndex()]]
-        layer_overrides = self._get_layer_overrides()
-
-        try:
-            from gds_exporter import export as gds_export
-            gds_export(
-                self._data, out_path,
-                layer_overrides=layer_overrides,
-                pin_layer=pin_layer_num,
-            )
-            self._status_label.setText(f"Exported: {Path(out_path).name}")
-        except Exception as exc:
-            self._status_label.setText(f"Error: {exc}")
-            QMessageBox.critical(self, "GDS Export Error", str(exc))
-            return
-
-        if self._kl_open_check.isChecked():
-            self._open_in_klayout(out_path)
+        self._export_pdk(out_path)
 
     def _export_pdk(self, out_path: str) -> None:
         import sys
@@ -1404,7 +1278,7 @@ class GDSExportWindow(QMainWindow):
                     where = sorted({i["block"] for i in items})
                     lines.append(f"{rule}: {len(items)}\n    at {'; '.join(where)}")
                 if rep["intrinsic"]:
-                    lines.append("\nIntrinsic PCell rules (pdk.json, ignored): " + ", ".join(rep["intrinsic"]))
+                    lines.append("\nIntrinsic PCell rules (ignored): " + ", ".join(rep["intrinsic"]))
                 QMessageBox.warning(self, "DRC violations", "\n".join(lines) + f"\n\nFull report: {rep_path}")
         self._status_label.setText(msg)
         if self._kl_open_check.isChecked():
@@ -1427,14 +1301,6 @@ class GDSExportWindow(QMainWindow):
         if label == "None (no .lyp)":
             return None
 
-        if label == "Built-in ALDA design":
-            builtin = Path(__file__).parent.parent / "lib" / "alda_layers.lyp"
-            if builtin.exists():
-                return str(builtin)
-            QMessageBox.warning(self, "Layer Design Missing",
-                                f"Built-in file not found:\n{builtin}")
-            return None
-
         if label == "Custom file…":
             custom = self._kl_custom_path.text().strip()
             if not custom:
@@ -1446,16 +1312,6 @@ class GDSExportWindow(QMainWindow):
                                     f"Custom .lyp file not found:\n{custom}")
                 return None
             return custom
-
-        # "Auto-generate from assignments"
-        lyp_path = str(Path(gds_path).with_suffix(".lyp"))
-        try:
-            self._generate_lyp(lyp_path)
-            return lyp_path
-        except Exception as exc:
-            QMessageBox.warning(self, "LYP Generation Error",
-                                f"Could not generate .lyp file:\n{exc}")
-            return None
 
     def _open_in_klayout(self, gds_path: str) -> None:
         wsl_gds  = self._to_wsl(gds_path)
@@ -1474,47 +1330,6 @@ class GDSExportWindow(QMainWindow):
                 self, "KLayout Launch Error",
                 f"Could not launch KLayout:\n{exc}\n\nCommand: {' '.join(cmd)}"
             )
-
-    def _generate_lyp(self, lyp_path: str) -> None:
-        """Auto-generate a KLayout .lyp file from the current layer assignments."""
-        active_only = self._kl_display_combo.currentIndex() == 1
-
-        if active_only:
-            assert self._pin_combo is not None
-            used: set[str] = set()
-            for cb in self._active_combos.values():
-                used.add(self._layer_names[cb.currentIndex()])
-            for cb in self._gate_combos.values():
-                used.add(self._layer_names[cb.currentIndex()])
-            used.add(self._layer_names[self._pin_combo.currentIndex()])
-            used.add("ANN")
-            layers_to_write = {n: self._pdk_layers[n] for n in used if n in self._pdk_layers}
-        else:
-            layers_to_write = self._pdk_layers
-
-        root = Element("layer-properties")
-        for name, lnum in sorted(layers_to_write.items(), key=lambda x: x[1]):
-            prop = SubElement(root, "properties")
-            color = self._LYP_COLORS.get(name, "#888888")
-            SubElement(prop, "frame-color").text = color
-            SubElement(prop, "fill-color").text = color
-            SubElement(prop, "frame-brightness").text = "0"
-            SubElement(prop, "fill-brightness").text = "0"
-            SubElement(prop, "dither-pattern").text = "I5"
-            SubElement(prop, "line-style").text = "I0"
-            SubElement(prop, "valid").text = "true"
-            SubElement(prop, "visible").text = "true"
-            SubElement(prop, "transparent").text = "false"
-            SubElement(prop, "width").text = "1"
-            SubElement(prop, "marked").text = "false"
-            SubElement(prop, "xfill").text = "false"
-            SubElement(prop, "animation").text = "0"
-            SubElement(prop, "n").text = f"{name} ({lnum}/0)"
-            SubElement(prop, "source").text = f"{lnum}/0@1"
-
-        tree = ElementTree(root)
-        _xml_indent(tree, space=" ")
-        tree.write(lyp_path, xml_declaration=True, encoding="utf-8")
 
 
 # -----------------------------------------------------------------------
@@ -2025,7 +1840,8 @@ class DRCWindow(QMainWindow):
         self._scene = scene
         self._violations: list[DRCViolation] = []
 
-        default_pdk = rules_path(data.generation_params.get("pdk"))
+        pdk = data.generation_params.get("pdk")
+        default_pdk = rules_path(pdk) if pdk else ""
         self.setWindowTitle("DRC Check")
         self.resize(600, 560)
         self._build_ui(str(default_pdk))
@@ -2079,7 +1895,7 @@ class DRCWindow(QMainWindow):
     # ---- slots -------------------------------------------------------------
 
     def _browse_pdk(self) -> None:
-        start = str(Path(__file__).parent.parent / "myPDK")
+        start = str(Path(__file__).parent.parent / "pdk")
         path, _ = QFileDialog.getOpenFileName(
             self, "Select PDK Rules JSON", start, "JSON files (*.json)"
         )

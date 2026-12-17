@@ -1,12 +1,10 @@
 """Routing launcher window and settings dialog for the ALDA placement viewer."""
 from __future__ import annotations
 
-import json as _json
-import sys
 from pathlib import Path
 
 from PyQt6.QtCore import QProcess, Qt, pyqtSignal
-from PyQt6.QtGui import QFont, QTextCursor
+from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog,
     QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMainWindow,
@@ -15,7 +13,6 @@ from PyQt6.QtWidgets import (
 
 _VIEWER_DIR    = Path(__file__).parent
 _SCRIPTS_DIR   = _VIEWER_DIR.parent / "scripts"
-_ROUTER_SCRIPT = _SCRIPTS_DIR / "201_routingOptimizer.py"
 _OUTPUT_DIR    = _VIEWER_DIR.parent / "json_files"
 
 _DEFAULT_SETTINGS: dict = {
@@ -25,40 +22,6 @@ _DEFAULT_SETTINGS: dict = {
     "fallback_isolated": False,
     "output_format":   "json",
 }
-
-
-def find_routing_output(placement_path: Path) -> Path | None:
-    """Find the routed output JSON by content rather than by filename pattern.
-
-    Scans JSON files in the same directory as placement_path (excluding it),
-    sorted newest-first, and returns the first one whose nets contain
-    route_segments — i.e. proof that the router actually ran on it.
-    Only considers files written after placement_path was last modified.
-    """
-    try:
-        placement_mtime = placement_path.stat().st_mtime
-    except OSError:
-        return None
-
-    candidates = sorted(
-        placement_path.parent.glob("*.json"),
-        key=lambda p: p.stat().st_mtime,
-        reverse=True,
-    )
-    for candidate in candidates:
-        if candidate == placement_path:
-            continue
-        try:
-            if candidate.stat().st_mtime < placement_mtime:
-                break  # sorted desc — everything from here is older
-            raw = _json.loads(candidate.read_text(encoding="utf-8"))
-            if isinstance(raw, list):
-                raw = raw[0]
-            if any(n.get("route_segments") for n in raw.get("netlist", {}).get("nets", [])):
-                return candidate
-        except Exception:
-            pass
-    return None
 
 
 # ---------------------------------------------------------------------------
@@ -132,7 +95,7 @@ class RoutingSettingsDialog(QDialog):
 # ---------------------------------------------------------------------------
 
 class RoutingWindow(QMainWindow):
-    """Floating window to run 201_routingOptimizer.py on a py101 JSON file."""
+    """Floating router window; routing (stage 201) is not available in this version."""
 
     result_ready = pyqtSignal(Path)
 
@@ -141,7 +104,6 @@ class RoutingWindow(QMainWindow):
         self.setWindowTitle("Run Router")
         self.resize(620, 680)
         self._process: QProcess | None = None
-        self._input_path: Path | None = None
         self._prefill_path = prefill_path
         self._build_ui()
         if prefill_path:
@@ -251,39 +213,7 @@ class RoutingWindow(QMainWindow):
             self._file_edit.setText(path)
 
     def _on_run(self) -> None:
-        raw = self._file_edit.text().strip()
-        if not raw:
-            self._status_label.setText("Error: no input file")
-            return
-        p = Path(raw)
-        if not p.exists():
-            self._status_label.setText("Error: file not found")
-            return
-
-        self._input_path = p
-        self._log.clear()
-        self._status_label.setText("Running…")
-        self._run_btn.setEnabled(False)
-        self._stop_btn.setEnabled(True)
-
-        args = [
-            str(_ROUTER_SCRIPT),
-            str(p),
-            "--routing-mode",    self._mode_combo.currentText(),
-            "--signal-width-nm", str(self._sig_spin.value()),
-            "--power-width-nm",  str(self._pwr_spin.value()),
-            "--output-format",   self._fmt_combo.currentText(),
-        ]
-        if self._fallback_cb.isChecked():
-            args.append("--fallback-isolated")
-
-        self._process = QProcess(self)
-        self._process.setProgram(sys.executable)
-        self._process.setArguments(args)
-        self._process.readyReadStandardOutput.connect(self._on_stdout)
-        self._process.readyReadStandardError.connect(self._on_stderr)
-        self._process.finished.connect(self._on_finished)
-        self._process.start()
+        self._status_label.setText("Routing (stage 201) is not available in this version")
 
     def _on_stop(self) -> None:
         if self._process and self._process.state() != QProcess.ProcessState.NotRunning:
@@ -291,39 +221,6 @@ class RoutingWindow(QMainWindow):
         self._status_label.setText("Stopped")
         self._run_btn.setEnabled(True)
         self._stop_btn.setEnabled(False)
-
-    def _on_stdout(self) -> None:
-        if self._process:
-            text = bytes(self._process.readAllStandardOutput()).decode(errors="replace")
-            self._log.moveCursor(QTextCursor.MoveOperation.End)
-            self._log.insertPlainText(text)
-
-    def _on_stderr(self) -> None:
-        if self._process:
-            text = bytes(self._process.readAllStandardError()).decode(errors="replace")
-            self._log.moveCursor(QTextCursor.MoveOperation.End)
-            self._log.insertPlainText(text)
-
-    def _on_finished(self, exit_code: int, exit_status) -> None:
-        self._run_btn.setEnabled(True)
-        self._stop_btn.setEnabled(False)
-
-        if exit_code != 0:
-            self._status_label.setText(f"Failed (exit {exit_code})")
-            return
-
-        if self._input_path is None:
-            self._status_label.setText("Done — input path lost")
-            return
-
-        out = find_routing_output(self._input_path)
-        if out is not None:
-            self._status_label.setText("Done")
-            self._log.append(f"\n[viewer] Loading: {out.name}")
-            self.result_ready.emit(out)
-        else:
-            self._status_label.setText("Done — routed output not found")
-            self._log.append(f"\n[viewer] No routed JSON found in {self._input_path.parent}")
 
     # ------------------------------------------------------------------
 

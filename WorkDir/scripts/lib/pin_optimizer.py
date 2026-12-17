@@ -20,7 +20,6 @@ from __future__ import annotations
 import json
 import math
 from itertools import combinations
-from pathlib import Path
 
 import milp
 import pcell
@@ -41,8 +40,6 @@ _ILP_MIP_GAP    = 1e-4   # relative gap of the pin ILP (Gurobi's / HiGHS's defau
 _VDD_NAMES: frozenset[str] = frozenset({"VDD", "AVDD", "VCC", "VDDA"})
 _VSS_NAMES: frozenset[str] = frozenset({"VSS", "GND", "AGND", "VSSA"})
 
-_DEFAULT_PDK_PATH = Path(__file__).parent.parent.parent / "myPDK" / "gpdk090_tech_simple.json"
-
 
 # ---------------------------------------------------------------------------
 # Utility
@@ -53,12 +50,12 @@ def _s6(v: float) -> float:
 
 
 def _load_pdk(blocks: dict) -> dict:
-    """Routing grid of the blocks' pdk.json PDK (spacing_key "<pdk>:…"), slot offset half a
-    track pitch; gpdk090 tech when no block has one."""
+    """Routing grid of the blocks' PDK (spacing_key "<pdk>:…"), slot offset half a track pitch."""
     name = next((b["spacing_key"].split(":")[0] for b in blocks.values()
                  if ":" in (b.get("spacing_key") or "")), None)
     if name is None:
-        return json.loads(_DEFAULT_PDK_PATH.read_text(encoding="utf-8"))
+        raise ValueError("pin_optimizer: no block has a PDK spacing_key; only the pCell-model PDKs "
+                         "(WorkDir/pdk/<name>/devices_<name>.json) are supported")
     pitch = pcell.load_pdk(name)["tracks"]["pitch"]
     return {"routing_grid": {"vertical_pitch": pitch, "offset_y": pitch / 2},
             "routing_widths": {"wire_width_tables": {}}}

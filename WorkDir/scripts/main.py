@@ -10,7 +10,6 @@ CLI usage (used by the viewer's Simulate dialog):
     python main.py --seed 7  --num-blocks 10 --run-mode user \
                    --topology BStarTopology --optimizer SimulatedAnnealingOptimizer
     python main.py --solver highs --solver-preset fast     # ILP without a Gurobi licence
-    python main.py --route                                  # + routing stage 201 (MAGICAL Docker)
     python main.py --job job.json --log run.jsonl           # settings from a job file, events (lib/run_log.py)
     python main.py --netlist x.sp --gds                     # + GDS with properties (WorkDir/pdk/export_gds.py)
     python main.py --weights '{"area": 1, "wl": 2, "ar": 0.5}'  # cost weights (job file: "weights": {...})
@@ -37,20 +36,22 @@ import milp
 import pdk_detect
 import run_log
 from cost_evaluator import CostWeights
+from log_setup import get_logger
 
 # =============================================================================
 # CONFIGURATION  (edit here — CLI args override these when provided)
 # =============================================================================
+DEBUG      = False
 SEED       =  42    # random seed passed to every script
 NUM_BLOCKS = 15    # number of devices of the random netlist (runs without --netlist)
 
 SAVE_FILES = True  # False → run without writing any files to disk
 VERSION    = "v01" # json structure version tag (see testFiles_naming.md)
 
-RUN_ROUTING = False  # True → run stage 201 without --route (requires MAGICAL Docker)
-
 _OUTPUT_DIR = Path(__file__).parent.parent / "json_files"
 _EXPORT_GDS = Path(__file__).parent.parent / "pdk" / "export_gds.py"
+
+logger = get_logger(__name__, DEBUG)
 
 # =============================================================================
 # HELPERS
@@ -204,13 +205,9 @@ def _run(args) -> None:
             gds.parent.mkdir(parents=True, exist_ok=True)
             _load_script("export_gds.py", _EXPORT_GDS).export_data(placement_data, gds, netlist=args.netlist)
 
-    # --- Stage 3: Routing (requires MAGICAL Docker, magical_szaboga1_dev_wmi:latest) ---
+    # --- Stage 3: Routing (stage 201) is not available in this version ---
     if args.route:
-        with run_log.stage("route"):
-            router = _load_script("201_routingOptimizer.py")
-            routing_data: dict = router.run(placement_data)
-        if SAVE_FILES:
-            _save(routing_data, "201", args.version, out_dir)
+        logger.warning("--route: the routing stage 201 is not available in this version; skipped")
 
     run_log.event("result", path=str(out.resolve()) if out else None, gds=str(gds) if gds else None,
                   cost=opt.final_cost(placement_data["placement"]),
@@ -227,8 +224,8 @@ if __name__ == "__main__":
     parser.add_argument("--topology",   default="",  help="Topology class name (required when --run-mode user)")
     parser.add_argument("--optimizer",  default="",  help="Optimizer class name (required when --run-mode user)")
     parser.add_argument("--version",    default=VERSION, help="Output version tag (default: %(default)s)")
-    parser.add_argument("--route", action="store_true", default=RUN_ROUTING,
-                        help="Run the routing stage 201 (Anaroute, needs the MAGICAL Docker image) (default: off)")
+    parser.add_argument("--route", action="store_true", default=False,
+                        help="Routing stage 201: not available in this version, only logs a warning")
     parser.add_argument("--sym-mode", dest="sym_mode", default="balanced",
                         choices=["matched", "balanced", "mirrored"],
                         help="Symmetry constraint aggressiveness for netlist-driven runs (default: %(default)s)")

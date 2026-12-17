@@ -79,7 +79,6 @@ _PLACER_MAP_KEYS  = {"topology", "optimizer", "params", "weights"}
 ROUTE_RESERVE     = "margin"      # routing room in a child subckt (D7, lib/route_reserve.py): "margin" | "rects"
 MACRO_ORIENTS     = ("R0", "MY", "R180", "MX")  # child subckt orientations: MY flips left-right, PMOS stay on top
                                   # (MX/R180 would put them at the bottom; useful only with D11)
-_GPDK_TECH        = Path(__file__).parent.parent / "myPDK" / "gpdk090_tech_simple.json"   # M2 = track
 
 # --- Power rails -------------------------------------------------------------
 USE_POWER_RAILS = True   # VDD net pulled to canvas top, VSS net pulled to canvas bottom via HPWL
@@ -952,14 +951,13 @@ def _instance_maps(by_id: dict, owner: dict, rep: str, inst: str) -> tuple[dict,
 
 
 def _tracks(data: dict) -> tuple[float, float]:
-    """(pitch, width) of a routing track: pdk.json tracks (012), gpdk090 metal M2 (011)."""
+    """(pitch, width) of a routing track of the run's PDK."""
     import pcell
     pdk_name = data["generation_params"].get("pdk")
-    if pdk_name:
-        t = pcell.load_pdk(pdk_name)["tracks"]
-        return t["pitch"], t["width"]
-    m2 = json.loads(_GPDK_TECH.read_text(encoding="utf-8"))["metal_layers"]["M2"]
-    return m2["pitch"], m2["min_width"]
+    if not pdk_name:
+        raise KeyError("_tracks: placement JSON has no generation_params.pdk")
+    t = pcell.load_pdk(pdk_name)["tracks"]
+    return t["pitch"], t["width"]
 
 
 def _layout(placed: dict, macros: dict, round_nets: list, port_nets: set, tracks: tuple) -> dict:
