@@ -160,6 +160,12 @@ def _run_suffix(i: int, run: dict) -> str:
     return f"_r{i:02d}_{tag or 'nominal'}"
 
 
+def _gds_tag(run_id: str) -> str:
+    """File name part of one exhaustive run: 'BStarTopology+SimulatedAnnealingOptimizer' →
+    'BStar-SimulatedAnnealing', 'ILPTopology+ILPOptimizer::spsa' → 'ILP-ILP_spsa'."""
+    return run_id.replace("Topology", "").replace("Optimizer", "").replace("::", "_").replace("+", "-")
+
+
 def _top_runs(args, opt) -> list[dict]:
     """--top-runs text, JSON text or JSON file path; job key "top_runs": the same or structured JSON
     → the runs, validated against the netlist's subckts before any stage runs; runs that are the
@@ -238,18 +244,29 @@ def _run(args) -> None:
     for i, placement_data in enumerate(results, 1):
         suffix = _run_suffix(i, runs[i - 1]) if len(results) > 1 else ""
         out = _save(placement_data, "101", args.version, out_dir, suffix) if SAVE_FILES else None
-        gds = None
+        gds, placed = None, []
         if args.gds is not None:
             g = placement_data["generation_params"]
             gds = Path(args.gds or out_dir / f"s{g['seed']}_n{g['num_of_blocks']}_py101_{args.version}.gds")
             gds = gds.with_stem(gds.stem + suffix).resolve()
-            with run_log.stage("gds", path=str(gds)):
-                gds.parent.mkdir(parents=True, exist_ok=True)
-                _load_script("export_gds.py", _EXPORT_GDS).export_data(placement_data, gds, netlist=args.netlist)
+            gds.parent.mkdir(parents=True, exist_ok=True)
+            export = _load_script("export_gds.py", _EXPORT_GDS).export_data
+            p = placement_data["placement"]
+            if "runs" not in p:
+                with run_log.stage("gds", path=str(gds)):
+                    export(placement_data, gds, netlist=args.netlist)
+            # exhaustive: one GDS per placed run (plan top_setups D5); the best keeps the plain name
+            for r in p.get("runs", []):
+                if not r["is_best"] and (r["status"] != "success" or not r.get("placed_blocks")):
+                    continue
+                path = gds if r["is_best"] else gds.with_stem(f"{gds.stem}_{_gds_tag(r['run_id'])}")
+                with run_log.stage("gds", path=str(path), run_id=r["run_id"]):
+                    export(placement_data, path, netlist=args.netlist, run_id=r["run_id"])
+                placed.append({"run_id": r["run_id"], "gds": str(path), "cost": r["final_cost"], "is_best": r["is_best"]})
         top_run = placement_data["placement"].get("top_run", {})
         entries.append({"label": top_run.get("label", "nominal"), "setup": top_run.get("setup", {}),
                         "path": str(out.resolve()) if out else None, "gds": str(gds) if gds else None,
-                        "cost": opt.final_cost(placement_data["placement"])})
+                        "cost": opt.final_cost(placement_data["placement"]), **({"placed": placed} if placed else {})})
 
     # --- Stage 3: Routing (stage 201) is not available in this version ---
     if args.route:
@@ -293,7 +310,8 @@ if __name__ == "__main__":
     parser.add_argument("--gds", nargs="?", const="", default=None,
                         help="Write the placement as GDS (.oas: OASIS) with instance "
                              "properties, net labels, airwires and the placement as meta info; without a file: "
-                             "<output-dir>/s<seed>_n<N>_py101_<version>.gds (job file: \"gds\": \"\" or a path)")
+                             "<output-dir>/s<seed>_n<N>_py101_<version>.gds (job file: \"gds\": \"\" or a path); "
+                             "exhaustive mode: one file per placed run, the best under this name, the others _<run>")
     parser.add_argument("--drop-unknown", dest="drop_unknown", action="store_true", default=False,
                         help="With --netlist: drop devices without a valid block (sizing / limits) "
                              "with a warning instead of stopping; listed in dropped_devices")

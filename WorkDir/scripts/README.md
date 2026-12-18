@@ -93,6 +93,11 @@ children, differ from an earlier run; otherwise its layouts are reused. Several 
 `…_v01_r02_target_ar2_wl10.json`; the `result` event lists them in `runs: [{label, setup, path,
 gds, cost}]`. `--weights` also takes the short form `'{area=3,wl=1}'`.
 
+In exhaustive mode (`--run-mode exhaustive`, the default) `--gds` writes one GDS per placed run
+(topology / optimizer pair, ILP warm-start strategy): the best keeps the plain name, the others
+get `_{run}`, e.g. `…_v01_r02_wl10_BStar-SimulatedAnnealing.gds`, `…_ILP-ILP_spsa.gds`; each
+`runs` entry lists them in `placed: [{run_id, gds, cost, is_best}]`.
+
 ---
 
 ### `001_netlistGenerator.py` — Random Netlist Generator

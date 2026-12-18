@@ -27,7 +27,7 @@ TOP also holds the net of every pin of a block without in-block routing as a
 text, and the airwires of every net but the power nets (minimum spanning tree over the pin
 centres, one zero-width path per edge), both on the annotation_layer.
 Persisted meta info (JSON text): alda_placement = the py101 JSON with placement.runs
-reduced to the drawn run, alda_netlist = {path, sha256} (or {name} without the file).
+reduced to the drawn run (export_data run_id, default the best), alda_netlist = {path, sha256} (or {name} without the file).
 An out file ending in .oas is written as OASIS.
 
 Usage:   .venv/bin/python WorkDir/pdk/export_gds.py <s*_py101_*.json> <out.gds|.oas> [--drc]
@@ -282,8 +282,7 @@ def _placed_blocks(data: dict) -> dict:
     p = data["placement"]
     if "placed_blocks" in p:
         return p["placed_blocks"]
-    best = next(r for r in p["runs"] if r.get("run_id") == p.get("best_run_id"))
-    return best["placed_blocks"]
+    return p["runs"][0]["placed_blocks"]        # export_data keeps the drawn run only
 
 
 def block_trans(variant: dict, mb: dict, orient: str) -> pya.DTrans:
@@ -380,12 +379,14 @@ def _report(pdk: dict, markers: list, boxes: dict) -> dict:
 # 5. ENTRY POINT
 # =============================================================================
 
-def _drawn_run_only(data: dict) -> dict:
+def _drawn_run_only(data: dict, run_id: str | None = None) -> dict:
+    """An exhaustive placement reduced to the run to draw: run_id, else the best."""
     p = data["placement"]
     if "runs" not in p:
         return data
-    best = next(r for r in p["runs"] if r.get("run_id") == p.get("best_run_id"))
-    return {**data, "placement": {**p, "runs": [best]}}
+    rid = run_id or p.get("best_run_id")
+    drawn = next(r for r in p["runs"] if r.get("run_id") == rid)
+    return {**data, "placement": {**p, "runs": [drawn]}}
 
 
 def _netlist_meta(data: dict, netlist) -> dict:
@@ -427,7 +428,7 @@ def _export_pce(data: dict, out_gds: Path, drc: bool, netlist, pdk_name: str) ->
 
 def _write(ly, data: dict, out_gds: Path, netlist, boxes: dict) -> None:
     # JSON text, not a dict: the meta info keeps doubles to ~15 digits only (0.945 -> 0.9450000000000001)
-    ly.add_meta_info(pya.LayoutMetaInfo("alda_placement", json.dumps(_drawn_run_only(data)),
+    ly.add_meta_info(pya.LayoutMetaInfo("alda_placement", json.dumps(data),
                                         "ALDA py101 JSON, placement.runs = the drawn run", True))
     ly.add_meta_info(pya.LayoutMetaInfo("alda_netlist", json.dumps(_netlist_meta(data, netlist)),
                                         "netlist of the run", True))
@@ -435,9 +436,11 @@ def _write(ly, data: dict, out_gds: Path, netlist, boxes: dict) -> None:
     logger.info("wrote %s: %d blocks", out_gds, len(boxes))
 
 
-def export_data(data: dict, out_gds: str, drc: bool = False, netlist=None) -> dict | None:
+def export_data(data: dict, out_gds: str, drc: bool = False, netlist=None, run_id: str | None = None) -> dict | None:
     """Build the GDS (.oas: OASIS) in this process with the PDK's pCells (WorkDir/pdk/<name>/
-    devices_<name>.json) on the host. Returns the DRC report by lib/pdk_rules (drc=True)."""
+    devices_<name>.json) on the host. Returns the DRC report by lib/pdk_rules (drc=True).
+    run_id: the exhaustive run to draw (placement.runs[].run_id); default the best."""
+    data = _drawn_run_only(data, run_id)
     out_gds = Path(out_gds).resolve()
     pdk_name = data.get("generation_params", {}).get("pdk")
     if not pdk_name:
