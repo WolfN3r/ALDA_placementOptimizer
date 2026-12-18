@@ -303,10 +303,11 @@ def test_g11_bias_driven_current_sources_merge():
 def test_g12_inverter_proximity_layout_is_p_over_n(tmp_path):
     # Plan §3, standard-cell style: one row per polarity, P row above N row.
     # width  = max(row widths); one device per row here → max(w_P, w_N)
-    # height = h_P + gap + h_N, gap = -0.035 between the block boxes [KL]: sky130A_mr.drc on the two
-    #          blocks stacked (pfet in n_ring over nfet in p_ring) is clean down to -0.035, difftap.3 at
-    #          -0.040. Hand: difftap.3 tap spacing 0.27 - p-ring tap to box 0.125 - n-ring tap to box 0.18
-    #          (nwell around the n tap) = -0.035.
+    # height = h_P + gap + h_N, gap = 0.02 between the block boxes: max(ring|ring minimum 0.005,
+    #          DIGITAL_RING_GAP_MIN 0.02 [USER 2026-11-06]). The minimum is set by difftap.11 (docs
+    #          periphery.html: p+ tap to nwell 0.13), which sky130A_mr.drc does not check: the full deck
+    #          sky130A.lydrc (FEOL on) flags difftap.11 at -0.035 and 0.0, clean at 0.005 [KL 2026-12-18].
+    #          (D4, test change approved 2026-12-18, OPEN-067; before: -0.035 from the mr deck, difftap.3)
     data = _generate(tmp_path, """
 .subckt g12 a y vdd vss
 mn y a vss vss sky130_fd_pr__nfet_01v8 w=2 l=0.2
@@ -324,4 +325,4 @@ mp y a vdd vdd sky130_fd_pr__pfet_01v8 w=4 l=0.2
     (wn, hn), (wp, hp) = dims("mn"), dims("mp")
     [mv] = groups[frozenset({"mn", "mp"})]["matching_variants"]
     assert mv["width_um"] == pytest.approx(max(wn, wp), abs=1e-3)
-    assert mv["height_um"] == pytest.approx(hp - 0.035 + hn, abs=1e-3)
+    assert mv["height_um"] == pytest.approx(hp + 0.02 + hn, abs=1e-3)

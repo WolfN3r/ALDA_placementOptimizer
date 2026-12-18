@@ -15,11 +15,16 @@ Sources of expected values:
   [KL]   klayout 2026-12-16, sky130A PDK pCells drawn directly (gate top, inter_sd_l 0.5): unit bbox
          nfet W 2.17 L 0.585 1.435 x 2.92, W 2.125 L 0.525 1.375 x 2.875, pfet W 1.61 L 0.86 2.07 x 2.72,
          W 2.855 L 0.38 nf 4 4.23 x 3.965, nf 1 1.59 x 3.965; poly insets nfet bottom 0 / top 0.02,
-         pfet 0.18 / 0.20. Ring clearance = sky130A_mr.drc minimum (marker one grid under): nfet
-         l/r 0.145, bottom 0.07, top 0.07; pfet l/r -0.035, bottom -0.11, top -0.11
+         pfet 0.18 / 0.20. Ring clearance l/r = sky130A_mr.drc minimum (marker one grid under): nfet
+         0.145, pfet -0.035
+  [DOCS] periphery.html poly.6 0.30 (gate to tap), licon.14 0.19 (poly licon to diff/tap); the mr deck
+         checks neither (D4, test change approved 2026-12-18, OPEN-067). Sample pCells (W 2 L 0.5,
+         gate top) [KL]: gate 0.20 / 0.38 above the bbox bottom, poly licon 0.10 / 0.28 below the bbox
+         top (nfet / pfet); the ring tap starts at the opening. Clearance bottom = 0.30 - gate offset:
+         nfet 0.10, pfet -0.08; top = 0.19 - licon offset: nfet 0.09, pfet -0.09
   [HAND] hand calculation shown in the comment
-Ring adds per axis: nfet 2*0.145 + 2*0.23 + 0.25 = 1.00 (x), 2*0.07 + 0.46 + 0.25 = 0.85 (y, R0 bottom
-row + R180 top row) or 0.07 + 0.145 + 0.71 = 0.925 (one R0 row).
+Ring adds per axis: nfet 2*0.145 + 2*0.23 + 0.25 = 1.00 (x), 2*0.10 + 0.46 + 0.25 = 0.91 (y, R0 bottom
+row + R180 top row) [DOCS].
 """
 from pathlib import Path
 import importlib.util
@@ -89,8 +94,8 @@ def test_s1_dp_2x2_cross_quad():
         left, right = sorted((a, b), key=lambda s: s["x"])
         assert left["right"] == "source" and right["left"] == "source"
     # [HAND] poly gap max(1.0, 2*0.28 + 0.14 = 0.70) = 1.0 -> bbox gap 1.0 - 0.02 - 0.02 = 0.96 [KL]
-    # width 4*1.435 + 3*0.02 = 5.80 + 1.00; height 2*2.92 + 0.96 = 6.80 + 0.85 (2*0.07 + 0.46 + 0.25) [KL]
-    assert _size(v) == (pytest.approx(6.80), pytest.approx(7.65))
+    # width 4*1.435 + 3*0.02 = 5.80 + 1.00; height 2*2.92 + 0.96 = 6.80 + 0.91 (2*0.10 + 0.46 + 0.25) [DOCS]
+    assert _size(v) == (pytest.approx(6.80), pytest.approx(7.71))
     assert vs[0] is v and v["is_used"]                         # user: DP prefers common centroid
 
 
@@ -126,8 +131,8 @@ def test_s4_pmos_load_mirror_one_row():
     assert v["pattern"] in (["dABBAd"], ["dBAABd"])
     assert v["guard_ring"]["ring"] == "n_ring"
     # [HAND] 6*2.07 - 5*0.34 = 10.72; + 2*(-0.035) + 0.46 + 0.25 + 0.11 = 11.47
-    #        2.72 - 0.11 - 0.11 + 0.46 + 0.25 + 0.11 = 3.32 [KL]
-    assert _size(v) == (pytest.approx(11.47), pytest.approx(3.32))
+    #        2.72 - 0.08 - 0.09 + 0.46 + 0.25 + 0.11 = 3.37 [DOCS]
+    assert _size(v) == (pytest.approx(11.47), pytest.approx(3.37))
 
 
 # ── S5: bias mirror 4:12:4 ────────────────────────────────────────────────────
@@ -150,9 +155,9 @@ def test_s5_bias_mirror_shapes():
     v = _shape(vs, 2, 10)
     # [HAND] gates inward: 1 gate net -> poly 1.0 -> bbox gap 0.96 [KL]; S/D inward: 4 nets ->
     # 4*0.28 + 0.14 = 1.26 -> 1.3. Smaller one kept: gates inward.
-    # 12*1.375 + 11*0.02 = 16.72 + 1.00; 2*2.875 + 0.96 = 6.71 + 0.85 [KL]    (05: 17.98 x 8.36)
+    # 12*1.375 + 11*0.02 = 16.72 + 1.00; 2*2.875 + 0.96 = 6.71 + 0.91 [DOCS]    (05: 17.98 x 8.36)
     assert v["orient"] == ["R0", "R180"]
-    assert _size(v) == (pytest.approx(17.72), pytest.approx(7.56))
+    assert _size(v) == (pytest.approx(17.72), pytest.approx(7.62))
 
 
 # ── S6: row gap rule ──────────────────────────────────────────────────────────
@@ -189,8 +194,8 @@ def test_s8_single_m6_with_dummies():
     assert vs[0]["pattern"] == ["dAd"]
     assert vs[0]["facing_mismatches"] == 0                     # nf even: both ends VDD, like the dummies
     # [HAND] 1.59 + 4.23 + 1.59 - 2*0.34 = 6.73; - 0.07 + 0.46 + 0.25 + 0.11 = 7.48
-    #        3.965 - 0.11 - 0.11 + 0.46 + 0.25 + 0.11 = 4.565 [KL]
-    assert _size(vs[0]) == (pytest.approx(7.48), pytest.approx(4.565))
+    #        3.965 - 0.08 - 0.09 + 0.46 + 0.25 + 0.11 = 4.615 [DOCS]
+    assert _size(vs[0]) == (pytest.approx(7.48), pytest.approx(4.615))
 
 
 # ── S9: resistor chain ────────────────────────────────────────────────────────

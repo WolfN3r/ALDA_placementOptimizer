@@ -14,7 +14,10 @@ drc/sky130A_mr.drc (feol, beol, offgrid) and lvs/sky130.lvs, run by the `klayout
        not covered
   [K3] every minimum of gaps_sky130A.json (device gap x / y per orientation pair, structure_gap at its
        facing) built as pdk_gaps builds it: at min no marker beyond the alone fixtures of its models;
-       at min - grid a marker, unless min is the bottom of the scanned range
+       at min - grid a marker, unless min is the bottom of the scanned range. A rule the mr deck does
+       not check (FULL_ONLY: difftap.11, hvdifftap.15a, hvdifftap.20; docs periphery.html) is judged
+       one grid under by the full deck drc/sky130A.lydrc: a marker of it at min - grid that is not
+       there at min (D4, changed with the user's approval 2026-12-18, OPEN-066)
 A golden (test_single_pass_golden) is frozen only for a netlist that passes K1 and K2 (D1).
 """
 import collections
@@ -41,6 +44,9 @@ import pdk_gaps                                      # noqa: E402
 PDK = "sky130A"
 _KLAYOUT = _WORKDIR / "pdk" / PDK / "libs.tech" / "klayout"
 _DRC = {"deck": str(_KLAYOUT / "drc" / "sky130A_mr.drc"), "vars": {"feol": "true", "beol": "true", "offgrid": "true"}}
+_FULL = {"deck": str(_KLAYOUT / "drc" / "sky130A.lydrc"), "vars": {},     # FEOL is off in the file
+         "patch": [["FEOL    = false", "FEOL    = true"]]}
+FULL_ONLY = {"klayout:difftap.11", "klayout:hvdifftap.15a", "klayout:hvdifftap.20"}
 _LVS = _KLAYOUT / "lvs" / "sky130.lvs"
 _LVS_VARS = {"run_mode": "flat", "spice_net_names": "true", "spice_comments": "false", "scale": "false",
              "verbose": "false", "schematic_simplify": "false", "net_only": "false", "top_lvl_pins": "false",
@@ -93,7 +99,7 @@ def _variants(net: str):
     return ly, out, by_id
 
 
-def _drc(fixtures: list, tmp: Path) -> dict:
+def _drc(fixtures: list, tmp: Path, deck: dict = _DRC) -> dict:
     """fixtures [(name, layout, cell)] side by side in one flat layout -> {name: {rule}}."""
     big = pya.Layout()
     big.dbu = 0.001
@@ -109,7 +115,7 @@ def _drc(fixtures: list, tmp: Path) -> dict:
     top.flatten(True)
     big.write(str(tmp / "drc.gds"))
     hits = collections.defaultdict(set)
-    for rule, x1, y1, x2, y2 in drc_tools.klayout_markers(_DRC, str(tmp / "drc.gds"), "TOP", "k", str(tmp)):
+    for rule, x1, y1, x2, y2 in drc_tools.klayout_markers(deck, str(tmp / "drc.gds"), "TOP", "k", str(tmp)):
         c = pya.DPoint((x1 + x2) / 2, (y1 + y2) / 2)
         for n, b in boxes.items():
             if b.enlarged(_NEAR, _NEAR).contains(c):
@@ -245,11 +251,25 @@ def gap_hits(tmp_path_factory):
     return _drc(fixtures, tmp_path_factory.mktemp("k3"))
 
 
+@pytest.fixture(scope="module")
+def full_hits(gap_hits, tmp_path_factory):
+    """The full deck over the min / under fixtures of the cases without an mr-deck marker one grid
+    under (D4): {(id, "min" | "under"): {rule}}."""
+    grid = pdk_gaps._grid(PDK)
+    fixtures = []
+    for cid, model, build, mn in _CASES:
+        alone = gap_hits.get(("alone", model), set()) if model else set()
+        if not gap_hits.get((cid, "under"), set()) - alone:
+            fixtures += [((cid, "min"), *build(mn)), ((cid, "under"), *build(mn - grid))]
+    return _drc(fixtures, tmp_path_factory.mktemp("k3full"), _FULL) if fixtures else {}
+
+
 @pytest.mark.parametrize("cid, model, build, mn", _CASES, ids=[c[0] for c in _CASES])
-def test_k3_gap_min_is_the_deck_min(cid, model, build, mn, gap_hits):
+def test_k3_gap_min_is_the_deck_min(cid, model, build, mn, gap_hits, full_hits):
     alone = gap_hits.get(("alone", model), set()) if model else set()
     at_min = gap_hits.get((cid, "min"), set()) - alone
     assert not at_min, f"{cid}: min {mn} breaks {sorted(at_min)}"
     lo = pdk_gaps.RANGE_DEVICE_GAP[0] if model else pdk_gaps._alda(PDK)["structure_gap_range"][0]
     if mn > lo + pdk_gaps._grid(PDK) / 2:
-        assert gap_hits.get((cid, "under"), set()) - alone, f"{cid}: min {mn} - grid gives no marker"
+        full = (full_hits.get((cid, "under"), set()) - full_hits.get((cid, "min"), set())) & FULL_ONLY
+        assert gap_hits.get((cid, "under"), set()) - alone or full, f"{cid}: min {mn} - grid gives no marker"
