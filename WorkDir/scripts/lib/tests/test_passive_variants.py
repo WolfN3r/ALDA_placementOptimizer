@@ -82,8 +82,10 @@ def test_p4_single_resistor_three_segments():
     assert vs[0]["pattern"] == ["AAA"]                         # A1 A2 A3
     assert [s["block_id"] for s in vs[0]["slots"]] == [7, 7, 7]
     assert vs[0]["dummies"]["count"] == 0
-    # [PDK]+[HAND] 3*1.27 - 2*0.71 = 2.39 + 1.02 = 3.41; 1.27 + 4.72 - 0.12 = 5.87 + 1.54 = 7.41
-    assert (vs[0]["width_um"], vs[0]["height_um"]) == (pytest.approx(3.41), pytest.approx(7.41))
+    # [PDK]+[HAND] 3*1.27 - 2*0.71 = 2.39 + 1.02 = 3.41; 1.27 + 4.72 - 0.12 = 5.87 + 1.55 = 7.42
+    #        y ring: 2*0.42 + 0.46 + 0.25; clearance psdm.1 0.38 + ring psdm 0.125 - resistor psdm 0.085
+    #        inside the cell at some len [KL] = 0.42 (approved 2026-12-18, OPEN-064; was 0.415)
+    assert (vs[0]["width_um"], vs[0]["height_um"]) == (pytest.approx(3.41), pytest.approx(7.42))
 
 
 def test_p5_chain_segments_in_series_order():

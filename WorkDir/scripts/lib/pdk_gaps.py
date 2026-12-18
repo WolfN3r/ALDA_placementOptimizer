@@ -52,6 +52,7 @@ Y_PAIRS = (("r0", "r0"), ("r0", "r180"), ("m0", "r0"))     # (lower, upper) row 
 FACING = tuple(("x", oa, ob) for oa in ("r0", "m90") for ob in ("r0", "m90")) + \
     tuple(("y", oa, ob) for oa in ("r0", "m0") for ob in ("r0", "m0"))
 EPS = 1e-9
+SIZE_STEPS = 8                  # clearance samples: sample size + 0..7 grid steps (pCell rounding, OPEN-064)
 
 logger = get_logger(__name__, DEBUG)
 
@@ -181,16 +182,20 @@ def gate_contact(pdk: str, model: str) -> dict:
 
 
 @functools.cache
-def device(pdk: str, model: str) -> tuple:
-    """(layout, cell) of the model at its sample size, with its gate landings (scanned dy)."""
+def device(pdk: str, model: str, steps: int = 0) -> tuple:
+    """(layout, cell) of the model at its sample size, with its gate landings (scanned dy); steps: every
+    float size param that many grid steps larger."""
     dy = None
     if pdk_contacts.recipe(pdk, model):
         r = gate_contact(pdk, model)
         if "min" not in r:
             raise RuntimeError(f"{pdk} {model} gate_contact: {r['error']}")
         dy = r["min"]
-    g = pdk_contacts.geometry(pdk, model, _sample(pdk, model), dy) if dy is not None else \
-        pdk_cells.device_geometry(pdk, model, _sample(pdk, model))
+    params = _sample(pdk, model)
+    if steps:
+        params = {k: round(v + steps * _grid(pdk), 6) if isinstance(v, float) else v for k, v in params.items()}
+    g = pdk_contacts.geometry(pdk, model, params, dy) if dy is not None else \
+        pdk_cells.device_geometry(pdk, model, params)
     return g["layout"], g["cell"]
 
 
@@ -285,9 +290,10 @@ def _sd_vias(fx: _Fx, pdk: str, model: str, at: pya.DBox) -> None:
             fx.shapes(pdk, name).insert(pya.DBox(c.x - h - ex, c.y - h - ey, c.x + h + ex, c.y + h + ey))
 
 
-def alone_fixture(pdk: str, model: str) -> tuple:
+def alone_fixture(pdk: str, model: str, steps: int = 0) -> tuple:
     fx = _Fx()
-    b = fx.device(pdk, model, 0.0, 0.0)
+    fx.models.add(model)
+    b = fx.place(device(pdk, model, steps), 0.0, 0.0)
     if ring_of(pdk, model):
         _ring(fx, pdk, ring_of(pdk, model), b, _generous())
     return fx.ly, fx.top
@@ -389,9 +395,9 @@ def _hits(pdk: str, ly: pya.Layout, cell: pya.Cell, ignore: frozenset = frozense
 
 
 @functools.cache
-def intrinsic(pdk: str, model: str) -> frozenset:
-    """Rules the model breaks on its own (in a generous ring, or bare)."""
-    return frozenset(_hits(pdk, *alone_fixture(pdk, model)))
+def intrinsic(pdk: str, model: str, steps: int = 0) -> frozenset:
+    """Rules the model breaks on its own (in a generous ring, or bare); steps as device()."""
+    return frozenset(_hits(pdk, *alone_fixture(pdk, model, steps)))
 
 
 def _ignore(pdk: str, models) -> frozenset:
@@ -438,16 +444,24 @@ def clearance(pdk: str, kind: str, dev: tuple, side: str, lo: float, hi: float,
 @functools.cache
 def _clearance_scans(pdk: str, model: str) -> dict:
     """Per side; an NMOS whose ring a deep n-well frame goes around is scanned in that frame too and
-    keeps the larger minimum (user 2026-12-14: one clearance for both)."""
+    keeps the larger minimum (user 2026-12-14: one clearance for both). Scanned at the sample size and
+    up to SIZE_STEPS - 1 grid steps larger, the largest minimum kept (user 2026-12-18, OPEN-064: the
+    pCells round their implants to the grid by size, res_xhigh_po psdm 0.085 instead of 0.09 inside the
+    cell about every 0.04 µm of len)."""
     ring = ring_of(pdk, model)
     frame = _frame_of(pdk, ring) if _alda(pdk)["devices"][model]["class"] == "nmos" else None
     out = {}
     for s in SIDES:
-        r = clearance(pdk, ring, device(pdk, model), s, *RANGE_CLEARANCE, intrinsic(pdk, model))
-        if frame and "min" in r:
-            f = clearance(pdk, ring, device(pdk, model), s, *RANGE_CLEARANCE, intrinsic(pdk, model), frame)
-            if "min" not in f or f["min"] > r["min"]:
-                r = {**f, "framed": frame}
+        r = None
+        for k in range(SIZE_STEPS):
+            dev, ign = device(pdk, model, k), intrinsic(pdk, model) | intrinsic(pdk, model, k)
+            q = clearance(pdk, ring, dev, s, *RANGE_CLEARANCE, ign)
+            if frame and "min" in q:
+                f = clearance(pdk, ring, dev, s, *RANGE_CLEARANCE, ign, frame)
+                if "min" not in f or f["min"] > q["min"]:
+                    q = {**f, "framed": frame}
+            if r is None or ("min" in r and ("min" not in q or q["min"] > r["min"])):
+                r = q
         out[s] = r
     return out
 

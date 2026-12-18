@@ -201,8 +201,10 @@ def test_s9_resistor_chain():
     vs = sp.structure_variants(PDK, rs, "chain", "vss", AR)
     assert vs[0]["pattern"] == ["dABCDd"]
     # [HAND] 6*1.27 - 5*0.71 = 4.07 + 2*0.155 + 0.46 + 0.25 = 5.09
-    #        5.87 + 2*0.415 + 0.46 + 0.25 = 7.41            (05: 5.61 x 6.65 with magic poly.9 errors)
-    assert _size(vs[0]) == (pytest.approx(5.09), pytest.approx(7.41))
+    #        5.87 + 2*0.42 + 0.46 + 0.25 = 7.42             (05: 5.61 x 6.65 with magic poly.9 errors)
+    #        clearance top/bottom psdm.1 0.38 + ring psdm 0.125 into the opening - resistor psdm 0.085
+    #        inside the cell at some len [KL] = 0.42 (approved 2026-12-18, OPEN-064)
+    assert _size(vs[0]) == (pytest.approx(5.09), pytest.approx(7.42))
 
 
 # ── S10 / S11: 012 end to end on the copy of the 05 netlist ───────────────────
