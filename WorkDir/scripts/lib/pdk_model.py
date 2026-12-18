@@ -105,6 +105,7 @@ def load(pdk: str) -> dict:
                       "terminals": list(terms), "pdk_terminals": terms,
                       "pin_groups": alda["pin_groups"].get(d["class"], {t: [t] for t in terms}),
                       "merge_layers": [list(lmap[f"{n} drawing"]) for n in d.get("merge_layers", [])],
+                      **({"series": d["series"]} if "series" in d else {}),
                       **gaps["devices"].get(m, {})}
     floors = alda["structure_gap_min"]
     routing = _routing(pdk, alda["routing"])

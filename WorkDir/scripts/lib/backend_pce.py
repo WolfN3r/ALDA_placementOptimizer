@@ -117,7 +117,9 @@ def device_block(dev: dict, pdk: dict, hierarchy_map: dict, pdk_name: str, finge
     for v in variants:
         v["pin_positions"] = block_shapes.center_pin_positions(
             len(dev["terminals"]), v["main_bbox"]["x_max"], v["main_bbox"]["y_max"], pdk["grid"])
-    parameters = {"width": p.get("w"), "length": p.get("l"), "multiplier": dev["copies"], "pcell": p,
+    # resistors: the pCell has len, not l; the netlist L is what segment_pcell splits (OPEN-070)
+    length = p["l"] if "l" in p else device_sizes.netlist_values(pdk_name, model, p).get("l") if cls == "res" else None
+    parameters = {"width": p.get("w"), "length": length, "multiplier": dev["copies"], "pcell": p,
                   "netlist": dev["parsed"]}
     if "nf" in p:
         parameters["num_fingers"] = int(p["nf"])

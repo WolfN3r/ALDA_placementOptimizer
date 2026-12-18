@@ -51,7 +51,7 @@
     }
   },
   "_about_classes": "Per class: sample = the model drawn wherever the class is measured (baseline, structures), params = its pCell layout params at the sample size (also applied to every model of the class without own params), ring = the ring kind of the class (a device's own ring wins).",
-  "_about_devices": "Per device: class, device_group (LV, HV or passive), optional ring and params (own sample size), merge_layers = implant/marker layers drawn as one rectangle over a row of copies (x copy gap).",
+  "_about_devices": "Per device: class, device_group (LV, HV or passive), optional ring and params (own sample size), merge_layers = implant/marker layers drawn as one rectangle over a row of copies (x copy gap). series (poly resistors) = end-resistance model R = rcon + r_per_um * L of the sky130A spice models (high_po: res_high_po_<w>.model.spice rcon, rsheet; xhigh_po: res_xhigh_po__base rcon = -46.62/w^2 + 331.73/w + 20.576, r_per_um = 2000/w), L_min = netlist L of the pCell minimum len 0.5 (+ 0.12); used to split a resistor into series segments (OPEN-070; values as in the removed sky130 pdk.json).",
   "_about_sd_via": "Via on every S/D column (column layer over the over layer) for the x_routed copy gap: one cut of cut_size, each pad = cut + its enclosure (the smaller value across x, the larger along y).",
   "_about_block_edge": "Wire along the outer edge of a ringed structure for block_gap (routed blocks have pins up to the edge).",
   "classes": {
@@ -195,16 +195,16 @@
       "params": {"gr": true, "w": 2.65, "len": 26.5},
       "merge_layers": ["nsdm", "psdm"]
     },
-    "sky130_fd_pr__res_high_po_0p35": {"class": "res", "device_group": "passive", "merge_layers": ["rpm", "psdm", "npc"]},
-    "sky130_fd_pr__res_high_po_0p69": {"class": "res", "device_group": "passive", "merge_layers": ["rpm", "psdm", "npc"]},
-    "sky130_fd_pr__res_high_po_1p41": {"class": "res", "device_group": "passive", "merge_layers": ["rpm", "psdm", "npc"]},
-    "sky130_fd_pr__res_high_po_2p85": {"class": "res", "device_group": "passive", "merge_layers": ["rpm", "psdm", "npc"]},
-    "sky130_fd_pr__res_high_po_5p73": {"class": "res", "device_group": "passive", "merge_layers": ["rpm", "psdm", "npc"]},
-    "sky130_fd_pr__res_xhigh_po_0p35": {"class": "res", "device_group": "passive", "merge_layers": ["urpm", "psdm", "npc"]},
-    "sky130_fd_pr__res_xhigh_po_0p69": {"class": "res", "device_group": "passive", "merge_layers": ["urpm", "psdm", "npc"]},
-    "sky130_fd_pr__res_xhigh_po_1p41": {"class": "res", "device_group": "passive", "merge_layers": ["urpm", "psdm", "npc"]},
-    "sky130_fd_pr__res_xhigh_po_2p85": {"class": "res", "device_group": "passive", "merge_layers": ["urpm", "psdm", "npc"]},
-    "sky130_fd_pr__res_xhigh_po_5p73": {"class": "res", "device_group": "passive", "merge_layers": ["urpm", "psdm", "npc"]}
+    "sky130_fd_pr__res_high_po_0p35": {"class": "res", "device_group": "passive", "merge_layers": ["rpm", "psdm", "npc"], "series": {"rcon": 589.99, "r_per_um": 1112.41, "L_min": 0.62}},
+    "sky130_fd_pr__res_high_po_0p69": {"class": "res", "device_group": "passive", "merge_layers": ["rpm", "psdm", "npc"], "series": {"rcon": 389.9, "r_per_um": 491.36, "L_min": 0.62}},
+    "sky130_fd_pr__res_high_po_1p41": {"class": "res", "device_group": "passive", "merge_layers": ["rpm", "psdm", "npc"], "series": {"rcon": 254.77, "r_per_um": 230.05, "L_min": 0.62}},
+    "sky130_fd_pr__res_high_po_2p85": {"class": "res", "device_group": "passive", "merge_layers": ["rpm", "psdm", "npc"], "series": {"rcon": 130.36, "r_per_um": 113.56, "L_min": 0.62}},
+    "sky130_fd_pr__res_high_po_5p73": {"class": "res", "device_group": "passive", "merge_layers": ["rpm", "psdm", "npc"], "series": {"rcon": 68.05, "r_per_um": 56.46, "L_min": 0.62}},
+    "sky130_fd_pr__res_xhigh_po_0p35": {"class": "res", "device_group": "passive", "merge_layers": ["urpm", "psdm", "npc"], "series": {"rcon": 587.8046, "r_per_um": 5714.2857, "L_min": 0.62}},
+    "sky130_fd_pr__res_xhigh_po_0p69": {"class": "res", "device_group": "passive", "merge_layers": ["urpm", "psdm", "npc"], "series": {"rcon": 403.4235, "r_per_um": 2898.5507, "L_min": 0.62}},
+    "sky130_fd_pr__res_xhigh_po_1p41": {"class": "res", "device_group": "passive", "merge_layers": ["urpm", "psdm", "npc"], "series": {"rcon": 232.396, "r_per_um": 1418.4397, "L_min": 0.62}},
+    "sky130_fd_pr__res_xhigh_po_2p85": {"class": "res", "device_group": "passive", "merge_layers": ["urpm", "psdm", "npc"], "series": {"rcon": 131.2329, "r_per_um": 701.7544, "L_min": 0.62}},
+    "sky130_fd_pr__res_xhigh_po_5p73": {"class": "res", "device_group": "passive", "merge_layers": ["urpm", "psdm", "npc"], "series": {"rcon": 77.0496, "r_per_um": 349.0401, "L_min": 0.62}}
   },
   "sd_via": {
     "for_class": ["nmos", "pmos"],
