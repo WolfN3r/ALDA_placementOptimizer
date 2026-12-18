@@ -988,15 +988,15 @@
    "facing": "x r0 r0"
   },
   "cap|cap": {
-   "min": 0.44,
+   "min": 1.08,
    "pass_intervals": [
     [
-     0.44,
+     1.08,
      8.0
     ]
    ],
    "limited_by": [
-    "capm.2a"
+    "capm.2b"
    ],
    "facing": "x m90 r0"
   },

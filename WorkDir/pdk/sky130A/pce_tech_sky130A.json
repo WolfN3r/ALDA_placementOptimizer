@@ -5442,6 +5442,28 @@
      "description": "sky130A_mr.drc:806; proven"
     },
     {
+     "objType": "layerConstraint",
+     "name": "R108a",
+     "defName": "minSpacing",
+     "layers": [
+      "capm_and_met3_sized_0p14"
+     ],
+     "value": 1.2,
+     "params": [
+      [
+       "check",
+       "isolated"
+      ],
+      [
+       "measure",
+       "euclidian"
+      ]
+     ],
+     "hard": true,
+     "ID": "capm.2b",
+     "description": "sky130A_mr.drc:811; ALDA patch 2026-12-18 (OPEN-063)"
+    },
+    {
      "objType": "layerPairConstraint",
      "name": "R109",
      "defName": "minSpacing",
