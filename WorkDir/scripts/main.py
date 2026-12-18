@@ -67,12 +67,12 @@ def _load_script(filename: str, path: Path | None = None):
     return mod
 
 
-def _save(data: dict, script_id: str, version: str, out_dir: Path) -> Path:
-    """Save data to out_dir using the project naming convention."""
+def _save(data: dict, script_id: str, version: str, out_dir: Path, suffix: str = "") -> Path:
+    """Save data to out_dir using the project naming convention (suffix: the --top-runs run)."""
     n  = data["generation_params"]["num_of_blocks"]
     s  = data["generation_params"]["seed"]
     out_dir.mkdir(parents=True, exist_ok=True)
-    out = out_dir / f"s{s}_n{n}_py{script_id}_{version}.json"
+    out = out_dir / f"s{s}_n{n}_py{script_id}_{version}{suffix}.json"
     with open(out, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
     if run_log.active():
@@ -151,6 +151,13 @@ def _json_object(text: str) -> dict:
         raise argparse.ArgumentTypeError(str(exc))
 
 
+def _run_suffix(i: int, run: dict) -> str:
+    """File name part of run i of several: '_r03_target_ar2_wl10', subckt keys as 'comp_core.ar0.2'."""
+    tag = "_".join(("" if s == top_runs.TOP else f"{s}.") + k + (f"{v:g}" if isinstance(v, float) else str(v))
+                   for s, kv in run.items() for k, v in kv.items())
+    return f"_r{i:02d}_{tag or 'nominal'}"
+
+
 def _top_runs(args, opt) -> list[dict]:
     """--top-runs text, JSON text or JSON file path; job key "top_runs": the same or structured JSON
     → the runs, validated against the netlist's subckts before any stage runs; runs that are the
@@ -218,26 +225,35 @@ def _run(args) -> None:
     if SAVE_FILES:
         _save(blocks_data, "021", args.version, out_dir)
 
-    # --- Stage 2: Placement optimization ---
+    # --- Stage 2: Placement optimization (one result per --top-runs run) ---
     with run_log.stage("place") as done:
-        placement_data: dict = opt.run(blocks_data)
-        done["cost"] = opt.final_cost(placement_data["placement"])
-    out = _save(placement_data, "101", args.version, out_dir) if SAVE_FILES else None
+        results: list = opt.run(blocks_data, runs) if runs else [opt.run(blocks_data)]
+        done["cost"] = opt.final_cost(results[0]["placement"])
+        if runs:
+            done["costs"] = [opt.final_cost(r["placement"]) for r in results]
 
-    gds = None
-    if args.gds is not None:
-        g = placement_data["generation_params"]
-        gds = Path(args.gds or out_dir / f"s{g['seed']}_n{g['num_of_blocks']}_py101_{args.version}.gds").resolve()
-        with run_log.stage("gds", path=str(gds)):
-            gds.parent.mkdir(parents=True, exist_ok=True)
-            _load_script("export_gds.py", _EXPORT_GDS).export_data(placement_data, gds, netlist=args.netlist)
+    entries = []
+    for i, placement_data in enumerate(results, 1):
+        suffix = _run_suffix(i, runs[i - 1]) if len(results) > 1 else ""
+        out = _save(placement_data, "101", args.version, out_dir, suffix) if SAVE_FILES else None
+        gds = None
+        if args.gds is not None:
+            g = placement_data["generation_params"]
+            gds = Path(args.gds or out_dir / f"s{g['seed']}_n{g['num_of_blocks']}_py101_{args.version}.gds")
+            gds = gds.with_stem(gds.stem + suffix).resolve()
+            with run_log.stage("gds", path=str(gds)):
+                gds.parent.mkdir(parents=True, exist_ok=True)
+                _load_script("export_gds.py", _EXPORT_GDS).export_data(placement_data, gds, netlist=args.netlist)
+        top_run = placement_data["placement"].get("top_run", {})
+        entries.append({"label": top_run.get("label", "nominal"), "setup": top_run.get("setup", {}),
+                        "path": str(out.resolve()) if out else None, "gds": str(gds) if gds else None,
+                        "cost": opt.final_cost(placement_data["placement"])})
 
     # --- Stage 3: Routing (stage 201) is not available in this version ---
     if args.route:
         logger.warning("--route: the routing stage 201 is not available in this version; skipped")
 
-    run_log.event("result", path=str(out.resolve()) if out else None, gds=str(gds) if gds else None,
-                  cost=opt.final_cost(placement_data["placement"]),
+    run_log.event("result", path=entries[0]["path"], gds=entries[0]["gds"], cost=entries[0]["cost"], runs=entries,
                   elapsed_s=round(time.perf_counter() - t0, 3))
 
 
