@@ -673,7 +673,9 @@ def _realize(v: dict, rows: list, plan: dict, rail: str, external: set, ru: dict
             edge = max(v1_ys(s)[-1] for s in strips) + hl if up else min(v1_ys(s)[0] for s in strips) - hl
             if len(strips) == 1:                        # stub = the strap continued, from the landing on
                 strap(net, strips[0])
-                to_track(net, u["x"], round(edge, _ROUND), c, up)
+                # a strip shorter than its via1 landing: the narrower landing pokes past the strap end, so a
+                # stub from the landing edge leaves two 0.01 notches beside it (m2.2); start at the strap
+                to_track(net, u["x"], round(min(edge, end) if up else max(edge, end), _ROUND), c, up)
                 continue
             a, b = strips                               # bridge + plate over the gap
             lo_x, hi_x = _strip_x(a, g) - half, _strip_x(b, g) + half
@@ -686,7 +688,7 @@ def _realize(v: dict, rows: list, plan: dict, rail: str, external: set, ru: dict
             # only while that growth keeps met2 space to the channel's track landings and to the met2 drawn so
             # far (gate via stacks); otherwise the stub starts at the strip end as before (merged polygon is
             # DRC clean, only a pairwise check sees the 0.07 corner)
-            y_from = end
+            y_from = max(end, edge) if up else min(end, edge)   # strips shorter than their landings: cover them
             lands = [(_strip_x(s, g) - ru["v1m2"][0] / 2, _strip_x(s, g) + ru["v1m2"][0] / 2) for s in strips]
             if any(max(l0 - x1, x0 - l1) < ru["space2"] - _EPS for l0, l1 in lands):
                 y_ext = max(end, _ceil_grid(edge + ru["space2"], g)) if up else min(end, _floor_grid(edge - ru["space2"], g))
@@ -731,6 +733,10 @@ def _realize(v: dict, rows: list, plan: dict, rail: str, external: set, ru: dict
     # (m2.2 / via2.2, OPEN-001) share one met2 bar with a row of via2 cuts, the bar lengthened into free
     # met2 for up to one cut per stub
     h = ru["v2m2"][1]
+    # every stub's met2 to its track: a bar lengthened now must keep space to stubs drawn later too
+    pending = [{"layer": "met2", "net": s["net"], "rect": (s["x0"], min(s["y"], track_y[s["key"]] - h / 2),
+                                                           s["x1"], max(s["y"], track_y[s["key"]] + h / 2))}
+               for s in stubs]
     for grp in _stub_groups(stubs, ru):
         net, k = grp[0]["net"], grp[0]["key"]
         ty = track_y[k]
@@ -744,7 +750,7 @@ def _realize(v: dict, rows: list, plan: dict, rail: str, external: set, ru: dict
             y0, y1 = (s["y"], ty - h / 2) if s["up"] else (ty + h / 2, s["y"])
             if y1 > y0 + _EPS:
                 add(net, "met2", (s["x0"], y0, s["x1"], y1))
-        lo, hi = _bar(shapes, net, min(s["x0"] for s in grp), max(s["x1"] for s in grp), ty, len(grp), o, ru)
+        lo, hi = _bar(shapes + pending, net, min(s["x0"] for s in grp), max(s["x1"] for s in grp), ty, len(grp), o, ru)
         add(net, "met2", (lo, ty - h / 2, hi, ty + h / 2))
         xs = _cut_xs(lo, hi, ru)
         for x in xs:
