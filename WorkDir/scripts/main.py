@@ -174,7 +174,7 @@ def _top_runs(args, opt) -> list[dict]:
     subckts = [n for n in names if n != top]
     runs, seen = [], {}
     for run in top_runs.expand(top_runs.parse(value), subckts):
-        key = opt.run_key(run, top, subckts)
+        key = opt.run_key(run, top if subckts else "", subckts)   # flat: 101 skips --placer-map
         if key in seen:
             logger.info("Top runs: %s is the same run as %s — run once", top_runs.label(run), top_runs.label(seen[key]))
             continue
