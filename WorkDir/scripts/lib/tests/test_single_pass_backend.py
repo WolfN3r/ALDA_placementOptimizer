@@ -13,7 +13,9 @@ The back end [D] of the new generator 013_deviceGenerator.py builds every group
   [OPEN]  a matched resistor pair is two resistors the block does not join: every routing
           shape and pin of its variants lies on one member's end pad (routing["devices"][].pads;
           slots overlap: gap.x < 0), every pin carries one of that member's nets.
-          Approved 2026-12-02 (was: on one member's slot).
+          Approved 2026-12-02 (was: on one member's slot). A via1 landing may stick out across
+          the pad's short side by what the pad lacks for the via enclosure: [DRC] sky130 via1 cut
+          0.15 + 2 * 0.055 (via.4a, m2.4) = 0.26 (approved 2026-12-18, OPEN-050).
   [D3]    inline netlist: resistor loads with m=2 -> one paired_symmetric group of two 2-copy
           resistors (parallel copies: not buildable). Default: ValueError naming the group and
           xr1, xr2. drop_unknown=True: no error; xr1 / xr2 listed in dropped_devices, their
@@ -79,8 +81,15 @@ def test_all_groups_built(name, sym_mode):
     assert not bad, "\n".join(bad)
 
 
+_LANDING = 0.15 + 2 * 0.055        # [DRC] via1 cut + via.4a / m2.4 enclosure on both sides
+
+
 def _inside(rect: list, pad: list) -> bool:
-    return pad[0] - 1e-6 <= rect[0] and rect[2] <= pad[2] + 1e-6 and pad[1] - 1e-6 <= rect[1] and rect[3] <= pad[3] + 1e-6
+    w, h = pad[2] - pad[0], pad[3] - pad[1]
+    sx = max(0.0, (_LANDING - w) / 2) if w <= h else 0.0
+    sy = max(0.0, (_LANDING - h) / 2) if h < w else 0.0
+    return pad[0] - sx - 1e-6 <= rect[0] and rect[2] <= pad[2] + sx + 1e-6 and \
+        pad[1] - sy - 1e-6 <= rect[1] and rect[3] <= pad[3] + sy + 1e-6
 
 
 @pytest.mark.parametrize("netlist, members", [(p[0], p[1]) for p in gold.PAIRS if p[1][0].startswith(("xr", "x1", "x2"))],

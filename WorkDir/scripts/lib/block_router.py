@@ -1081,6 +1081,11 @@ def _route_chain(pdk: dict, v: dict, members: list, external: set, ru: dict) -> 
             continue
         x, y = pcell.snap((rect[0] + rect[2]) / 2, ru["grid"]), pcell.snap((rect[1] + rect[3]) / 2, ru["grid"])
         shapes.append({"net": net, "layer": "via1", "rect": list(_box(x, y, ru["cut1"], ru["cut1"]))})
+        # own landings, long side along the pad: a pad narrower than cut + 2 enclosures (sky130 0.25 < 0.26)
+        # breaks via.4a / m2.4 (OPEN-050)
+        tall = rect[3] - rect[1] >= rect[2] - rect[0]
+        for layer, key in (("met1", "v1m1"), ("met2", "v1m2")):
+            shapes.append({"net": net, "layer": layer, "rect": list(_box(x, y, *(ru[key] if tall else ru[key][::-1])))})
         side = "top" if (rect[1] + rect[3]) / 2 > v["height_um"] / 2 else "bottom"
         pins.append({"net": net, "layer": "met2", "rect": list(rect), "side": side})
     out = copy.deepcopy(v)
