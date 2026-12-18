@@ -11,7 +11,7 @@ Random sizes (§7 Q9): per group one size; MOS w, l, nf inside the device's rang
 devices_<pdk>.json on its step, M in RANDOM_M; passives keep their netlist size.
 
 Back-end interface (same in every back-end module of 013):
-  Backend(pdk_name, params_paths)
+  Backend(pdk_name, params_paths, finger_split)   finger_split "off" | "nfm" (MOS nf x M variants)
   .read(path, instances, top)                 -> (top_ports, devices, hierarchy_map); top "" = last .subckt
   .blocks(devices, top_ports, hierarchy_map, seed)
                                               -> (blocks, netlist, symmetry_constraints)
@@ -92,12 +92,17 @@ def device_block(dev: dict, pdk: dict, hierarchy_map: dict, pdk_name: str, finge
         return {"block_id": dev["block_id"], "inst": dev["inst"], "error": dev["error"], "generation_attempts": 1}
     model, cls, p = dev["pdk_type"], dev["device_class"], dev["sized"]["params"]
     passive = dev["device_group"] == "passive"
-    shapes = device_blocks.cap_shapes(pdk, model, p["w"], p["l"]) if cls == "cap" else [p]
+    if cls == "cap":
+        shapes = [(s, dev["copies"], None) for s in device_blocks.cap_shapes(pdk, model, p["w"], p["l"])]
+    elif finger_split == "nfm" and not passive and "nf" in p:
+        shapes = device_blocks._mos_splits(pdk, model, p, dev["copies"])
+    else:
+        shapes = [(p, dev["copies"], None)]
     variants = []
-    for shape in shapes:
+    for shape, copies, split in shapes:
         sw, sh = pcell.footprint(pdk, model, shape)
         gx, gy = device_blocks._gaps(pdk, model, shape)
-        for v in device_blocks.copy_variants(sw, sh, dev["copies"], gx, gy):
+        for v in device_blocks.copy_variants(sw, sh, copies, gx, gy):
             wrap = structure_placer.ring_wrap(pdk, model, v["main_bbox"]["x_max"], v["main_bbox"]["y_max"], "R0", "R0")
             ox, oy = (wrap[2], wrap[3]) if wrap else (0.0, 0.0)
             if wrap:
@@ -108,10 +113,14 @@ def device_block(dev: dict, pdk: dict, hierarchy_map: dict, pdk_name: str, finge
                           for r in range(v["layout"]["rows"]) for c in range(v["layout"]["cols"])]
             v["guard_ring"] = wrap[4] if wrap else None
             v["unit_pcell"] = shape
+            if split:
+                v["split"] = split
             v["detail"] = device_blocks._pin_detail(pdk, model, shape, v["slots"], dev["terminals"])
             variants.append(v)
-    if len(shapes) > 1:                         # cap reshapes (OPEN-071): closest to square first
-        variants.sort(key=lambda v: max(v["layout"]["aspect_ratio"], 1 / v["layout"]["aspect_ratio"]))
+    if len(shapes) > 1:
+        if cls == "cap":                        # cap reshapes (OPEN-071): closest to square first
+            variants.sort(key=lambda v: max(v["layout"]["aspect_ratio"], 1 / v["layout"]["aspect_ratio"]))
+        # MOS splits (OPEN-069): the netlist's own split stays the starting variant
         for i, v in enumerate(variants):
             v["is_used"] = i == 0
     if passive:
@@ -147,8 +156,7 @@ def _snap(v: float, step: float | None) -> float:
 
 class Backend:
     def __init__(self, pdk_name: str, params_paths=(), finger_split: str = "off"):
-        if finger_split != "off":
-            raise ValueError(f"{pdk_name}: --finger-split is not yet on the pCell-model PDKs (OPEN-069)")
+        self.finger_split = finger_split
         self.pdk_name, self.pdk = pdk_name, pcell.load_pdk(pdk_name)
         self.params = device_blocks._load_params(params_paths)
         self.technology = pdk_name
@@ -170,7 +178,7 @@ class Backend:
 
     def blocks(self, devices: list, top_ports: list, hierarchy_map: dict, seed: int) -> tuple:
         return device_blocks.generate_blocks(devices, self.pdk, top_ports, hierarchy_map, self.pdk_name,
-                                             device_block=device_block)
+                                             self.finger_split, device_block=device_block)
 
     def random_size(self, devices: list, rng) -> dict:
         """One random MOS size for all `devices`: w, l, nf inside every MOS device's range, on the
@@ -204,7 +212,8 @@ class Backend:
     def structures(self, groups: list, blocks: list, sym_constraints: dict, top_ports: list,
                    placement_config: dict) -> tuple:
         """lib/device_blocks' structures (phase 4a): (groups, ids of the groups it cannot build)."""
-        groups = device_blocks.add_structures(groups, blocks, sym_constraints, top_ports, self.pdk, self.dnw_net)
+        groups = device_blocks.add_structures(groups, blocks, sym_constraints, top_ports, self.pdk, self.dnw_net,
+                                              self.finger_split)
         valid = {b["block_id"] for b in blocks if "error" not in b}
         return groups, [g["group_id"] for g in groups if g["topology_type"] != "passive_free"
                         and not g.get("matching_variants") and set(g["block_ids"]) & valid]

@@ -25,6 +25,7 @@ from netlist_blocks    import (POWER_ALIASES, build_netlist_json, classify_nets,
 from symmetry_detector import detect_symmetries
 import block_router
 import block_shapes
+import device_sizes
 import pcell
 import pin_access
 import structure_placer
@@ -213,14 +214,27 @@ def _pin_detail(pdk: dict, model: str, params: dict, slots: list, terminals: dic
 
 # --- Blocks (from 012) --------------------------------------------------------------------
 
-def _mos_splits(dev: dict, pdk: dict) -> list:
-    """(pcell, copies, split) per finger_splits candidate of a MOS device, the netlist's own first."""
-    nf, W = int(dev["parsed"]["nf"]), dev["parsed"]["W"]
-    own = (nf, dev["copies"], W)
-    cands = sorted(finger_splits(nf, dev["copies"], W, pdk["devices"][dev["pdk_type"]].get("limits", {})),
-                   key=lambda c: (c[:2] != own[:2], c[0]))
-    return [(pcell.pcell_params(pdk, dev["pdk_type"], dict(dev["parsed"], nf=k, W=w)), m,
-             {"nf": k, "multiplier": m, "W": w}) for k, m, w in cands]
+def _split_pcell(pdk: dict, model: str, nv: dict, nf: int, W: float) -> dict | None:
+    """PCell parameters at nf fingers and netlist width W (other netlist values nv); None
+    outside the pCell's ranges (device_sizes raises)."""
+    try:
+        return pcell.pcell_params(pdk, model, {**nv, "w": W, "nf": nf})
+    except ValueError:
+        return None
+
+
+def _mos_splits(pdk: dict, model: str, p: dict, copies: int) -> list:
+    """(pcell, copies, split) per finger_splits candidate of a MOS device of pCell parameters p,
+    the netlist's own first; W and the candidates in the netlist's units (OPEN-069)."""
+    nv = device_sizes.netlist_values(pdk["pdk"], model, p)
+    nf = int(p["nf"])
+    cands = sorted(finger_splits(nf, copies, nv["w"], pdk["devices"][model].get("limits", {})),
+                   key=lambda c: (c[:2] != (nf, copies), c[0]))
+    out = []
+    for k, m, w in cands:
+        if (q := p if (k, m) == (nf, copies) else _split_pcell(pdk, model, nv, k, w)) is not None:
+            out.append((q, m, {"nf": k, "multiplier": m, "W": w}))
+    return out
 
 
 
@@ -425,18 +439,20 @@ def _group_splits(pdk: dict, mem: list, kind: str) -> list:
     netlist's own split is left. The netlist's own nf first."""
     if any(m["parameters"]["num_fingers"] * m["parameters"]["multiplier"] <= _SPLIT_N_MAX_KEEP for m in mem):
         return []
+    # netlist W per copy (the pCell w is per finger: OPEN-069)
+    nvs = [device_sizes.netlist_values(pdk["pdk"], m["device_type"], m["parameters"]["pcell"]) for m in mem]
     cands = [{k: (c, w) for k, c, w in finger_splits(m["parameters"]["num_fingers"], m["parameters"]["multiplier"],
-                                                     m["parameters"]["width"],
-                                                     pdk["devices"][m["device_type"]].get("limits", {}))}
-             for m in mem]
+                                                     nv["w"], pdk["devices"][m["device_type"]].get("limits", {}))}
+             for m, nv in zip(mem, nvs)]
     own = mem[0]["parameters"]["num_fingers"]
     out = []
     for k in sorted(set.intersection(*(set(c) for c in cands)), key=lambda k: (k != own, k)):
         if kind == "cc" and any(c[k][0] < 2 for c in cands):
             continue
-        out.append((k, {m["block_id"]: (c[k][0], pcell.pcell_params(pdk, m["device_type"],
-                                                                   {"W": c[k][1], "L": m["parameters"]["length"], "nf": k}))
-                        for m, c in zip(mem, cands)}))
+        pcs = [_split_pcell(pdk, m["device_type"], nv, k, c[k][1]) for m, nv, c in zip(mem, nvs, cands)]
+        if None in pcs:
+            continue
+        out.append((k, {m["block_id"]: (c[k][0], pc) for m, c, pc in zip(mem, cands, pcs)}))
     return out if len(out) > 1 else []
 
 
