@@ -189,7 +189,7 @@ def _rules(pdk: dict) -> dict:
     return {"grid": pdk["grid"], "cut1": up(v1["cut"]), "cut2": cut2,
             "v1m1": v1m1, "v1m2": v1m2, "v2m2": v2m2, "v2m3": v2m3,
             "stub_w": stub_w, "trunk_w": trunk_w, "side_w": side_w,
-            "space2": lay["met2"]["space"], "space3": lay["met3"]["space"],
+            "space1": lay["met1"]["space"], "space2": lay["met2"]["space"], "space3": lay["met3"]["space"],
             "pitch2": pitch2,
             "cut2_pitch": round(cut2 + v2_space, _ROUND),
             "enc2_x": round((v2m2[0] - cut2) / 2, _ROUND),   # met2 around a via2 cut along a merged bar
@@ -725,8 +725,14 @@ def _realize(v: dict, rows: list, plan: dict, rail: str, external: set, ru: dict
         band_x = round(o["x_max"] + grw / 2 if plan["stack_side"] == "right" else o["x_min"] - grw / 2, _ROUND)
         for k in track_y:
             if k[2] == rail:
-                via2(rail, band_x, track_y[k])
-                via1(rail, band_x, track_y[k])
+                y, w, hh = track_y[k], ru["v1m1"][0], ru["v1m1"][1] / 2
+                via2(rail, band_x, y)
+                via1(rail, band_x, y)
+                # the met1 landing overhangs the band: near the band's corner it runs into it (m1.2 notch)
+                if y - hh - o["y_min"] < ru["space1"] - _EPS:
+                    add(rail, "met1", (band_x - w / 2, o["y_min"] - grw, band_x + w / 2, y))
+                if o["y_max"] - y - hh < ru["space1"] - _EPS:
+                    add(rail, "met1", (band_x - w / 2, y, band_x + w / 2, o["y_max"] + grw))
                 trunk_x[k].append(band_x)
 
     # stubs onto their trunks: alone with one via2; stubs of one trunk too close for their own landings
