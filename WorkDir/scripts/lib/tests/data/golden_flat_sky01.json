@@ -1,5 +1,5 @@
 {
- "source": "013 sky130A seed 42, f4587d5 + phase 6c B (passes K1/K2); regenerated 2026-12-18 after fix_sky130A steps 1-5 (OPEN-050/064 resistor, D3 CC label)",
+ "source": "013 sky130A seed 42, f4587d5 + phase 6c B (passes K1/K2); regenerated 2026-12-18 after fix_sky130A steps 1-5 (OPEN-050/064 resistor, D3 CC label); again after step 6 (OPEN-070 resistor segments, OPEN-071 cap reshape)",
  "groups": [
   {
    "group_id": 0,
@@ -342879,6 +342879,558 @@
     {
      "kind": "chain",
      "rows": 1,
+     "cols": 2,
+     "cols_per_device": 2,
+     "matching_type": "array",
+     "dummy_cols_per_side": 0,
+     "dummy_rows_top_bottom": 0,
+     "width_um": 3.53,
+     "height_um": 6.94,
+     "pattern": [
+      "AA"
+     ],
+     "orient": [
+      "R0"
+     ],
+     "slots": [
+      {
+       "block_id": 21,
+       "dummy": false,
+       "full_size_dummy": false,
+       "row": 0,
+       "col": 0,
+       "x": 1.315,
+       "y": 3.47,
+       "w": 1.27,
+       "h": 5.39,
+       "orient": "R0",
+       "left": null,
+       "right": null
+      },
+      {
+       "block_id": 21,
+       "dummy": false,
+       "full_size_dummy": false,
+       "row": 0,
+       "col": 1,
+       "x": 2.215,
+       "y": 3.47,
+       "w": 1.27,
+       "h": 5.39,
+       "orient": "R0",
+       "left": null,
+       "right": null
+      }
+     ],
+     "guard_ring": {
+      "ring": "p_ring",
+      "grw": 0.23,
+      "in_w": 2.82,
+      "in_l": 6.23,
+      "opening": {
+       "x_min": 0.355,
+       "y_min": 0.355,
+       "x_max": 3.175,
+       "y_max": 6.585
+      }
+     },
+     "unit_pcell": {
+      "len": 0.67,
+      "gr": false
+     },
+     "dummies": {
+      "model": "sky130_fd_pr__res_high_po_0p69",
+      "pcell": {
+       "len": 0.67,
+       "gr": false
+      },
+      "count": 0,
+      "inner_full_size": 0
+     },
+     "facing_mismatches": 0,
+     "score": {
+      "lin": 0.0,
+      "x2y2": 0.0,
+      "xy": 0.0,
+      "quad": 0.0,
+      "3rd": 0.0,
+      "beta": 0.0,
+      "orient": 0.0,
+      "total": 0.0,
+      "wire_um": 0.0,
+      "rank": 0.0
+     },
+     "is_used": true,
+     "routing": {
+      "shapes": [
+       {
+        "net": "21.0",
+        "layer": "met1",
+        "rect": [
+         1.61,
+         1.005,
+         1.92,
+         3.11
+        ]
+       },
+       {
+        "net": "net037",
+        "layer": "via1",
+        "rect": [
+         1.24,
+         4.805,
+         1.39,
+         4.955
+        ]
+       },
+       {
+        "net": "net037",
+        "layer": "met1",
+        "rect": [
+         1.185,
+         4.72,
+         1.445,
+         5.04
+        ]
+       },
+       {
+        "net": "net037",
+        "layer": "met2",
+        "rect": [
+         1.185,
+         4.72,
+         1.445,
+         5.04
+        ]
+       },
+       {
+        "net": "intp",
+        "layer": "via1",
+        "rect": [
+         2.14,
+         4.805,
+         2.29,
+         4.955
+        ]
+       },
+       {
+        "net": "intp",
+        "layer": "met1",
+        "rect": [
+         2.085,
+         4.72,
+         2.345,
+         5.04
+        ]
+       },
+       {
+        "net": "intp",
+        "layer": "met2",
+        "rect": [
+         2.085,
+         4.72,
+         2.345,
+         5.04
+        ]
+       }
+      ],
+      "pins": [
+       {
+        "net": "net037",
+        "layer": "met2",
+        "rect": [
+         1.02,
+         3.83,
+         1.61,
+         5.935
+        ],
+        "side": "top"
+       },
+       {
+        "net": "intp",
+        "layer": "met2",
+        "rect": [
+         1.92,
+         3.83,
+         2.51,
+         5.935
+        ],
+        "side": "top"
+       }
+      ],
+      "devices": [
+       {
+        "row": 0,
+        "col": 0,
+        "block_id": 21,
+        "pads": [
+         [
+          1.02,
+          1.005,
+          1.61,
+          3.11
+         ],
+         [
+          1.02,
+          3.83,
+          1.61,
+          5.935
+         ]
+        ]
+       },
+       {
+        "row": 0,
+        "col": 1,
+        "block_id": 21,
+        "pads": [
+         [
+          1.92,
+          1.005,
+          2.51,
+          3.11
+         ],
+         [
+          1.92,
+          3.83,
+          2.51,
+          5.935
+         ]
+        ]
+       }
+      ],
+      "power_pins": [
+       {
+        "net": "vss",
+        "layer": "met1",
+        "rect": [
+         0.125,
+         0.125,
+         3.405,
+         0.355
+        ],
+        "side": "bottom",
+        "type": "power"
+       },
+       {
+        "net": "vss",
+        "layer": "met1",
+        "rect": [
+         0.125,
+         6.585,
+         3.405,
+         6.815
+        ],
+        "side": "top",
+        "type": "power"
+       },
+       {
+        "net": "vss",
+        "layer": "met1",
+        "rect": [
+         0.125,
+         0.355,
+         0.355,
+         6.585
+        ],
+        "side": "left",
+        "type": "power"
+       },
+       {
+        "net": "vss",
+        "layer": "met1",
+        "rect": [
+         3.175,
+         0.355,
+         3.405,
+         6.585
+        ],
+        "side": "right",
+        "type": "power"
+       }
+      ]
+     },
+     "segments": 2,
+     "rotation_deg": 0
+    },
+    {
+     "kind": "chain",
+     "rows": 1,
+     "cols": 2,
+     "cols_per_device": 2,
+     "matching_type": "array",
+     "dummy_cols_per_side": 0,
+     "dummy_rows_top_bottom": 0,
+     "width_um": 6.94,
+     "height_um": 3.53,
+     "pattern": [
+      "AA"
+     ],
+     "orient": [
+      "R0"
+     ],
+     "slots": [
+      {
+       "block_id": 21,
+       "dummy": false,
+       "full_size_dummy": false,
+       "row": 0,
+       "col": 0,
+       "x": 1.315,
+       "y": 3.47,
+       "w": 1.27,
+       "h": 5.39,
+       "orient": "R0",
+       "left": null,
+       "right": null
+      },
+      {
+       "block_id": 21,
+       "dummy": false,
+       "full_size_dummy": false,
+       "row": 0,
+       "col": 1,
+       "x": 2.215,
+       "y": 3.47,
+       "w": 1.27,
+       "h": 5.39,
+       "orient": "R0",
+       "left": null,
+       "right": null
+      }
+     ],
+     "guard_ring": {
+      "ring": "p_ring",
+      "grw": 0.23,
+      "in_w": 2.82,
+      "in_l": 6.23,
+      "opening": {
+       "x_min": 0.355,
+       "y_min": 0.355,
+       "x_max": 3.175,
+       "y_max": 6.585
+      }
+     },
+     "unit_pcell": {
+      "len": 0.67,
+      "gr": false
+     },
+     "dummies": {
+      "model": "sky130_fd_pr__res_high_po_0p69",
+      "pcell": {
+       "len": 0.67,
+       "gr": false
+      },
+      "count": 0,
+      "inner_full_size": 0
+     },
+     "facing_mismatches": 0,
+     "score": {
+      "lin": 0.0,
+      "x2y2": 0.0,
+      "xy": 0.0,
+      "quad": 0.0,
+      "3rd": 0.0,
+      "beta": 0.0,
+      "orient": 0.0,
+      "total": 0.0,
+      "wire_um": 0.0,
+      "rank": 0.0
+     },
+     "is_used": false,
+     "routing": {
+      "shapes": [
+       {
+        "net": "21.0",
+        "layer": "met1",
+        "rect": [
+         1.61,
+         1.005,
+         1.92,
+         3.11
+        ]
+       },
+       {
+        "net": "net037",
+        "layer": "via1",
+        "rect": [
+         1.24,
+         4.805,
+         1.39,
+         4.955
+        ]
+       },
+       {
+        "net": "net037",
+        "layer": "met1",
+        "rect": [
+         1.185,
+         4.72,
+         1.445,
+         5.04
+        ]
+       },
+       {
+        "net": "net037",
+        "layer": "met2",
+        "rect": [
+         1.185,
+         4.72,
+         1.445,
+         5.04
+        ]
+       },
+       {
+        "net": "intp",
+        "layer": "via1",
+        "rect": [
+         2.14,
+         4.805,
+         2.29,
+         4.955
+        ]
+       },
+       {
+        "net": "intp",
+        "layer": "met1",
+        "rect": [
+         2.085,
+         4.72,
+         2.345,
+         5.04
+        ]
+       },
+       {
+        "net": "intp",
+        "layer": "met2",
+        "rect": [
+         2.085,
+         4.72,
+         2.345,
+         5.04
+        ]
+       }
+      ],
+      "pins": [
+       {
+        "net": "net037",
+        "layer": "met2",
+        "rect": [
+         1.02,
+         3.83,
+         1.61,
+         5.935
+        ],
+        "side": "top"
+       },
+       {
+        "net": "intp",
+        "layer": "met2",
+        "rect": [
+         1.92,
+         3.83,
+         2.51,
+         5.935
+        ],
+        "side": "top"
+       }
+      ],
+      "devices": [
+       {
+        "row": 0,
+        "col": 0,
+        "block_id": 21,
+        "pads": [
+         [
+          1.02,
+          1.005,
+          1.61,
+          3.11
+         ],
+         [
+          1.02,
+          3.83,
+          1.61,
+          5.935
+         ]
+        ]
+       },
+       {
+        "row": 0,
+        "col": 1,
+        "block_id": 21,
+        "pads": [
+         [
+          1.92,
+          1.005,
+          2.51,
+          3.11
+         ],
+         [
+          1.92,
+          3.83,
+          2.51,
+          5.935
+         ]
+        ]
+       }
+      ],
+      "power_pins": [
+       {
+        "net": "vss",
+        "layer": "met1",
+        "rect": [
+         0.125,
+         0.125,
+         3.405,
+         0.355
+        ],
+        "side": "bottom",
+        "type": "power"
+       },
+       {
+        "net": "vss",
+        "layer": "met1",
+        "rect": [
+         0.125,
+         6.585,
+         3.405,
+         6.815
+        ],
+        "side": "top",
+        "type": "power"
+       },
+       {
+        "net": "vss",
+        "layer": "met1",
+        "rect": [
+         0.125,
+         0.355,
+         0.355,
+         6.585
+        ],
+        "side": "left",
+        "type": "power"
+       },
+       {
+        "net": "vss",
+        "layer": "met1",
+        "rect": [
+         3.175,
+         0.355,
+         3.405,
+         6.585
+        ],
+        "side": "right",
+        "type": "power"
+       }
+      ]
+     },
+     "segments": 2,
+     "rotation_deg": 90
+    },
+    {
+     "kind": "chain",
+     "rows": 1,
      "cols": 1,
      "cols_per_device": 1,
      "matching_type": "array",
@@ -342946,7 +343498,7 @@
       "wire_um": 0.0,
       "rank": 0.0
      },
-     "is_used": true,
+     "is_used": false,
      "routing": {
       "shapes": [
        {
@@ -343360,6 +343912,558 @@
     {
      "kind": "chain",
      "rows": 1,
+     "cols": 2,
+     "cols_per_device": 2,
+     "matching_type": "array",
+     "dummy_cols_per_side": 0,
+     "dummy_rows_top_bottom": 0,
+     "width_um": 3.53,
+     "height_um": 6.94,
+     "pattern": [
+      "AA"
+     ],
+     "orient": [
+      "R0"
+     ],
+     "slots": [
+      {
+       "block_id": 22,
+       "dummy": false,
+       "full_size_dummy": false,
+       "row": 0,
+       "col": 0,
+       "x": 1.315,
+       "y": 3.47,
+       "w": 1.27,
+       "h": 5.39,
+       "orient": "R0",
+       "left": null,
+       "right": null
+      },
+      {
+       "block_id": 22,
+       "dummy": false,
+       "full_size_dummy": false,
+       "row": 0,
+       "col": 1,
+       "x": 2.215,
+       "y": 3.47,
+       "w": 1.27,
+       "h": 5.39,
+       "orient": "R0",
+       "left": null,
+       "right": null
+      }
+     ],
+     "guard_ring": {
+      "ring": "p_ring",
+      "grw": 0.23,
+      "in_w": 2.82,
+      "in_l": 6.23,
+      "opening": {
+       "x_min": 0.355,
+       "y_min": 0.355,
+       "x_max": 3.175,
+       "y_max": 6.585
+      }
+     },
+     "unit_pcell": {
+      "len": 0.67,
+      "gr": false
+     },
+     "dummies": {
+      "model": "sky130_fd_pr__res_high_po_0p69",
+      "pcell": {
+       "len": 0.67,
+       "gr": false
+      },
+      "count": 0,
+      "inner_full_size": 0
+     },
+     "facing_mismatches": 0,
+     "score": {
+      "lin": 0.0,
+      "x2y2": 0.0,
+      "xy": 0.0,
+      "quad": 0.0,
+      "3rd": 0.0,
+      "beta": 0.0,
+      "orient": 0.0,
+      "total": 0.0,
+      "wire_um": 0.0,
+      "rank": 0.0
+     },
+     "is_used": true,
+     "routing": {
+      "shapes": [
+       {
+        "net": "22.0",
+        "layer": "met1",
+        "rect": [
+         1.61,
+         1.005,
+         1.92,
+         3.11
+        ]
+       },
+       {
+        "net": "net047",
+        "layer": "via1",
+        "rect": [
+         1.24,
+         4.805,
+         1.39,
+         4.955
+        ]
+       },
+       {
+        "net": "net047",
+        "layer": "met1",
+        "rect": [
+         1.185,
+         4.72,
+         1.445,
+         5.04
+        ]
+       },
+       {
+        "net": "net047",
+        "layer": "met2",
+        "rect": [
+         1.185,
+         4.72,
+         1.445,
+         5.04
+        ]
+       },
+       {
+        "net": "intm",
+        "layer": "via1",
+        "rect": [
+         2.14,
+         4.805,
+         2.29,
+         4.955
+        ]
+       },
+       {
+        "net": "intm",
+        "layer": "met1",
+        "rect": [
+         2.085,
+         4.72,
+         2.345,
+         5.04
+        ]
+       },
+       {
+        "net": "intm",
+        "layer": "met2",
+        "rect": [
+         2.085,
+         4.72,
+         2.345,
+         5.04
+        ]
+       }
+      ],
+      "pins": [
+       {
+        "net": "net047",
+        "layer": "met2",
+        "rect": [
+         1.02,
+         3.83,
+         1.61,
+         5.935
+        ],
+        "side": "top"
+       },
+       {
+        "net": "intm",
+        "layer": "met2",
+        "rect": [
+         1.92,
+         3.83,
+         2.51,
+         5.935
+        ],
+        "side": "top"
+       }
+      ],
+      "devices": [
+       {
+        "row": 0,
+        "col": 0,
+        "block_id": 22,
+        "pads": [
+         [
+          1.02,
+          1.005,
+          1.61,
+          3.11
+         ],
+         [
+          1.02,
+          3.83,
+          1.61,
+          5.935
+         ]
+        ]
+       },
+       {
+        "row": 0,
+        "col": 1,
+        "block_id": 22,
+        "pads": [
+         [
+          1.92,
+          1.005,
+          2.51,
+          3.11
+         ],
+         [
+          1.92,
+          3.83,
+          2.51,
+          5.935
+         ]
+        ]
+       }
+      ],
+      "power_pins": [
+       {
+        "net": "vss",
+        "layer": "met1",
+        "rect": [
+         0.125,
+         0.125,
+         3.405,
+         0.355
+        ],
+        "side": "bottom",
+        "type": "power"
+       },
+       {
+        "net": "vss",
+        "layer": "met1",
+        "rect": [
+         0.125,
+         6.585,
+         3.405,
+         6.815
+        ],
+        "side": "top",
+        "type": "power"
+       },
+       {
+        "net": "vss",
+        "layer": "met1",
+        "rect": [
+         0.125,
+         0.355,
+         0.355,
+         6.585
+        ],
+        "side": "left",
+        "type": "power"
+       },
+       {
+        "net": "vss",
+        "layer": "met1",
+        "rect": [
+         3.175,
+         0.355,
+         3.405,
+         6.585
+        ],
+        "side": "right",
+        "type": "power"
+       }
+      ]
+     },
+     "segments": 2,
+     "rotation_deg": 0
+    },
+    {
+     "kind": "chain",
+     "rows": 1,
+     "cols": 2,
+     "cols_per_device": 2,
+     "matching_type": "array",
+     "dummy_cols_per_side": 0,
+     "dummy_rows_top_bottom": 0,
+     "width_um": 6.94,
+     "height_um": 3.53,
+     "pattern": [
+      "AA"
+     ],
+     "orient": [
+      "R0"
+     ],
+     "slots": [
+      {
+       "block_id": 22,
+       "dummy": false,
+       "full_size_dummy": false,
+       "row": 0,
+       "col": 0,
+       "x": 1.315,
+       "y": 3.47,
+       "w": 1.27,
+       "h": 5.39,
+       "orient": "R0",
+       "left": null,
+       "right": null
+      },
+      {
+       "block_id": 22,
+       "dummy": false,
+       "full_size_dummy": false,
+       "row": 0,
+       "col": 1,
+       "x": 2.215,
+       "y": 3.47,
+       "w": 1.27,
+       "h": 5.39,
+       "orient": "R0",
+       "left": null,
+       "right": null
+      }
+     ],
+     "guard_ring": {
+      "ring": "p_ring",
+      "grw": 0.23,
+      "in_w": 2.82,
+      "in_l": 6.23,
+      "opening": {
+       "x_min": 0.355,
+       "y_min": 0.355,
+       "x_max": 3.175,
+       "y_max": 6.585
+      }
+     },
+     "unit_pcell": {
+      "len": 0.67,
+      "gr": false
+     },
+     "dummies": {
+      "model": "sky130_fd_pr__res_high_po_0p69",
+      "pcell": {
+       "len": 0.67,
+       "gr": false
+      },
+      "count": 0,
+      "inner_full_size": 0
+     },
+     "facing_mismatches": 0,
+     "score": {
+      "lin": 0.0,
+      "x2y2": 0.0,
+      "xy": 0.0,
+      "quad": 0.0,
+      "3rd": 0.0,
+      "beta": 0.0,
+      "orient": 0.0,
+      "total": 0.0,
+      "wire_um": 0.0,
+      "rank": 0.0
+     },
+     "is_used": false,
+     "routing": {
+      "shapes": [
+       {
+        "net": "22.0",
+        "layer": "met1",
+        "rect": [
+         1.61,
+         1.005,
+         1.92,
+         3.11
+        ]
+       },
+       {
+        "net": "net047",
+        "layer": "via1",
+        "rect": [
+         1.24,
+         4.805,
+         1.39,
+         4.955
+        ]
+       },
+       {
+        "net": "net047",
+        "layer": "met1",
+        "rect": [
+         1.185,
+         4.72,
+         1.445,
+         5.04
+        ]
+       },
+       {
+        "net": "net047",
+        "layer": "met2",
+        "rect": [
+         1.185,
+         4.72,
+         1.445,
+         5.04
+        ]
+       },
+       {
+        "net": "intm",
+        "layer": "via1",
+        "rect": [
+         2.14,
+         4.805,
+         2.29,
+         4.955
+        ]
+       },
+       {
+        "net": "intm",
+        "layer": "met1",
+        "rect": [
+         2.085,
+         4.72,
+         2.345,
+         5.04
+        ]
+       },
+       {
+        "net": "intm",
+        "layer": "met2",
+        "rect": [
+         2.085,
+         4.72,
+         2.345,
+         5.04
+        ]
+       }
+      ],
+      "pins": [
+       {
+        "net": "net047",
+        "layer": "met2",
+        "rect": [
+         1.02,
+         3.83,
+         1.61,
+         5.935
+        ],
+        "side": "top"
+       },
+       {
+        "net": "intm",
+        "layer": "met2",
+        "rect": [
+         1.92,
+         3.83,
+         2.51,
+         5.935
+        ],
+        "side": "top"
+       }
+      ],
+      "devices": [
+       {
+        "row": 0,
+        "col": 0,
+        "block_id": 22,
+        "pads": [
+         [
+          1.02,
+          1.005,
+          1.61,
+          3.11
+         ],
+         [
+          1.02,
+          3.83,
+          1.61,
+          5.935
+         ]
+        ]
+       },
+       {
+        "row": 0,
+        "col": 1,
+        "block_id": 22,
+        "pads": [
+         [
+          1.92,
+          1.005,
+          2.51,
+          3.11
+         ],
+         [
+          1.92,
+          3.83,
+          2.51,
+          5.935
+         ]
+        ]
+       }
+      ],
+      "power_pins": [
+       {
+        "net": "vss",
+        "layer": "met1",
+        "rect": [
+         0.125,
+         0.125,
+         3.405,
+         0.355
+        ],
+        "side": "bottom",
+        "type": "power"
+       },
+       {
+        "net": "vss",
+        "layer": "met1",
+        "rect": [
+         0.125,
+         6.585,
+         3.405,
+         6.815
+        ],
+        "side": "top",
+        "type": "power"
+       },
+       {
+        "net": "vss",
+        "layer": "met1",
+        "rect": [
+         0.125,
+         0.355,
+         0.355,
+         6.585
+        ],
+        "side": "left",
+        "type": "power"
+       },
+       {
+        "net": "vss",
+        "layer": "met1",
+        "rect": [
+         3.175,
+         0.355,
+         3.405,
+         6.585
+        ],
+        "side": "right",
+        "type": "power"
+       }
+      ]
+     },
+     "segments": 2,
+     "rotation_deg": 90
+    },
+    {
+     "kind": "chain",
+     "rows": 1,
      "cols": 1,
      "cols_per_device": 1,
      "matching_type": "array",
@@ -343427,7 +344531,7 @@
       "wire_um": 0.0,
       "rank": 0.0
      },
-     "is_used": true,
+     "is_used": false,
      "routing": {
       "shapes": [
        {

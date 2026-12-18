@@ -92,27 +92,33 @@ def device_block(dev: dict, pdk: dict, hierarchy_map: dict, pdk_name: str, finge
         return {"block_id": dev["block_id"], "inst": dev["inst"], "error": dev["error"], "generation_attempts": 1}
     model, cls, p = dev["pdk_type"], dev["device_class"], dev["sized"]["params"]
     passive = dev["device_group"] == "passive"
-    sw, sh = pcell.footprint(pdk, model, p)
-    gx, gy = device_blocks._gaps(pdk, model, p)
+    shapes = device_blocks.cap_shapes(pdk, model, p["w"], p["l"]) if cls == "cap" else [p]
     variants = []
-    for v in device_blocks.copy_variants(sw, sh, dev["copies"], gx, gy):
-        wrap = structure_placer.ring_wrap(pdk, model, v["main_bbox"]["x_max"], v["main_bbox"]["y_max"], "R0", "R0")
-        ox, oy = (wrap[2], wrap[3]) if wrap else (0.0, 0.0)
-        if wrap:
-            v["main_bbox"]["x_max"], v["main_bbox"]["y_max"] = wrap[0], wrap[1]
-        v["slots"] = [{"block_id": dev["block_id"], "dummy": False, "row": r, "col": c, "orient": "R0",
-                       "x": round(ox + c * (sw + gx) + sw / 2, _ROUND), "y": round(oy + r * (sh + gy) + sh / 2, _ROUND),
-                       "w": sw, "h": sh}
-                      for r in range(v["layout"]["rows"]) for c in range(v["layout"]["cols"])]
-        v["guard_ring"] = wrap[4] if wrap else None
-        v["unit_pcell"] = p
-        v["detail"] = device_blocks._pin_detail(pdk, model, p, v["slots"], dev["terminals"])
-        variants.append(v)
+    for shape in shapes:
+        sw, sh = pcell.footprint(pdk, model, shape)
+        gx, gy = device_blocks._gaps(pdk, model, shape)
+        for v in device_blocks.copy_variants(sw, sh, dev["copies"], gx, gy):
+            wrap = structure_placer.ring_wrap(pdk, model, v["main_bbox"]["x_max"], v["main_bbox"]["y_max"], "R0", "R0")
+            ox, oy = (wrap[2], wrap[3]) if wrap else (0.0, 0.0)
+            if wrap:
+                v["main_bbox"]["x_max"], v["main_bbox"]["y_max"] = wrap[0], wrap[1]
+            v["slots"] = [{"block_id": dev["block_id"], "dummy": False, "row": r, "col": c, "orient": "R0",
+                           "x": round(ox + c * (sw + gx) + sw / 2, _ROUND), "y": round(oy + r * (sh + gy) + sh / 2, _ROUND),
+                           "w": sw, "h": sh}
+                          for r in range(v["layout"]["rows"]) for c in range(v["layout"]["cols"])]
+            v["guard_ring"] = wrap[4] if wrap else None
+            v["unit_pcell"] = shape
+            v["detail"] = device_blocks._pin_detail(pdk, model, shape, v["slots"], dev["terminals"])
+            variants.append(v)
+    if len(shapes) > 1:                         # cap reshapes (OPEN-071): closest to square first
+        variants.sort(key=lambda v: max(v["layout"]["aspect_ratio"], 1 / v["layout"]["aspect_ratio"]))
+        for i, v in enumerate(variants):
+            v["is_used"] = i == 0
     if passive:
         for v in list(variants):
             if abs(v["main_bbox"]["x_max"] - v["main_bbox"]["y_max"]) >= pdk["grid"]:
                 rv = block_shapes.rotate_variant_90cw(v, pdk["grid"])
-                rv["slots"], rv["guard_ring"], rv["unit_pcell"], rv["detail"] = v["slots"], v["guard_ring"], p, v["detail"]
+                rv["slots"], rv["guard_ring"], rv["unit_pcell"], rv["detail"] = v["slots"], v["guard_ring"], v["unit_pcell"], v["detail"]
                 variants.append(rv)
     for v in variants:
         v["pin_positions"] = block_shapes.center_pin_positions(

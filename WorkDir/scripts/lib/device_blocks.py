@@ -142,10 +142,15 @@ def segment_counts(pdk: dict, model: str, L: float, k: int) -> list:
 
 
 def cap_shapes(pdk: dict, model: str, W: float, L: float) -> list:
-    """PCell parameters of the cap reshaped to each _CAP_RATIOS W/L at its W*L."""
-    area = W * L
-    return [pcell.pcell_params(pdk, model, {"W": math.sqrt(area * r), "L": math.sqrt(area / r)})
-            for r in _CAP_RATIOS]
+    """PCell parameters of the cap reshaped to each _CAP_RATIOS W/L at its W*L; a shape
+    outside the pCell's w/l range (device_sizes raises) is dropped (OPEN-071)."""
+    area, out = W * L, []
+    for r in _CAP_RATIOS:
+        try:
+            out.append(pcell.pcell_params(pdk, model, {"W": math.sqrt(area * r), "L": math.sqrt(area / r)}))
+        except ValueError:
+            continue
+    return out
 
 
 def _gaps(pdk: dict, model: str, params: dict) -> tuple[float, float]:
