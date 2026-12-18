@@ -1113,7 +1113,7 @@ def route_structure(pdk: dict, variant: dict, members: list, rail: str, external
     supported yet (digital gates, caps, inner full-size dummies)."""
     ru = _rules(pdk)
     cls = pdk["devices"][members[0]["model"]]["class"]
-    if cls == "res":
+    if cls in ("res", "rdiff"):                  # resistor chains (rdiff: OPEN-068)
         out = _route_chain(pdk, variant, members, external, ru)
         out["routing"]["power_pins"] = _power_pins(out, rail)
         return out

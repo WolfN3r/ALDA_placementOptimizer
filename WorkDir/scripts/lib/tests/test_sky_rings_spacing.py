@@ -127,15 +127,17 @@ def test_t2_merge_rows_never_span_two_wells(tmp_path_factory):
 # ── Phase 2: ring data ────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("model, ring", [
-    ("nfet_01v8", "p_ring"), ("pfet_01v8", "n_ring"), ("res_high_po_0p69", "p_ring"), ("res_generic_nd", "p_ring"),
+    ("nfet_01v8", "p_ring"), ("pfet_01v8", "n_ring"), ("res_high_po_0p69", "p_ring"), ("res_nd_lvt", "p_ring"),
     ("pfet_g5v0d10v5", "n_ring_hv"), ("nfet_g5v0d10v5", "p_ring_hv"), ("nfet_03v3_nvt", "p_ring_hv"),
-    ("nfet_05v0_nvt", "p_ring_hv"), ("res_generic_nd__hv", "p_ring_hv"), ("res_generic_pd__hv", "n_ring_hv"),
-    ("res_generic_pd", "n_ring"), ("res_iso_pw", None),
+    ("nfet_05v0_nvt", "p_ring_hv"), ("res_nd_hvt", "p_ring_hv"), ("res_pd_hvt", "n_ring_hv"),
+    ("res_pd_lvt", "n_ring"), ("res_iso_pw", None),
 ])
 def test_t3_ring_of_model(model, ring):
     # Regression OPEN-039/040/041: one ring per class; p+ resistors sat in a p-ring, HV devices in
     # a ring without hvi, the p-well resistor without deep n-well.
     # [RULE] n/psd.8: p+ diffusion needs n-well below; difftap.19/22: HV taps in HV well / hvi
+    # pCell names (netlist res_generic_nd/pd[__hv] = res_nd/pd_lvt/hvt; changed with the user's approval
+    # 2026-12-18, OPEN-068)
     assert PDK["devices"][PR + model]["ring"] == ring
 
 

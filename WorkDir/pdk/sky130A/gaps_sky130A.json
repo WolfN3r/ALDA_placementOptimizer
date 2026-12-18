@@ -153,6 +153,70 @@
     "x_routed": -0.63
    }
   },
+  "sky130_fd_pr__res_nd_lvt": {
+   "clearance": {
+    "left": 0.145,
+    "right": 0.145,
+    "bottom": 0.145,
+    "top": 0.145
+   },
+   "gap": {
+    "x": 0.38,
+    "y": {
+     "r0_r0": 0.38,
+     "r0_r180": 0.38,
+     "m0_r0": 0.38
+    }
+   }
+  },
+  "sky130_fd_pr__res_nd_hvt": {
+   "clearance": {
+    "left": 0.06,
+    "right": 0.06,
+    "bottom": 0.085,
+    "top": 0.085
+   },
+   "gap": {
+    "x": 0.65,
+    "y": {
+     "r0_r0": 0.7,
+     "r0_r180": 0.7,
+     "m0_r0": 0.7
+    }
+   }
+  },
+  "sky130_fd_pr__res_pd_lvt": {
+   "clearance": {
+    "left": 0.145,
+    "right": 0.145,
+    "bottom": 0.145,
+    "top": 0.145
+   },
+   "gap": {
+    "x": 0.38,
+    "y": {
+     "r0_r0": 0.38,
+     "r0_r180": 0.38,
+     "m0_r0": 0.38
+    }
+   }
+  },
+  "sky130_fd_pr__res_pd_hvt": {
+   "clearance": {
+    "left": 0.06,
+    "right": 0.06,
+    "bottom": 0.085,
+    "top": 0.085
+   },
+   "gap": {
+    "x": 0.21,
+    "y": {
+     "r0_r0": 0.26,
+     "r0_r180": 0.26,
+     "m0_r0": 0.26
+    }
+   }
+  },
   "sky130_fd_pr__res_generic_po": {
    "clearance": {
     "left": 0.06,
@@ -476,20 +540,6 @@
    ],
    "facing": "x r0 r0"
   },
-  "p_ring|rdiff": {
-   "min": 0.38,
-   "pass_intervals": [
-    [
-     0.38,
-     8.0
-    ]
-   ],
-   "limited_by": [
-    "n/psdm.1",
-    "psdm.1"
-   ],
-   "facing": "x r0 r0"
-  },
   "n_ring|n_ring": {
    "min": 1.27,
    "pass_intervals": [
@@ -622,19 +672,6 @@
    ],
    "facing": "x r0 r0"
   },
-  "n_ring|rdiff": {
-   "min": 0.005,
-   "pass_intervals": [
-    [
-     0.005,
-     8.0
-    ]
-   ],
-   "limited_by": [
-    "difftap.11"
-   ],
-   "facing": "x r0 r0"
-  },
   "p_ring_hv|p_ring_hv": {
    "min": 0.7,
    "pass_intervals": [
@@ -731,20 +768,6 @@
    "facing": "x r0 r0"
   },
   "p_ring_hv|pdiode": {
-   "min": 0.325,
-   "pass_intervals": [
-    [
-     0.325,
-     8.0
-    ]
-   ],
-   "limited_by": [
-    "n/psdm.1",
-    "psdm.1"
-   ],
-   "facing": "x r0 r0"
-  },
-  "p_ring_hv|rdiff": {
    "min": 0.325,
    "pass_intervals": [
     [
@@ -870,19 +893,6 @@
    ],
    "facing": "x r0 r0"
   },
-  "n_ring_hv|rdiff": {
-   "min": 0.305,
-   "pass_intervals": [
-    [
-     0.305,
-     8.0
-    ]
-   ],
-   "limited_by": [
-    "hvdifftap.20"
-   ],
-   "facing": "x r0 r0"
-  },
   "dnw_frame|dnw_frame": {
    "min": 5.5,
    "pass_intervals": [
@@ -974,19 +984,6 @@
    ],
    "facing": "x r0 r0"
   },
-  "dnw_frame|rdiff": {
-   "min": 0.005,
-   "pass_intervals": [
-    [
-     0.005,
-     8.0
-    ]
-   ],
-   "limited_by": [
-    "difftap.11"
-   ],
-   "facing": "x r0 r0"
-  },
   "cap|cap": {
    "min": 1.08,
    "pass_intervals": [
@@ -1045,17 +1042,6 @@
    "facing": "x r0 r0"
   },
   "cap|pdiode": {
-   "min": 0.0,
-   "pass_intervals": [
-    [
-     0.0,
-     8.0
-    ]
-   ],
-   "limited_by": [],
-   "facing": "x r0 r0"
-  },
-  "cap|rdiff": {
    "min": 0.0,
    "pass_intervals": [
     [
@@ -1127,17 +1113,6 @@
    "limited_by": [],
    "facing": "x r0 r0"
   },
-  "rmetal|rdiff": {
-   "min": 0.0,
-   "pass_intervals": [
-    [
-     0.0,
-     8.0
-    ]
-   ],
-   "limited_by": [],
-   "facing": "x r0 r0"
-  },
   "riso|riso": {
    "min": 5.5,
    "pass_intervals": [
@@ -1194,19 +1169,6 @@
    ],
    "facing": "x r0 r0"
   },
-  "riso|rdiff": {
-   "min": 0.005,
-   "pass_intervals": [
-    [
-     0.005,
-     8.0
-    ]
-   ],
-   "limited_by": [
-    "difftap.11"
-   ],
-   "facing": "x r0 r0"
-  },
   "var|var": {
    "min": 1.27,
    "pass_intervals": [
@@ -1246,19 +1208,6 @@
    ],
    "facing": "x r0 r0"
   },
-  "var|rdiff": {
-   "min": 0.005,
-   "pass_intervals": [
-    [
-     0.005,
-     8.0
-    ]
-   ],
-   "limited_by": [
-    "difftap.11"
-   ],
-   "facing": "x r0 r0"
-  },
   "ndiode|ndiode": {
    "min": 0.38,
    "pass_intervals": [
@@ -1287,49 +1236,7 @@
    ],
    "facing": "x r0 r0"
   },
-  "ndiode|rdiff": {
-   "min": 0.38,
-   "pass_intervals": [
-    [
-     0.38,
-     8.0
-    ]
-   ],
-   "limited_by": [
-    "n/psdm.1",
-    "psdm.1"
-   ],
-   "facing": "x r0 r0"
-  },
   "pdiode|pdiode": {
-   "min": 0.38,
-   "pass_intervals": [
-    [
-     0.38,
-     8.0
-    ]
-   ],
-   "limited_by": [
-    "n/psdm.1",
-    "psdm.1"
-   ],
-   "facing": "x r0 r0"
-  },
-  "pdiode|rdiff": {
-   "min": 0.38,
-   "pass_intervals": [
-    [
-     0.38,
-     8.0
-    ]
-   ],
-   "limited_by": [
-    "n/psdm.1",
-    "psdm.1"
-   ],
-   "facing": "x r0 r0"
-  },
-  "rdiff|rdiff": {
    "min": 0.38,
    "pass_intervals": [
     [
@@ -1496,20 +1403,6 @@
    ],
    "facing": "x r0 r0"
   },
-  "p_ring|rdiff": {
-   "min": 0.38,
-   "pass_intervals": [
-    [
-     0.38,
-     8.0
-    ]
-   ],
-   "limited_by": [
-    "n/psdm.1",
-    "psdm.1"
-   ],
-   "facing": "x r0 r0"
-  },
   "n_ring|n_ring": {
    "min": 1.27,
    "pass_intervals": [
@@ -1654,19 +1547,6 @@
    ],
    "facing": "x r0 r0"
   },
-  "n_ring|rdiff": {
-   "min": 0.005,
-   "pass_intervals": [
-    [
-     0.005,
-     8.0
-    ]
-   ],
-   "limited_by": [
-    "difftap.11"
-   ],
-   "facing": "x r0 r0"
-  },
   "p_ring_hv|p_ring_hv": {
    "min": 0.7,
    "pass_intervals": [
@@ -1775,20 +1655,6 @@
    "facing": "x r0 r0"
   },
   "p_ring_hv|pdiode": {
-   "min": 0.325,
-   "pass_intervals": [
-    [
-     0.325,
-     8.0
-    ]
-   ],
-   "limited_by": [
-    "n/psdm.1",
-    "psdm.1"
-   ],
-   "facing": "x r0 r0"
-  },
-  "p_ring_hv|rdiff": {
    "min": 0.325,
    "pass_intervals": [
     [
@@ -1920,19 +1786,6 @@
    ],
    "facing": "x r0 r0"
   },
-  "n_ring_hv|rdiff": {
-   "min": 0.305,
-   "pass_intervals": [
-    [
-     0.305,
-     8.0
-    ]
-   ],
-   "limited_by": [
-    "hvdifftap.20"
-   ],
-   "facing": "x r0 r0"
-  },
   "dnw_frame|dnw_frame": {
    "min": 5.5,
    "pass_intervals": [
@@ -2027,19 +1880,6 @@
    ],
    "limited_by": [
     "nwell.2a"
-   ],
-   "facing": "x r0 r0"
-  },
-  "dnw_frame|rdiff": {
-   "min": 0.005,
-   "pass_intervals": [
-    [
-     0.005,
-     8.0
-    ]
-   ],
-   "limited_by": [
-    "difftap.11"
    ],
    "facing": "x r0 r0"
   }

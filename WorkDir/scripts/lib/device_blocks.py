@@ -43,6 +43,7 @@ _AR_MAX = 4.0
 _CAP_RATIOS = (1 / 3, 1 / 2, 2 / 3, 1.0, 3 / 2, 2.0, 3.0)
 
 _PASSIVE_CLASSES = frozenset({"res", "cap"})
+_CHAIN_CLASSES = frozenset({"res", "rdiff"})   # resistors in an ALDA ring: res_chain groups (OPEN-068)
 _MOS_CLASSES = frozenset({"nmos", "pmos"})
 # NMOS sit in the common p-substrate: a bulk on any other net needs a deep n-well
 _GROUND_ALIASES = frozenset(a for a in POWER_ALIASES if "vdd" not in a and "vcc" not in a)
@@ -488,7 +489,7 @@ def resistor_chains(blocks: list, top_ports: list) -> list:
             if term not in ("bulk", "substrate"):
                 degree[net] = degree.get(net, 0) + 1
     outside = {p.lower() for p in top_ports} | POWER_ALIASES
-    res = [b for b in blocks if b["device_class"] == "res" and b["parameters"]["multiplier"] == 1
+    res = [b for b in blocks if b["device_class"] in _CHAIN_CLASSES and b["parameters"]["multiplier"] == 1
            and "array_multiplier" not in b]
     key = lambda b: (b["device_type"], tuple(sorted(b["parameters"]["pcell"].items())), _rail(b))
     links: dict = {b["block_id"]: [] for b in res}
@@ -641,7 +642,7 @@ def add_structures(groups: list, blocks: list, sym_constraints: dict, top_ports:
             new.append(("single_sensitive", [b["block_id"]], _framed(pdk, vs, dnw_net) if _isolated(b) else vs))
     chains = [c for c in resistor_chains(list(by_id.values()), top_ports) if not set(c) & in_active]
     in_chain = {x for c in chains for x in c} | in_active
-    chains += [[b["block_id"]] for b in by_id.values() if b["device_class"] == "res" and b["block_id"] not in in_chain
+    chains += [[b["block_id"]] for b in by_id.values() if b["device_class"] in _CHAIN_CLASSES and b["block_id"] not in in_chain
                and b["parameters"]["multiplier"] == 1 and "array_multiplier" not in b]
     for chain in chains:
         new.append(("res_chain", chain, _segmented_variants(

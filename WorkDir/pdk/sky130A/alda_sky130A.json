@@ -94,7 +94,7 @@
     "var": {"sample": "sky130_fd_pr__cap_var_lvt", "params": {"gr": false, "w": 2.0, "l": 0.5}},
     "ndiode": {"sample": "sky130_fd_pr__diode_pw2nd_05v5", "params": {"w": 2.0, "l": 2.0}},
     "pdiode": {"sample": "sky130_fd_pr__diode_pd2nw_05v5", "params": {"w": 2.0, "l": 2.0}},
-    "rdiff": {"sample": "sky130_fd_pr__res_nd_lvt", "params": {}}
+    "rdiff": {"sample": "sky130_fd_pr__res_nd_lvt", "params": {"gr": false}, "_about_params": "ALDA ring per device instead of the pCell's own (user 2026-12-18, OPEN-068): n+ in a p_ring, p+ in an n_ring, hvt in the _hv rings", "ring": "p_ring"}
   },
   "devices": {
     "sky130_fd_pr__nfet_01v8": {"class": "nmos", "device_group": "LV", "merge_layers": ["nsdm", "npc"]},
@@ -178,10 +178,10 @@
     "sky130_fd_pr__diode_pd2nw_05v5_lvt": {"class": "pdiode", "device_group": "passive", "merge_layers": ["nsdm", "psdm", "lvtn"]},
     "sky130_fd_pr__diode_pd2nw_05v5_hvt": {"class": "pdiode", "device_group": "passive", "merge_layers": ["nsdm", "psdm", "hvtp"]},
     "sky130_fd_pr__diode_pd2nw_11v0": {"class": "pdiode", "device_group": "passive", "merge_layers": ["nsdm", "psdm", "hvi"]},
-    "sky130_fd_pr__res_nd_lvt": {"class": "rdiff", "device_group": "passive"},
-    "sky130_fd_pr__res_nd_hvt": {"class": "rdiff", "device_group": "passive"},
-    "sky130_fd_pr__res_pd_lvt": {"class": "rdiff", "device_group": "passive"},
-    "sky130_fd_pr__res_pd_hvt": {"class": "rdiff", "device_group": "passive"},
+    "sky130_fd_pr__res_nd_lvt": {"class": "rdiff", "device_group": "passive", "ring": "p_ring"},
+    "sky130_fd_pr__res_nd_hvt": {"class": "rdiff", "device_group": "passive", "ring": "p_ring_hv"},
+    "sky130_fd_pr__res_pd_lvt": {"class": "rdiff", "device_group": "passive", "ring": "n_ring"},
+    "sky130_fd_pr__res_pd_hvt": {"class": "rdiff", "device_group": "passive", "ring": "n_ring_hv"},
     "sky130_fd_pr__res_generic_l1": {"class": "rmetal", "device_group": "passive", "params": {"gr": false, "w": 0.34, "len": 0.34}},
     "sky130_fd_pr__res_generic_m1": {"class": "rmetal", "device_group": "passive", "params": {"gr": false, "w": 0.28, "len": 0.28}},
     "sky130_fd_pr__res_generic_m2": {"class": "rmetal", "device_group": "passive", "params": {"gr": false, "w": 0.28, "len": 0.28}},
@@ -234,7 +234,7 @@
     "nmos": {"sd": ["source", "drain"], "gate": ["gate"]},
     "pmos": {"sd": ["source", "drain"], "gate": ["gate"]},
     "res": {"ends": ["n1", "n2"]},
-    "riso": {"ends": ["n1", "n2"]},
+    "riso": {"ends": ["n1", "n2"], "substrate": ["substrate"]},
     "rmetal": {"ends": ["n1", "n2"]},
     "rdiff": {"ends": ["n1", "n2"]},
     "cap": {"top": ["n1"], "bottom": ["n2"]}
