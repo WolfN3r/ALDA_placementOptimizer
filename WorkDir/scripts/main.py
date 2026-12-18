@@ -13,6 +13,8 @@ CLI usage (used by the viewer's Simulate dialog):
     python main.py --job job.json --log run.jsonl           # settings from a job file, events (lib/run_log.py)
     python main.py --netlist x.sp --gds                     # + GDS with properties (WorkDir/pdk/export_gds.py)
     python main.py --weights '{"area": 1, "wl": 2, "ar": 0.5}'  # cost weights (job file: "weights": {...})
+    python main.py --weights '{area=1,wl=2}'                     # the same, short form
+    python main.py --netlist x.sp --top-runs '[{},{wl=10},{comp_core={ar=0.2}}]'  # 3 TOP runs (README)
     python main.py --netlist x.sp --top amp --stop-after generate   # parse + devices only (013 JSON)
 
 --job: JSON object whose keys are the option names below (e.g. "netlist", "solver_preset",

@@ -58,6 +58,41 @@ Runs all stages in sequence. Edit the configuration block at the top:
 | `SAVE_FILES` | `True` | `False` → dry run, no files written |
 | `VERSION` | `"v01"` | Version tag in output filenames |
 
+#### Several TOP runs (`--top-runs`)
+
+One call places the netlist once and then the TOP round several times with different settings,
+to compare weights, aspect ratios or placers. **Plain keys change the TOP round only; a subckt
+changes only when it is named** (`comp_core={ar=0.2}`). Always single-quote the value (zsh).
+
+| Form | Meaning |
+|------|---------|
+| `{key=value,…}` | one run; `{}` = the global settings (nominal) |
+| `[{…},{…}]` | the list of runs; runs do not inherit from each other |
+| `key=[v1,v2]` / `key=[start:step:stop]` | one run per value (stop inclusive); several lists in one `{}` = every combination |
+| `name={…}` | settings of subckt `name`; `TOP={…}` = the plain keys |
+| a JSON text or a JSON file path | the same as JSON, e.g. `[{"wl": 10, "comp_core": {"ar": 0.2}}]` (job file key `"top_runs"`) |
+
+Keys: `area`, `wl`, `ar`, `target_ar`, `ar_tol`, `seed` (placement only: SA, PSO, ILP solver and
+warmups; device generation keeps `--seed`), `run_mode`, `topology`, `optimizer` (either ⇒
+`run_mode=user`), `solver`, `solver_preset`, `warmup_strategy`, `warmup_n_runs`
+(`lib/top_runs.py` `PARAMS`). Generation options (`netlist`, `pdk`, `top`, `sym_mode`, …) are
+shared by all runs and rejected. Settings: 101 defaults < global flags < `--placer-map` < run,
+key by key.
+
+```bash
+python main.py --netlist a.sp --top-runs '[{},{wl=10},{area=30}]'                 # 3 runs
+python main.py --netlist a.sp --top-runs '{target_ar=[0.5:0.5:2],wl=[1,10]}'      # 4 × 2 = 8 runs
+python main.py --netlist a.sp --top-runs '[{wl=10,comp_core={ar=0.2}},{seed=[1,2,3]}]'
+python main.py --netlist a.sp --weights '{wl=2}' --top-runs '{target_ar=[0.5,1,2]}'  # wl=2 in all 3
+```
+
+The runs are printed as a table in the log; runs that are the same after resolving all settings
+run once. A subckt is placed again only for a run whose settings for it, or for one of its
+children, differ from an earlier run; otherwise its layouts are reused. Several runs write
+`s{seed}_n{N}_py101_{version}_r{i:02d}_{tag}.json` (and `.gds`), tag = the run's own keys, e.g.
+`…_v01_r02_target_ar2_wl10.json`; the `result` event lists them in `runs: [{label, setup, path,
+gds, cost}]`. `--weights` also takes the short form `'{area=3,wl=1}'`.
+
 ---
 
 ### `001_netlistGenerator.py` — Random Netlist Generator
@@ -86,6 +121,7 @@ Tries multiple (topology, optimizer) combinations and reports which produced the
 | `SA_EPOCH_SIZE` | `0` | `0` → computed as `max(n_blocks × 8, 50)` |
 | `SA_STAGNATION` | `15` | Epochs without improvement before reheating |
 | `WEIGHTS` | `{"area": 1, "wl": 1, "ar": 1, "target_ar": 1, "ar_tol": 1}` | Cost weights (bounding-box W + H, half-perimeter wirelength, aspect-ratio penalty) and the target aspect ratio width/height of the full placement (2 = wide, 0.5 = tall); W/H in `[target_ar/ar_tol, target_ar·ar_tol]` costs nothing (`ar_tol` 1 = exact). Only the weights' ratios matter. `main.py --weights '{...}'` or a job file's `"weights"` overrides single keys |
+| `PLACEMENT_SEED` | `None` | Seed of the SA / topology moves, the PSO swarm, the ILP solver and the warmups (a `--top-runs` `seed`); `None` → SA unseeded, solver default, warmups `WARMUP_MASTER_SEED` |
 | `DEBUG` | `False` | `True` → prints debug messages to stderr |
 
 **Output JSON structure:**
