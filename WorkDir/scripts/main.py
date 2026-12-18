@@ -131,6 +131,7 @@ def _configure_optimizer(opt, args) -> None:
         opt.WARMUP_STRATEGY = args.warmup_strategy
     if args.warmup_n_runs >= 0:
         opt.WARMUP_N_RUNS = args.warmup_n_runs
+        opt.WARMUP_N_RUNS_FIXED = True
     if args.warmup_visualize:
         opt.WARMUP_VISUALIZE = True
     if args.save_cost_trace:
@@ -150,9 +151,10 @@ def _json_object(text: str) -> dict:
         raise argparse.ArgumentTypeError(str(exc))
 
 
-def _top_runs(args) -> list[dict]:
+def _top_runs(args, opt) -> list[dict]:
     """--top-runs text, JSON text or JSON file path; job key "top_runs": the same or structured JSON
-    → the runs, validated against the netlist's subckts before any stage runs."""
+    → the runs, validated against the netlist's subckts before any stage runs; runs that are the
+    same in every round after resolving all settings layers run once (101 run_key)."""
     value = args.top_runs
     if not isinstance(value, str):
         value = json.dumps(value)
@@ -160,7 +162,15 @@ def _top_runs(args) -> list[dict]:
         value = Path(value).read_text(encoding="utf-8")
     names = pdk_detect.subckts_in(args.netlist)
     top = args.top or (names[-1] if names else "")
-    runs = top_runs.expand(top_runs.parse(value), [n for n in names if n != top])
+    subckts = [n for n in names if n != top]
+    runs, seen = [], {}
+    for run in top_runs.expand(top_runs.parse(value), subckts):
+        key = opt.run_key(run, top, subckts)
+        if key in seen:
+            logger.info("Top runs: %s is the same run as %s — run once", top_runs.label(run), top_runs.label(seen[key]))
+            continue
+        seen[key] = run
+        runs.append(run)
     logger.info("Top runs: %d run(s)", len(runs))
     for i, run in enumerate(runs, 1):
         logger.info("  r%02d  %s", i, top_runs.label(run))
@@ -181,7 +191,7 @@ def _run(args) -> None:
     if not args.netlist:
         args.netlist = str(_load_script("001_netlistGenerator.py").run(args.num_blocks, args.seed))
         args.random_sizes = True
-    runs = _top_runs(args) if args.top_runs else [{}]
+    runs = _top_runs(args, opt) if args.top_runs else None
     models = pdk_detect.models_in(args.netlist)
     pdk_name, _ = pdk_detect.detect(models, args.pdk)
     if run_log.active():

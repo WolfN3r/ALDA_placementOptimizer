@@ -122,6 +122,9 @@ class SolverParams:
     gurobi: GurobiOptions = dataclasses.field(default_factory=GurobiOptions)
     # Gurobi-only tuning; HiGHS ignores it.
 
+    seed: int | None = None
+    # The solver's random seed (101 PLACEMENT_SEED); None → the solver's default.
+
     verbose: bool = True
     # True → the solver writes its B&B log (to log_file only; never the console, lib/milp.py). Use for diagnostics.
     # Key lines to read: "Root relaxation" (LP gap), "MIP gap" at time limit,
@@ -551,7 +554,7 @@ def _solve_mip(
         res = m.solve(
             backend, params.time_limit, params.mip_gap, threads=params.threads,
             verbose=verbose, log_file=log_file, gurobi=params.gurobi.as_params(),
-            on_solution=on_solution, on_poll=on_poll,
+            on_solution=on_solution, on_poll=on_poll, seed=params.seed,
         )
         done.update(solver_status=res.status, objective=res.objective)
     logger.info(

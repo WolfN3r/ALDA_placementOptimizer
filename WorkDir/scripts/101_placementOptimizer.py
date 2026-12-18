@@ -12,7 +12,10 @@ n8n mode:    reads JSON from stdin, writes JSON to stdout.
 # 1. IMPORTS
 # =============================================================================
 import copy
+import dataclasses
+import hashlib
 import json
+import random
 import sys
 import time
 from pathlib import Path
@@ -53,6 +56,11 @@ OPTIMIZER = "ILPOptimizer"  # "" | "SimulatedAnnealingOptimizer" | "ILPOptimizer
 # Used only when TOPOLOGY/OPTIMIZER are empty:
 RUN_MODE  = ""  # "exhaustive" → all supported pairs | "random" → one random pair
 
+# --- Placement seed (--top-runs seed) ----------------------------------------
+# int: seed of the SA / topology moves (global random), the PSO swarm, the ILP solver and the
+# warmups (in place of WARMUP_MASTER_SEED); None: SA unseeded, PSO_CONFIG.seed, solver default.
+PLACEMENT_SEED: int | None = None
+
 # --- SA tuning (0 → auto-computed from n_blocks) ----------------------------
 SA_INITIAL_TEMP = 0.0    # auto-calibrated when 0.0
 SA_FINAL_TEMP   = 1e-4
@@ -77,6 +85,7 @@ MACRO_ID_BASE     = 100_000       # block ids of child-subckt macros (devices < 
 PLACER_MAP: dict  = {}            # {subckt: {"topology", "optimizer", "params": {CONSTANT: value}, "weights": {...}}},
                                   # every key optional (D5, plan cli_cost_weights D3)
 _PLACER_MAP_KEYS  = {"topology", "optimizer", "params", "weights"}
+_WEIGHT_KEYS      = ("area", "wl", "ar", "target_ar", "ar_tol")   # top_runs keys that are WEIGHTS keys
 ROUTE_RESERVE     = "margin"      # routing room in a child subckt (D7, lib/route_reserve.py): "margin" | "rects"
 MACRO_ORIENTS     = ("R0", "MY", "R180", "MX")  # child subckt orientations: MY flips left-right, PMOS stay on top
                                   # (MX/R180 would put them at the bottom; useful only with D11)
@@ -152,6 +161,8 @@ WARMUP_VISUALIZE        = False
 WARMUP_EXHAUSTIVE_ILP   = False
 WARMUP_SPSA_TIMEOUT_SEC = 10.0    # wall-clock seconds per SPSA warmup run (Python SA)
 WARMUP_SPSA_NATIVE_SEC  = 1.0     # the same with the native SA (lib/native.py): restarts within it
+WARMUP_N_RUNS_FIXED     = False   # True: WARMUP_N_RUNS set explicitly (main.py --warmup-n-runs); a
+                                  # --top-runs solver_preset keeps it (plan top_setups D1)
 
 # --- Output ------------------------------------------------------------------
 _OUTPUT_DIR = Path(__file__).parent.parent / "json_files"
@@ -655,6 +666,8 @@ def optimize(data: dict) -> dict:
         TOPOLOGY or f"({RUN_MODE})", OPTIMIZER or "auto", RUN_MODE,
     )
 
+    if PLACEMENT_SEED is not None:
+        random.seed(PLACEMENT_SEED)
     weights = CostWeights.from_dict(WEIGHTS)
     _warn_unreachable_ar(blocks, weights)
     sa_cfg = SAConfig(
@@ -673,12 +686,13 @@ def optimize(data: dict) -> dict:
     per_opt_kwargs: dict = {}
     ilp_kwargs: dict = {}
     if ILP_SOLVER_PARAMS is not None:
-        ilp_kwargs["solver_params"] = ILP_SOLVER_PARAMS
+        ilp_kwargs["solver_params"] = ILP_SOLVER_PARAMS if PLACEMENT_SEED is None else \
+            dataclasses.replace(ILP_SOLVER_PARAMS, seed=PLACEMENT_SEED)
     if WARMUP_N_RUNS > 0:
         ilp_kwargs["warmup_config"] = WarmupConfig(
             strategy         = WARMUP_STRATEGY,
             n_runs           = WARMUP_N_RUNS,
-            master_seed      = WARMUP_MASTER_SEED,
+            master_seed      = WARMUP_MASTER_SEED if PLACEMENT_SEED is None else PLACEMENT_SEED,
             visualize        = WARMUP_VISUALIZE,
             exhaustive_ilp   = WARMUP_EXHAUSTIVE_ILP,
             all_strategies   = RUN_MODE == "exhaustive",  # try every warmup strategy, keep best
@@ -687,7 +701,8 @@ def optimize(data: dict) -> dict:
         )
     if ilp_kwargs:
         per_opt_kwargs["ILPOptimizer"] = ilp_kwargs
-    per_opt_kwargs["PSOOptimizer"]      = {"pso_config": PSO_CONFIG}
+    per_opt_kwargs["PSOOptimizer"]      = {"pso_config": PSO_CONFIG if PLACEMENT_SEED is None else
+                                           dataclasses.replace(PSO_CONFIG, seed=PLACEMENT_SEED)}
 
     if fixed_combo is not None:
         # Single combination selected via TOPOLOGY + OPTIMIZER constants
@@ -898,18 +913,74 @@ def _placer_overrides(subckt: str) -> dict:
     return out
 
 
-def _round_runs(subckt: str, top: bool) -> list[dict]:
+def _run_overrides(subckt: str, settings: dict, placer: dict) -> dict:
+    """Module constants of one --top-runs run for one round (settings = top_runs keys of the
+    round's scope), over the globals and the round's PLACER_MAP overrides `placer` (D1)."""
+    get = lambda k: placer.get(k, globals()[k])
+    out: dict = {}
+    w = {k: settings[k] for k in _WEIGHT_KEYS if k in settings}
+    if w:
+        out["WEIGHTS"] = {**get("WEIGHTS"), **w}
+    if "seed" in settings:
+        out["PLACEMENT_SEED"] = settings["seed"]
+    if "run_mode" in settings:
+        out["RUN_MODE"] = settings["run_mode"]
+        if settings["run_mode"] != "user":
+            out.update(TOPOLOGY="", OPTIMIZER="")
+    out.update({k.upper(): settings[k] for k in ("topology", "optimizer") if k in settings})
+    if out.get("RUN_MODE") == "user" and not (out.get("TOPOLOGY", get("TOPOLOGY")) and
+                                              out.get("OPTIMIZER", get("OPTIMIZER"))):
+        raise ValueError(f"top runs: {subckt or 'TOP'}: run_mode=user needs a topology and an optimizer")
+    if "solver" in settings or "solver_preset" in settings:
+        ilp = out["ILP_SOLVER_PARAMS"] = copy.deepcopy(get("ILP_SOLVER_PARAMS"))
+        ilp.backend = settings.get("solver", ilp.backend)
+    if "solver_preset" in settings:
+        t, gap, runs, spsa_sec, spsa_native_sec = SOLVER_PRESETS[settings["solver_preset"]]
+        ilp.time_limit, ilp.mip_gap = t, gap
+        out.update(WARMUP_N_RUNS=runs, WARMUP_SPSA_TIMEOUT_SEC=spsa_sec, WARMUP_SPSA_NATIVE_SEC=spsa_native_sec)
+        # explicit values of the lower layers win over the preset (key by key, D1)
+        if WARMUP_N_RUNS_FIXED:
+            out["WARMUP_N_RUNS"] = WARMUP_N_RUNS
+        out.update({k: v for k, v in PLACER_MAP.get(subckt, {}).get("params", {}).items() if k in out})
+    if "warmup_strategy" in settings:
+        out["WARMUP_STRATEGY"] = settings["warmup_strategy"]
+    if "warmup_n_runs" in settings:
+        out["WARMUP_N_RUNS"] = settings["warmup_n_runs"]
+    return out
+
+
+def _round_runs(subckt: str, top: bool, settings: dict | None = None) -> list[dict]:
     """Constant overrides of each run of a round: TOP runs once at its target_ar; a subckt once
-    per SUBCKT_TARGET_ARS value, or once when its PLACER_MAP weights set target_ar."""
+    per SUBCKT_TARGET_ARS value, or once when its PLACER_MAP weights or its --top-runs settings
+    set target_ar."""
+    settings = settings or {}
     over = _placer_overrides(subckt)
+    over.update(_run_overrides(subckt, settings, over))
     w = over.get("WEIGHTS", WEIGHTS)
-    own_ar = "target_ar" in PLACER_MAP.get(subckt, {}).get("weights", {})
+    own_ar = "target_ar" in PLACER_MAP.get(subckt, {}).get("weights", {}) or "target_ar" in settings
     ars = (w["target_ar"],) if top or own_ar else SUBCKT_TARGET_ARS
     k, s = w.get("ar_tol", 1), sorted(ars)
     if any(a * k >= b / k for a, b in zip(s, s[1:])):
         logger.warning("Round %s: ar_tol %.3g makes the W/H bands of %s overlap — runs may return "
                        "the same layout", subckt, k, list(s))
     return [{**over, "WEIGHTS": {**w, "target_ar": ar}} for ar in ars]
+
+
+def _round_key(subckt: str, runs: list[dict], child_keys: list) -> str:
+    """Cache key of a round (D9): every module constant as the round's runs set it, plus the keys
+    of the child layouts it places; equal keys = the same placement problem."""
+    consts = {k: v for k, v in globals().items() if k.isupper()}
+    jsonable = lambda o: dataclasses.asdict(o) if dataclasses.is_dataclass(o) else repr(o)
+    text = json.dumps([subckt, [{**consts, **r} for r in runs], child_keys], sort_keys=True, default=jsonable)
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def run_key(run: dict, top: str, subckts) -> str:
+    """Same key = the same run in every round (main.py merges such --top-runs runs): the key of
+    TOP and of every subckt below it, without child keys (equal settings everywhere suffice)."""
+    keys = [_round_key(top, _round_runs(top, True, run.get(top_runs.TOP)), [])]
+    keys += [_round_key(s, _round_runs(s, False, run.get(s)), []) for s in sorted(subckts)]
+    return hashlib.sha256("".join(keys).encode()).hexdigest()
 
 
 def check_placer_map() -> None:
@@ -1048,10 +1119,12 @@ def _flatten(placed: dict, ctx: dict, groups: list, rep: str, inst: str, ids: di
     return out
 
 
-def optimize_hierarchical(data: dict) -> dict:
+def optimize_hierarchical(data: dict, setup: dict | None = None, cache: dict | None = None) -> dict:
     """Place every subckt round of data["hierarchy"] leaf -> top (plan P2): a round's blocks
     are its own devices plus one macro per placed child instance; below TOP every round runs
-    once per SUBCKT_TARGET_ARS value and its distinct layouts become the macro's variants."""
+    once per SUBCKT_TARGET_ARS value and its distinct layouts become the macro's variants.
+    setup: one --top-runs run {scope: settings}; cache: {round key: library entry}, shared by
+    the runs of one batch, so a subckt is placed again only when its key changes (D9)."""
     from hier_placer import boundary_nets, macro_spacing_key, macro_variants, round_nets
     from spacing import spacing_key
 
@@ -1061,9 +1134,18 @@ def optimize_hierarchical(data: dict) -> dict:
     base = {k: v for k, v in data.items() if k != "hierarchy"}
     tracks = _tracks(data)
     library: dict = {}
+    keys: dict = {}
+    setup, cache = setup or {}, {} if cache is None else cache
     rounds = data["hierarchy"]["rounds"]
     for i, rnd in enumerate(rounds):
         subckt, rep = rnd["subckt"], rnd["rep_path"]
+        runs = _round_runs(subckt, rep == "", setup.get(top_runs.TOP if rep == "" else subckt))
+        if rep:
+            key = keys[subckt] = _round_key(subckt, runs, [keys[c] for c in sorted({ch["subckt"] for ch in rnd["children"]})])
+            if key in cache:
+                library[subckt] = cache[key]
+                logger.info("Round %s: layouts of an earlier run reused (same settings and children)", subckt)
+                continue
         own = [by_id[b] for b in rnd["own_block_ids"]]
         macros: dict = {}
         child_of: dict = {}
@@ -1082,7 +1164,6 @@ def optimize_hierarchical(data: dict) -> dict:
         ports = boundary_nets(nets, _subtree(owner, rep)) if rep else set()
         if rep and ROUTE_RESERVE == "margin":
             sub["route_margin"] = {"pitch": tracks[0], "ports": sorted(ports)}
-        runs = _round_runs(subckt, rep == "")
         logger.info("Round %s (%s): %d devices, %d macros, %d nets, AR %s",
                     subckt, rep or "TOP", len(own), len(macros), len(r_nets),
                     [r["WEIGHTS"]["target_ar"] for r in runs])
@@ -1100,7 +1181,7 @@ def optimize_hierarchical(data: dict) -> dict:
             lay["weights"] = res["placement"]["weights"]
             if all(abs(lay["w"] - L["w"]) > GRID / 2 or abs(lay["h"] - L["h"]) > GRID / 2 for L in layouts):
                 layouts.append(lay)
-        library[subckt] = {"rep": rep, "layouts": layouts, "groups": rnd["groups"],
+        library[subckt] = cache[key] = {"rep": rep, "layouts": layouts, "groups": rnd["groups"],
                            "key": macro_spacing_key([spacing_key(b) for b in own] + [m["spacing_key"] for m in macros.values()])}
         logger.info("Round %s: %d distinct layout(s) %s", subckt, len(layouts),
                     [(L["w"], L["h"]) for L in layouts])
@@ -1157,17 +1238,32 @@ def _marked(placed: dict, macros: dict) -> dict:
 # 5. ENTRY POINT
 # =============================================================================
 
-def run(data: dict) -> dict:
-    """Called by main.py pipeline. Validates input then runs optimizer."""
+def run(data: dict, setups: list[dict] | None = None):
+    """Called by main.py pipeline. Validates input then runs optimizer. setups: --top-runs runs
+    ({scope: settings}, lib/top_runs.py) → one result per run, each with placement["top_run"];
+    run sequentially, since a round's settings swap module constants (_with_constants)."""
     if "blocks" not in data:
         raise KeyError("run: input JSON missing 'blocks'")
     if "netlist" not in data:
         raise KeyError("run: input JSON missing 'netlist'")
     if "technology" not in data:
         raise KeyError("run: input JSON missing 'technology'")
-    if len(data.get("hierarchy", {}).get("rounds", [])) > 1:
-        return optimize_hierarchical(data)
-    return optimize(data)
+    hier = len(data.get("hierarchy", {}).get("rounds", [])) > 1
+    if setups is None:
+        return optimize_hierarchical(data) if hier else optimize(data)
+    cache: dict = {}
+    results = []
+    for i, setup in enumerate(setups, 1):
+        label = top_runs.label(setup)
+        with run_log.stage("top_run", index=i, total=len(setups), label=label) as done:
+            if hier:
+                res = optimize_hierarchical(data, setup, cache)
+            else:
+                res = _with_constants(_round_runs("", True, setup.get(top_runs.TOP))[0], optimize, copy.deepcopy(data))
+            done["cost"] = final_cost(res["placement"])
+        res["placement"]["top_run"] = {"index": i, "label": label, "setup": setup}
+        results.append(res)
+    return results
 
 
 def main_standalone(path: str) -> None:
