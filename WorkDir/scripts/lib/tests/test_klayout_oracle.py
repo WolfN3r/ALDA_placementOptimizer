@@ -8,7 +8,10 @@ drc/sky130A_mr.drc (feol, beol, offgrid) and lvs/sky130.lvs, run by the `klayout
   [K1] every slotted variant of every golden netlist (data/golden_single_pass) gives no DRC marker
   [K2] every routed MOS variant matches its source in LVS: each member `XM<inst> d g s b model
        W=w*nf L m`, the dummies of one well merged into one device with every terminal on the
-       well's bulk net (the layout merges them); passive and unrouted variants are not covered
+       well's bulk net (the layout merges them); members parallel in the netlist (same model, L,
+       d/s, g, b) as one device of summed W, as the deck's combine merges them in the extraction
+       (changed with the user's approval 2026-12-18, OPEN-065); passive and unrouted variants are
+       not covered
   [K3] every minimum of gaps_sky130A.json (device gap x / y per orientation pair, structure_gap at its
        facing) built as pdk_gaps builds it: at min no marker beyond the alone fixtures of its models;
        at min - grid a marker, unless min is the bottom of the scanned range
@@ -137,12 +140,22 @@ def test_k1_variants_drc_clean(net, tmp_path):
 # --- K2 -----------------------------------------------------------------------------------------
 def _source(name: str, g: dict, v: dict, by_id: dict) -> str:
     lines, nets, dummies = [], set(), collections.defaultdict(float)
+    parallel = collections.defaultdict(list)     # (model, L, d/s, g, b) -> members (user 2026-12-18, OPEN-065)
     for b in (by_id[i] for i in g["block_ids"]):
         t, p = b["terminals"], b["parameters"]
         ns = [t[k] for k in ("drain", "gate", "source", "bulk")]
         nets |= set(ns)
-        lines.append(f"XM{b['inst'].replace('.', '_')} {' '.join(ns)} {b['device_type']} "
-                     f"W={p['pcell']['w'] * p['pcell']['nf']:.4f}u L={p['pcell']['l']}u m={p.get('multiplier', 1)}")
+        parallel[(b["device_type"], p["pcell"]["l"], frozenset((ns[0], ns[2])), ns[1], ns[3])].append((b, ns))
+    for (model, l, *_), members in parallel.items():
+        b, ns = members[0]
+        p = b["parameters"]
+        if len(members) == 1:
+            lines.append(f"XM{b['inst'].replace('.', '_')} {' '.join(ns)} {model} "
+                         f"W={p['pcell']['w'] * p['pcell']['nf']:.4f}u L={l}u m={p.get('multiplier', 1)}")
+            continue
+        w = sum(q["parameters"]["pcell"]["w"] * q["parameters"]["pcell"]["nf"] * q["parameters"].get("multiplier", 1)
+                for q, _ in members)
+        lines.append(f"XM{b['inst'].replace('.', '_')} {' '.join(ns)} {model} W={w:.4f}u L={l}u m=1")
     for s in (s for s in v["slots"] if s["block_id"] is None):
         dummy = export_gds.dummy_of(v, s)
         well = by_id[next(x["block_id"] for x in v["slots"] if x["block_id"] is not None and x.get("part") == s.get("part"))]
