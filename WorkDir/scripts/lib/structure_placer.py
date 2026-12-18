@@ -693,13 +693,13 @@ def structure_variants(pdk: dict, members: list, kind: str, rail: str, ar_band: 
         sym = None if exact else _point_symmetric(counts, empties, slots_n)
         if exact:
             labels = min(exact, key=scorer.cost)
-            cc2d = rows % 2 == 0        # odd rows: unequal R0/R180 gaps around the middle row
+            cc2d = rows > 1 and cols > 1    # one row or one column is interdigitated, never CC (user 2026-12-18)
         elif sym:
             half, centre = sym
             seed = _ratio_seed(half, [math.hypot(*scorer.vectors[p][:2]) for p in range(len(half))])
             units = _search(half, lambda u: scorer.cost(_expand_pairs(u, centre, slots_n)), rng, seed)
             labels = _expand_pairs(units, centre, slots_n)
-            cc2d = rows % 2 == 0
+            cc2d = rows > 1 and cols > 1
         else:
             labels = _search(items, lambda l: scorer.cost(l, LIN_FIRST), rng)
         return _variant(ctx, lay, labels, scorer, cc2d)

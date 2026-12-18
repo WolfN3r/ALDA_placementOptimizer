@@ -1,6 +1,6 @@
 """
 lib/structure_placer — worst-angle quadratic term Q1..Q6 (approved 2026-11-05) and
-odd-row labelling Q7 (user request 2026-11-05).
+one-row / one-column labelling Q7, Q7b (user 2026-12-18, D3; replaces the odd-row rule of 2026-11-05).
 
 Sources of expected values:
   [HAND]    directional field q·(x cosθ + y sinθ)²; per device pair with A = Δ<x²>, B = Δ<y²>,
@@ -8,8 +8,8 @@ Sources of expected values:
             max|Δ| = |A+B|/2 + hypot((A-B)/2, C); q = GRAD["quad"] = 0.01 µV/µm²
   [SHARMA]  Sharma et al., ICCAD 2021, Fig. 7(b) "Proposed": BDDDDA / CCDDCC / ADDDDB,
             x pitch 1, y pitch K = 2
-  [USER]    rows alternate R0/R180, so an odd row count has unequal gaps above and below
-            the middle row: such shapes are not labelled common centroid
+  [USER]    one row or one column is never common centroid (it is interdigitated); an odd
+            multi-row shape can be (8 + 1: a ring of 8 around the middle device) (2026-12-18)
 """
 import pytest
 
@@ -76,14 +76,21 @@ def test_q6_sharma_fig7b():
     assert sp.offset_parts(means)["quad"] == pytest.approx(0.10, abs=1e-6)
 
 
-@pytest.mark.parametrize("members, kind", [
-    ([_mos(0, 4, "outp", "inn", "tail"), _mos(1, 4, "outn", "inp", "tail")], "cc"),
-    ([_mos(4, 4, "tail", "bias", "vss", 2.125, 0.525), _mos(6, 12, "out", "bias", "vss", 2.125, 0.525),
-      _mos(7, 4, "bias", "bias", "vss", 2.125, 0.525)], "mirror"),
-])
-def test_q7_odd_rows_not_common_centroid(members, kind):
-    # [USER] odd row count -> never "common_centroid"; the inputs do produce odd-row shapes
-    vs = sp.structure_variants(PDK, members, kind, "vss", AR)
-    odd = [v for v in vs if v["rows"] % 2]
-    assert odd
-    assert all(v["matching_type"] != "common_centroid" for v in odd)
+def test_q7_one_row_or_column_not_common_centroid():
+    # [USER] one row or one column -> never "common_centroid". The 4 + 4 pair's one-row shape 1 x 8
+    # has W 15.53 / H 3.82 = 4.065 [KL 2026-12-18], so the aspect window is widened to 4.07 (only change)
+    members = [_mos(0, 4, "outp", "inn", "tail"), _mos(1, 4, "outn", "inp", "tail")]
+    vs = sp.structure_variants(PDK, members, "cc", "vss", (0.25, 4.07))
+    line = [v for v in vs if v["rows"] == 1 or v["cols"] == 1]
+    assert line
+    assert all(v["matching_type"] == "interdigitated" for v in line)
+
+
+def test_q7b_odd_rows_can_be_common_centroid():
+    # [USER] 8 + 1 mirror: a 3 x 3 shape with the single device in the middle, ring of 8 around it
+    # [HAND] A at (0..2, 0..2) without (1, 1), B at (1, 1): both centroids at (1, 1)
+    members = [_mos(0, 8, "out", "bias", "vss"), _mos(1, 1, "bias", "bias", "vss")]
+    vs = sp.structure_variants(PDK, members, "mirror", "vss", AR)
+    v = next(v for v in vs if v["rows"] == 3 and v["cols"] == 3)
+    assert v["matching_type"] == "common_centroid"
+    assert v["pattern"] == ["dAAAd", "dABAd", "dAAAd"]
