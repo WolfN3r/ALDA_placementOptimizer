@@ -35,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).parent / "lib"))
 import milp
 import pdk_detect
 import run_log
+import top_runs
 from cost_evaluator import CostWeights
 from log_setup import get_logger
 
@@ -142,13 +143,28 @@ def _configure_optimizer(opt, args) -> None:
 
 
 def _json_object(text: str) -> dict:
+    """--weights: one {…} group, JSON or key=value (top_runs.parse_group)."""
     try:
-        obj = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise argparse.ArgumentTypeError(f"not JSON: {exc}")
-    if not isinstance(obj, dict):
-        raise argparse.ArgumentTypeError("must be a JSON object, e.g. '{\"ar\": 0.5}'")
-    return obj
+        return top_runs.parse_group(text)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc))
+
+
+def _top_runs(args) -> list[dict]:
+    """--top-runs text, JSON text or JSON file path; job key "top_runs": the same or structured JSON
+    → the runs, validated against the netlist's subckts before any stage runs."""
+    value = args.top_runs
+    if not isinstance(value, str):
+        value = json.dumps(value)
+    elif not value.lstrip().startswith(("[", "{")):
+        value = Path(value).read_text(encoding="utf-8")
+    names = pdk_detect.subckts_in(args.netlist)
+    top = args.top or (names[-1] if names else "")
+    runs = top_runs.expand(top_runs.parse(value), [n for n in names if n != top])
+    logger.info("Top runs: %d run(s)", len(runs))
+    for i, run in enumerate(runs, 1):
+        logger.info("  r%02d  %s", i, top_runs.label(run))
+    return runs
 
 # =============================================================================
 # PIPELINE
@@ -165,6 +181,7 @@ def _run(args) -> None:
     if not args.netlist:
         args.netlist = str(_load_script("001_netlistGenerator.py").run(args.num_blocks, args.seed))
         args.random_sizes = True
+    runs = _top_runs(args) if args.top_runs else [{}]
     models = pdk_detect.models_in(args.netlist)
     pdk_name, _ = pdk_detect.detect(models, args.pdk)
     if run_log.active():
@@ -221,8 +238,10 @@ if __name__ == "__main__":
     parser.add_argument("--netlist",    default="",  help="Path to a SPICE .sp netlist; activates netlist-driven block generation (013)")
     parser.add_argument("--run-mode",   default="exhaustive",         choices=["random", "exhaustive", "user"],
                         help="Solver selection mode (default: %(default)s)")
-    parser.add_argument("--topology",   default="",  help="Topology class name (required when --run-mode user)")
-    parser.add_argument("--optimizer",  default="",  help="Optimizer class name (required when --run-mode user)")
+    parser.add_argument("--topology",   default="",  choices=["", *top_runs.PARAMS["topology"].choices],
+                        help="Topology class name (required when --run-mode user)")
+    parser.add_argument("--optimizer",  default="",  choices=["", *top_runs.PARAMS["optimizer"].choices],
+                        help="Optimizer class name (required when --run-mode user)")
     parser.add_argument("--version",    default=VERSION, help="Output version tag (default: %(default)s)")
     parser.add_argument("--route", action="store_true", default=False,
                         help="Routing stage 201: not available in this version, only logs a warning")
@@ -266,10 +285,16 @@ if __name__ == "__main__":
                              '"weights": {...}}} overriding single subckt rounds; every key optional, the rest '
                              "comes from the global settings; a target_ar there replaces the 0.5/1/2 sweep")
     parser.add_argument("--weights", type=_json_object, default=None,
-                        help='Cost weights as a JSON object, e.g. \'{"area": 1, "wl": 1, "ar": 0.5, "target_ar": 2}\'; '
+                        help='Cost weights as a JSON object, e.g. \'{"area": 1, "wl": 1, "ar": 0.5, "target_ar": 2}\', '
+                             "or as '{area=1,wl=1,ar=0.5,target_ar=2}'; "
                              "missing keys keep the 101_placementOptimizer.py WEIGHTS. target_ar = width/height "
                              "of the TOP placement (2 = wide, 0.5 = tall); ar_tol ≥ 1 = no AR penalty within "
                              "[target_ar/ar_tol, target_ar·ar_tol]")
+    parser.add_argument("--top-runs", dest="top_runs", default=None,
+                        help="Several TOP placements on one netlist, e.g. '[{wl=10},{target_ar=[0.5:0.5:2]}]' "
+                             "(single quotes), a JSON text or a JSON file; {} = one run, [] = the list of runs, a list "
+                             "value = one run per value. Plain keys change the TOP round only; a subckt changes only "
+                             "when named: '{comp_core={ar=0.2}}' (job file: \"top_runs\": text or JSON)")
     parser.add_argument("--solver", default="auto", choices=["auto", "highs", "gurobi"],
                         help="ILP solver: auto = Gurobi with a full licence, else HiGHS (default: %(default)s)")
     parser.add_argument("--solver-preset", dest="solver_preset", default="",

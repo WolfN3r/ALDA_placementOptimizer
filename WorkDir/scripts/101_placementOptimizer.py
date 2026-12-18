@@ -22,6 +22,7 @@ from log_setup      import get_logger
 import native
 from cost_evaluator    import CostWeights
 import run_log
+import top_runs
 from ilp_optimizer     import SolverParams
 from pso_optimizer     import PSOConfig
 from spacing           import GRID, pdk_grid
@@ -346,17 +347,10 @@ def _resolve_combination():
     from pso_topology      import PSOTopology
     from pso_optimizer     import PSOOptimizer
 
-    topo_map = {
-        "BStarTopology":        BStarTopology,
-        "SequencePairTopology": SequencePairTopology,
-        "ILPTopology":          ILPTopology,
-        "PSOTopology":          PSOTopology,
-    }
-    opt_map = {
-        "SimulatedAnnealingOptimizer": SimulatedAnnealingOptimizer,
-        "ILPOptimizer":               ILPOptimizer,
-        "PSOOptimizer":               PSOOptimizer,
-    }
+    classes = {c.__name__: c for c in (BStarTopology, SequencePairTopology, ILPTopology, PSOTopology,
+                                         SimulatedAnnealingOptimizer, ILPOptimizer, PSOOptimizer)}
+    topo_map = {n: classes[n] for n in top_runs.PARAMS["topology"].choices}
+    opt_map = {n: classes[n] for n in top_runs.PARAMS["optimizer"].choices}
     t_cls = topo_map.get(TOPOLOGY)
     o_cls = opt_map.get(OPTIMIZER)
     if t_cls is None:
