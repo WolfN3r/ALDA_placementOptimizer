@@ -20,6 +20,13 @@ _FMT = logging.Formatter("%(asctime)s [%(levelname)-8s] %(name)s: %(message)s",
 _DEBUG: dict = {}   # logger name -> debug flag, for use_events()
 
 
+class _LazyFileHandler(logging.FileHandler):
+    """Creates the log folder and file on the first record, so an import leaves no empty files."""
+    def _open(self):
+        Path(self.baseFilename).parent.mkdir(parents=True, exist_ok=True)
+        return super()._open()
+
+
 def get_logger(name: str, debug: bool = False) -> logging.Logger:
     """
     Return a logger that always writes DEBUG+ to a file and optionally
@@ -57,8 +64,7 @@ def _add_handlers(logger: logging.Logger, stem: str, debug: bool) -> None:
         logger.addHandler(eh)
         return
 
-    _LOG_DIR.mkdir(parents=True, exist_ok=True)
-    fh = logging.FileHandler(_LOG_DIR / f"{stem}.log", encoding="utf-8")
+    fh = _LazyFileHandler(_LOG_DIR / f"{stem}.log", encoding="utf-8", delay=True)
     fh.setLevel(logging.DEBUG)
     fh.setFormatter(_FMT)
     logger.addHandler(fh)
