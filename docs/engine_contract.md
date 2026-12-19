@@ -54,6 +54,34 @@ python WorkDir/scripts/main.py --job job.json --log run.jsonl
 | `save_cost_trace` | bool | `false` | cost-over-time traces to `WorkDir/traces/` |
 | `log` | `null`\|`""`\|path | `null` | as `--log` |
 
+### Option list
+
+```bash
+python WorkDir/scripts/main.py --describe-options
+```
+
+Prints the job keys as one JSON object on stdout and exits 0. Every other flag is ignored; no
+job file is read, nothing is written, no events. Format:
+
+```json
+{"schema": 1, "program": "main.py", "engine_version": "v2.2.1", "engine_commit": "78dbc29",
+ "options": [{"key": "warmup_strategy", "flag": "--warmup-strategy", "kind": "choice", "default": "",
+              "choices": ["", "corp", "contour", "spring", "spsa", "pso", "bstar"], "list": false,
+              "help": "ILP warm-start strategy (default: use 101_placementOptimizer.py constant)"}]}
+```
+
+- `engine_version` = `git describe --tags`, `engine_commit` = short sha; `"unknown"` without git.
+- `key` = job key, `flag` = the long option, in parser order; `help`, `job`, `log` and
+  `describe_options` are not listed.
+- `kind`: `bool`, `int`, `float`, `str`, `path` (a file or folder), `choice` (with `choices`),
+  `json` (an object, e.g. `weights`).
+- `list: true`: repeatable option, `default` is a list (`params`).
+- `optional_value: true` with `const`: the flag may come without a value (`gds`: `null` = off,
+  `const` `""` = on with the default file name, a path = that file).
+- `default`: the real default; `help`: as `--help` shows it.
+- `schema` + 1 when a field changes meaning; new fields or options keep the schema. Callers
+  cache the list per `engine_version`.
+
 ## 2. Events
 
 One JSON object per line, UTF-8: `{"t": "<ISO time, ms>", "event": "<kind>", ...fields}`. The

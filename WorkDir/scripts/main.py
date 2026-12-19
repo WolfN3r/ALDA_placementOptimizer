@@ -16,6 +16,7 @@ CLI usage (used by the viewer's Simulate dialog):
     python main.py --weights '{area=1,wl=2}'                     # the same, short form
     python main.py --netlist x.sp --top-runs '[{},{wl=10},{comp_core={ar=0.2}}]'  # 3 TOP runs (README)
     python main.py --netlist x.sp --top amp --stop-after generate   # parse + devices only (013 JSON)
+    python main.py --describe-options                       # the job keys as JSON on stdout (engine_contract.md)
 
 --job: JSON object whose keys are the option names below (e.g. "netlist", "solver_preset",
 "output_dir"); a flag given on the command line wins over the job file.
@@ -54,6 +55,10 @@ VERSION    = "v01" # json structure version tag (see testFiles_naming.md)
 _OUTPUT_DIR = Path(__file__).parent.parent / "json_files"
 _EXPORT_GDS = Path(__file__).parent.parent / "pdk" / "export_gds.py"
 
+DESCRIBE_SCHEMA = 1   # --describe-options format; +1 when a field changes meaning
+_PATH_KEYS      = {"netlist", "params", "placer_map", "output_dir", "gds"}   # options that take a file/folder
+_NOT_JOB_KEYS   = {"help", "job", "log", "describe_options"}
+
 logger = get_logger(__name__, DEBUG)
 
 # =============================================================================
@@ -87,19 +92,27 @@ def _save(data: dict, script_id: str, version: str, out_dir: Path, suffix: str =
 def _apply_job(parser: argparse.ArgumentParser, path: str) -> None:
     """Job file values become the parser defaults, so command-line flags still win."""
     job = json.loads(Path(path).read_text(encoding="utf-8"))
-    unknown = sorted(set(job) - {a.dest for a in parser._actions} - {"help", "job"})
+    unknown = sorted(set(job) - ({a.dest for a in parser._actions} - {"describe_options"}) - {"help", "job"})
     if unknown:
         parser.error(f"--job {path}: unknown key(s) {', '.join(unknown)}")
     parser.set_defaults(**job)
 
 
-def _engine_commit() -> str:
+def _git(*cmd: str) -> str:
     try:
-        out = subprocess.run(["git", "-C", str(Path(__file__).parent), "rev-parse", "--short", "HEAD"],
+        out = subprocess.run(["git", "-C", str(Path(__file__).parent), *cmd],
                              capture_output=True, text=True, timeout=5).stdout.strip()
     except OSError:
         out = ""
     return out or "unknown"
+
+
+def _engine_commit() -> str:
+    return _git("rev-parse", "--short", "HEAD")
+
+
+def _engine_version() -> str:
+    return _git("describe", "--tags")
 
 
 def _run_start(args, opt, pdk_name: str) -> None:
@@ -276,7 +289,12 @@ def _run(args) -> None:
                   elapsed_s=round(time.perf_counter() - t0, 3))
 
 
-if __name__ == "__main__":
+# =============================================================================
+# CLI
+# =============================================================================
+
+def build_parser() -> argparse.ArgumentParser:
+    """The CLI options; each dest is also a --job key."""
     parser = argparse.ArgumentParser(description="ALDA placement optimizer hub")
     parser.add_argument("--seed",       type=int, default=SEED,       help="Random seed (default: %(default)s)")
     parser.add_argument("--num-blocks", type=int, default=NUM_BLOCKS, help="Devices of the random sky130A netlist (001), ignored when --netlist is given (default: %(default)s)")
@@ -358,6 +376,45 @@ if __name__ == "__main__":
     parser.add_argument("--log", nargs="?", const="", default=None,
                         help="Run events as JSON lines on stderr and in this file; without a file: "
                              "stderr only (lib/run_log.py)")
+    parser.add_argument("--describe-options", dest="describe_options", action="store_true", default=False,
+                        help="Print the job keys (options) as one JSON object on stdout and exit; "
+                             "every other flag is ignored (docs/engine_contract.md)")
+    return parser
+
+
+def _describe_options(parser: argparse.ArgumentParser) -> dict:
+    """The parser's options as job keys (docs/engine_contract.md §1, Option list)."""
+    fmt = parser._get_formatter()
+    options = []
+    for a in parser._actions:
+        if a.dest in _NOT_JOB_KEYS:
+            continue
+        if isinstance(a, (argparse._StoreTrueAction, argparse._StoreFalseAction)):
+            kind = "bool"
+        elif a.choices:
+            kind = "choice"
+        elif a.type is _json_object:
+            kind = "json"
+        elif a.dest in _PATH_KEYS:
+            kind = "path"
+        else:
+            kind = {int: "int", float: "float"}.get(a.type, "str")
+        opt = {"key": a.dest, "flag": max(a.option_strings, key=len), "kind": kind, "default": a.default,
+               **({"choices": list(a.choices)} if a.choices else {}),
+               "list": isinstance(a, argparse._AppendAction)}
+        if a.nargs == "?":
+            opt.update(optional_value=True, const=a.const)
+        opt["help"] = fmt._expand_help(a)
+        options.append(opt)
+    return {"schema": DESCRIBE_SCHEMA, "program": "main.py", "engine_version": _engine_version(),
+            "engine_commit": _engine_commit(), "options": options}
+
+
+if __name__ == "__main__":
+    parser = build_parser()
+    if "--describe-options" in sys.argv[1:]:   # before --job and logging: no files, other flags ignored
+        sys.stdout.write(json.dumps(_describe_options(parser), ensure_ascii=False) + "\n")
+        sys.exit(0)
     args = parser.parse_args()
     if args.job:
         _apply_job(parser, args.job)
