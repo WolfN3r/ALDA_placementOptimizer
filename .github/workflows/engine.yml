@@ -113,8 +113,6 @@ jobs:
 
   tests:
     name: tests ${{ matrix.os }}
-    # Informational until the known failures are fixed: shows platform-only failures.
-    continue-on-error: true
     # The default selection: corpus, pdk_data and signoff are opt-in markers (conftest.py).
     if: github.ref_type != 'tag'
     needs: [native]        # tests the alda_native wheel the plugin installs
