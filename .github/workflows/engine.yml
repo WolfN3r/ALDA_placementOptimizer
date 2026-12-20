@@ -115,17 +115,29 @@ jobs:
     name: tests ${{ matrix.os }}
     # Informational until the known failures are fixed: shows platform-only failures.
     continue-on-error: true
+    # The default selection: corpus, pdk_data and signoff are opt-in markers (conftest.py).
     if: github.ref_type != 'tag'
+    needs: [native]        # tests the alda_native wheel the plugin installs
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        include:
+          - {os: ubuntu-latest, label: linux-x86_64}
+          - {os: windows-latest, label: windows-x86_64}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 120   # full suite ~73 min on a Mac, test_pdk_gaps.py alone ~52
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: python -m pip install -r requirements-dev.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: alda_native-${{ matrix.label }}
+          path: wheel
+      - name: Install dev packages and the wheel
+        shell: bash
+        run: |
+          python -m pip install -r requirements-dev.txt
+          python -m pip install wheel/*.whl
       - run: python -m pytest WorkDir/scripts/lib/tests -q -p no:cacheprovider -rf

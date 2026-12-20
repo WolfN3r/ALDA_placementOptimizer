@@ -154,6 +154,7 @@ def test_e4_frame_alone_clean(pdk, kind):
 DENSITY = COVERAGE | {"DCF.1b"}
 
 
+@pytest.mark.signoff
 @pytest.mark.skipif(KLAYOUT is None, reason="no klayout binary")
 @pytest.mark.parametrize("pdk,kind", FRAMES)
 def test_e5_deck_two_parts_at_wall(tmp_path, pdk, kind):

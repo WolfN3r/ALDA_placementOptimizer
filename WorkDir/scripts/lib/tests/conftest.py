@@ -3,8 +3,9 @@ Test bootstrap: scripts/lib modules are flat files imported by bare name
 (e.g. `import cost_evaluator`), not a package — mirrors the sys.path setup
 already used by scripts/101_placementOptimizer.py.
 
-Tests marked `corpus` (the long #Netlists placement run) are deselected unless
-selected with `-m corpus`.
+Tests marked `corpus` (the long #Netlists placement run), `pdk_data` (rebuild of
+the committed PDK gap data) or `signoff` (PDK decks via the klayout binary) are
+deselected unless their name appears in `-m`, e.g. `-m "corpus or signoff"`.
 """
 import json
 import sys
@@ -68,14 +69,20 @@ def backend(request):
     return request.param
 
 
+OPT_IN = {"corpus": "rest of the #Netlists placement corpus (slow); run with -m corpus",
+          "pdk_data": "rebuilds the committed gaps_<pdk>.json (pdk_gaps.characterize); run with -m pdk_data",
+          "signoff": "DRC/LVS with the PDK's decks through the host klayout binary; run with -m signoff"}
+
+
 def pytest_configure(config):
-    config.addinivalue_line("markers", "corpus: rest of the #Netlists placement corpus (slow); run with -m corpus")
+    for name, text in OPT_IN.items():
+        config.addinivalue_line("markers", f"{name}: {text}")
 
 
 def pytest_collection_modifyitems(config, items):
-    if "corpus" in (config.getoption("-m") or ""):
-        return
-    slow = [i for i in items if "corpus" in i.keywords]
-    if slow:
-        config.hook.pytest_deselected(items=slow)
-        items[:] = [i for i in items if "corpus" not in i.keywords]
+    expr = config.getoption("-m") or ""
+    off = {m for m in OPT_IN if m not in expr}
+    drop = [i for i in items if off & set(i.keywords)]
+    if drop:
+        config.hook.pytest_deselected(items=drop)
+        items[:] = [i for i in items if not off & set(i.keywords)]

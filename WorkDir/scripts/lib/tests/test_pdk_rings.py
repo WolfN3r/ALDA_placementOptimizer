@@ -164,6 +164,7 @@ def test_b7_rules_clean(pdk, kind, size, extra):
     assert {k for k, n in pdk_rules.violations(pdk, ly, top).items() if n} == set()
 
 
+@pytest.mark.signoff
 @pytest.mark.skipif(KLAYOUT is None, reason="no klayout binary")
 @pytest.mark.parametrize("pdk,kind", ALL)
 def test_b8_deck_clean(tmp_path, pdk, kind):

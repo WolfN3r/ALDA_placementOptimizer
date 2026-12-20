@@ -9,7 +9,8 @@ import sys
 from pathlib import Path
 
 _MAIN = Path(__file__).resolve().parents[2] / "main.py"
-_JOB = {"num_blocks": 4, "seed": 3, "run_mode": "user", "topology": "ILPTopology",
+# seed 5: ~12 s a run; seed 3 draws a 4.5 mm wide canvas whose pin ILP runs into its 60 s limit
+_JOB = {"num_blocks": 4, "seed": 5, "run_mode": "user", "topology": "ILPTopology",
         "optimizer": "ILPOptimizer", "solver": "highs", "solver_preset": "fast", "warmup_n_runs": 0}
 
 
@@ -30,14 +31,14 @@ def _stages(events):
 
 def test_log_file_gets_the_same_events_as_stderr(tmp_path):
     log = tmp_path / "out" / "run.jsonl"
-    p = _main(tmp_path, "--log", str(log), "--seed", "5")
+    p = _main(tmp_path, "--log", str(log), "--seed", "7")
     assert p.returncode == 0, p.stderr
     assert p.stdout == ""
     events = _events(p.stderr)
     assert _events(log.read_text()) == events
     assert all("t" in e for e in events)
     start = next(e for e in events if e["event"] == "run_start")
-    assert start["settings"]["seed"] == 5                    # command line wins over the job file
+    assert start["settings"]["seed"] == 7                   # command line wins over the job file
     assert start["settings"]["solver_preset"] == "fast"      # job file value
     assert start["placer"]["solver"] == "highs"
     assert _stages(events) == [("generate", "start"), ("generate", "done"), ("hierarchy", "start"),

@@ -14,9 +14,11 @@ Expected values:
   C3 hand device: diff 1x1 with nsdm over it by n/psdm.5a 0.125 (bbox = nsdm). In a p_ring with
      clearance c on one side the ring tap is c + 0.125 from the diff: difftap.3 0.27 -> c = 0.145
      (n/psdm.7 0.13 -> c >= 0.005 is weaker). In the former sky130 characterisation: nfet_01v8 clearance left/right 0.145.
-  C5 every gf180mcuD scan finds a minimum.
-  C6 the PDK's own DRC deck (host klayout): clean at the minimum, failing one grid step below
-     (rules both the deck and pdk_rules have; the fixture's models' own deck hits subtracted).
+  C5 every gf180mcuD scan finds a minimum (marker pdk_data: the full characterize). By default the
+     committed gaps_<pdk>.json is checked instead: a minimum for every scan, one copy gap re-scanned.
+  C6 the PDK's own DRC deck (host klayout, marker signoff): clean at the committed minimum, failing
+     one grid step below (rules both the deck and pdk_rules have; the fixture's models' own deck hits
+     subtracted).
 
 Interface assumed:
   scan(lo, hi, check, grid, coarse=0.05) -> {"min", "pass_intervals", "limited_by"} | {"error"}
@@ -35,6 +37,8 @@ Interface assumed:
   alone_fixture(pdk, model) -> (layout, cell)                         (model in a generous ring / bare)
 """
 import functools
+import itertools
+import json
 import sys
 from pathlib import Path
 
@@ -45,6 +49,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pdk_cells             # noqa: E402
 import pdk_gaps              # noqa: E402
+import pdk_rings             # noqa: E402
 import pdk_rules             # noqa: E402
 from test_pdk_rule_checks import KLAYOUT, TOP, _as_ids, _deck     # noqa: E402
 
@@ -105,8 +110,41 @@ def _result(pdk: str) -> dict:
     return pdk_gaps.characterize(pdk)
 
 
+@pytest.mark.pdk_data
 def test_c5_gf180_every_scan_has_a_minimum():
     assert _result("gf180mcuD")["errors"] == []
+
+
+@functools.cache
+def _baked(pdk: str) -> dict:
+    return json.loads((pdk_cells.PDK_DIR / pdk / f"gaps_{pdk}.json").read_text())
+
+
+@pytest.mark.parametrize("pdk", ["sky130A", "gf180mcuD"])
+def test_c5_baked_has_every_scan(pdk):
+    """The committed gaps_<pdk>.json has a minimum for every scan characterize makes from the current
+    alda_<pdk>.json (a device or structure added without regenerating it fails here)."""
+    a, g = pdk_gaps._alda(pdk), _baked(pdk)
+    for model in a["devices"]:
+        if not pdk_gaps.ring_of(pdk, model):
+            continue
+        d = g["devices"][model]
+        assert set(d["clearance"]) == set(pdk_gaps.SIDES), model
+        assert set(d["gap"]["y"]) == {f"{oa}_{ob}" for oa, ob in pdk_gaps.Y_PAIRS}, model
+        assert ("x_routed" in d["gap"]) == (a["devices"][model]["class"] in a["sd_via"]["for_class"]), model
+        assert None not in [*d["clearance"].values(), d["gap"]["x"], *d["gap"]["y"].values()], model
+    rings = set(pdk_rings.kinds(pdk)) | set(pdk_rings.frames(pdk))
+    for sa, sb in itertools.combinations_with_replacement(pdk_gaps.structures(pdk), 2):
+        assert "min" in g["structure_gap"][f"{sa}|{sb}"], f"{sa}|{sb}"
+        if {sa, sb} & rings:
+            assert "min" in g["block_gap"][f"{sa}|{sb}"], f"{sa}|{sb}"
+
+
+@pytest.mark.parametrize("pdk,model", [("sky130A", "sky130_fd_pr__nfet_01v8"), ("gf180mcuD", "nfet_03v3")])
+def test_c5_baked_matches_a_rescan(pdk, model):
+    """One copy gap re-scanned with the current rules and cells equals the committed value (stale
+    gaps_<pdk>.json after a rule or pCell change fails here)."""
+    assert pdk_gaps._gap_scan(pdk, model, "x", "r0", "r0")["min"] == pytest.approx(_baked(pdk)["devices"][model]["gap"]["x"])
 
 
 # --- C6 the PDK's deck at the minimum --------------------------------------------------------
@@ -126,10 +164,11 @@ C6_DEVICES = {"sky130A": ["sky130_fd_pr__nfet_01v8", "sky130_fd_pr__pfet_01v8", 
               "gf180mcuD": ["nfet_03v3", "pfet_03v3", "ppolyf_u"]}
 
 
+@pytest.mark.signoff
 @pytest.mark.skipif(KLAYOUT is None, reason="no klayout binary")
 @pytest.mark.parametrize("pdk,model", [(p, m) for p, ms in C6_DEVICES.items() for m in ms])
 def test_c6_deck_at_copy_gap_x(tmp_path, pdk, model):
-    g = _result(pdk)["devices"][model]["gap"]["x"]
+    g = _baked(pdk)["devices"][model]["gap"]["x"]
     alone = [pdk_gaps.alone_fixture(pdk, model)]
     at = pdk_gaps.pair_fixture(pdk, model, "x", "r0", "r0", g)
     below = pdk_gaps.pair_fixture(pdk, model, "x", "r0", "r0", round(g - GRID, 6))
@@ -139,10 +178,11 @@ def test_c6_deck_at_copy_gap_x(tmp_path, pdk, model):
     assert _deck_ids(tmp_path / "below", pdk, below, alone) != set()
 
 
+@pytest.mark.signoff
 @pytest.mark.skipif(KLAYOUT is None, reason="no klayout binary")
 @pytest.mark.parametrize("pdk", ["sky130A", "gf180mcuD"])
 def test_c6_deck_at_structure_gap(tmp_path, pdk):
-    g = _result(pdk)["structure_gap"]["p_ring|p_ring"]["min"]
+    g = _baked(pdk)["structure_gap"]["p_ring|p_ring"]["min"]
     alone = [pdk_gaps.struct_fixture(pdk, "p_ring", None, 0.0)]
     (tmp_path / "at").mkdir()
     (tmp_path / "below").mkdir()

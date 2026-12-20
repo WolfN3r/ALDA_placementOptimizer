@@ -161,6 +161,7 @@ def _lvs_netlist(tmp_path, pdk, device, params, schematic):
 GF_NFET = ".subckt {c} D G S B\nM0 D G S B nfet_03v3 w=1u l=0.28u\n.ends\n"
 
 
+@pytest.mark.signoff
 @pytest.mark.skipif(KLAYOUT is None, reason="no KLayout program for the PDK's LVS deck")
 @pytest.mark.parametrize("nf", [1, 2])
 def test_lvs_gf180_nfet(tmp_path, nf):
@@ -172,6 +173,7 @@ def test_lvs_gf180_nfet(tmp_path, nf):
         assert t["B"] in SUBSTRATE
 
 
+@pytest.mark.signoff
 @pytest.mark.skipif(KLAYOUT is None, reason="no KLayout program for the PDK's LVS deck")
 def test_lvs_sky130_res_generic_m1(tmp_path):
     devs = _lvs_netlist(tmp_path, "sky130A", "sky130_fd_pr__res_generic_m1", {"len": 2.0, "w": 0.5}, "")

@@ -157,6 +157,7 @@ def _compare(tmp_path: Path, pdk: str, ly: pya.Layout, top: pya.Cell) -> tuple:
     return ours & in_deck, _as_ids(pdk, hit) & in_deck
 
 
+@pytest.mark.signoff
 @pytest.mark.skipif(KLAYOUT is None, reason="no klayout binary")
 @pytest.mark.parametrize("case", sorted(CASES))
 def test_a11_deck_agrees_on_hand_cases(tmp_path, case):
@@ -175,6 +176,7 @@ def _one_per_pcell(pdk: str) -> list:
     return out
 
 
+@pytest.mark.signoff
 @pytest.mark.skipif(KLAYOUT is None, reason="no klayout binary")
 @pytest.mark.parametrize("pdk, device", _one_per_pcell("sky130A") + _one_per_pcell("gf180mcuD"))
 def test_a12_pcell_own_hits_match_deck(tmp_path, pdk, device):

@@ -63,7 +63,8 @@ _NEAR = 0.5            # µm: a marker this close to a fixture belongs to it
 _GAPS = json.loads((_WORKDIR / "pdk" / PDK / f"gaps_{PDK}.json").read_text())
 _SEED = 42             # as test_single_pass_golden
 
-pytestmark = pytest.mark.skipif(shutil.which("klayout") is None, reason="klayout binary not on PATH")
+pytestmark = [pytest.mark.signoff,
+              pytest.mark.skipif(shutil.which("klayout") is None, reason="klayout binary not on PATH")]
 
 _spec = importlib.util.spec_from_file_location("g013_oracle", _SCRIPTS / "013_deviceGenerator.py")
 g013 = importlib.util.module_from_spec(_spec)
