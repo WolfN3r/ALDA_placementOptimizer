@@ -38,6 +38,8 @@ DEBUG = False
 
 BACKENDS = ("auto", "highs", "gurobi")
 
+_highs_started = False    # a HiGHS solve ran in this process: its thread scheduler is fixed
+
 # =============================================================================
 # 3. LOGGING
 # =============================================================================
@@ -222,9 +224,12 @@ def _solve_highs(m: Model, time_limit, mip_gap, threads, verbose, log_file, _gur
         h.setOptionValue("log_file", log_file)
     h.setOptionValue("time_limit", float(time_limit))
     h.setOptionValue("mip_rel_gap", float(mip_gap))
-    if threads:
-        # HiGHS fixes its thread count at the first solve of a process; later values are ignored.
+    global _highs_started
+    if threads and not _highs_started:
+        # HiGHS fixes its thread scheduler at the first solve of a process; a later solve that sets
+        # another value fails with kError (OPEN-073), one that leaves it unset uses the scheduler.
         h.setOptionValue("threads", int(threads))
+    _highs_started = True
     if seed is not None:
         h.setOptionValue("random_seed", int(seed))
 
@@ -277,7 +282,8 @@ def _solve_highs(m: Model, time_limit, mip_gap, threads, verbose, log_file, _gur
         if on_poll is not None:
             h.startCallback(cbt.kCallbackMipInterrupt)
 
-    h.run()
+    if h.run() == highspy.HighsStatus.kError:
+        raise RuntimeError(f"HiGHS run failed (kError), model status {h.getModelStatus()}")
     info = h.getInfo()
     if info.primal_solution_status != 2:          # 2 = kSolutionStatusFeasible
         return Result("infeasible", None, None)

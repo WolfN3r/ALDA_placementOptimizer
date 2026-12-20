@@ -122,3 +122,29 @@ def test_explicit_gurobi_is_never_switched_to_highs(monkeypatch):
         assert milp.resolve_backend("gurobi") == "gurobi"
     finally:
         milp.gurobi_licensed.cache_clear()
+
+
+_THREADS_SCRIPT = """
+import milp
+m = milp.Model("knapsack")
+a, b, c = (m.add_var(kind="B", name=n) for n in "abc")
+m.add_constr(2 * a + 3 * b + c <= 5)
+m.minimize(-(5 * a + 4 * b + 3 * c))
+for t in (None, 2, 3):
+    res = m.solve("highs", time_limit=10.0, mip_gap=0.0, threads=t)
+    print(t, res.status, res.objective)
+"""
+
+
+def test_highs_threads_change_between_solves():
+    """Regression OPEN-073: every ILP after a pin-optimizer solve was "infeasible" on machines whose
+    CPU count differs from SolverParams.threads (CI runners); cause: HiGHS fixes its thread scheduler
+    at the first solve of a process, a later solve with another `threads` value makes run() return
+    kError, and _solve_highs reported that as infeasible. Own process: the scheduler is per process.
+    Same knapsack as test_binary_knapsack: objective -9."""
+    import subprocess
+    from pathlib import Path
+    p = subprocess.run([sys.executable, "-c", _THREADS_SCRIPT], capture_output=True, text=True,
+                       timeout=120, cwd=Path(milp.__file__).parent)
+    assert p.returncode == 0, p.stderr
+    assert p.stdout.split("\n")[:3] == ["None optimal -9.0", "2 optimal -9.0", "3 optimal -9.0"]
