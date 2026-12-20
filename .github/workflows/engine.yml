@@ -121,7 +121,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 120   # full suite ~73 min on a Mac, test_pdk_gaps.py alone ~52
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
