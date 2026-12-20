@@ -411,6 +411,9 @@ def _describe_options(parser: argparse.ArgumentParser) -> dict:
 
 
 if __name__ == "__main__":
+    # Windows pipes default to the code page (cp1252), which fails on "→" in the help texts.
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8", errors="backslashreplace")
     parser = build_parser()
     if "--describe-options" in sys.argv[1:]:   # before --job and logging: no files, other flags ignored
         sys.stdout.write(json.dumps(_describe_options(parser), ensure_ascii=False) + "\n")

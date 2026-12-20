@@ -18,7 +18,7 @@ def _main(tmp_path, *args, job=None):
     job_path = tmp_path / "job.json"
     job_path.write_text(json.dumps({**_JOB, "output_dir": str(tmp_path / "out"), **(job or {})}))
     return subprocess.run([sys.executable, str(_MAIN), "--job", str(job_path), *args],
-                          capture_output=True, text=True, timeout=300)
+                          capture_output=True, text=True, encoding="utf-8", timeout=300)
 
 
 def _events(text):

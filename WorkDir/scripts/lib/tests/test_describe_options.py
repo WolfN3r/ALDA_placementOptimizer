@@ -36,7 +36,7 @@ def main():
 def _describe(*extra, cwd=None):
     t0 = time.perf_counter()
     p = subprocess.run([sys.executable, str(_MAIN), "--describe-options", *extra],
-                       capture_output=True, text=True, cwd=cwd, timeout=30)
+                       capture_output=True, text=True, encoding="utf-8", cwd=cwd, timeout=30)
     return p, time.perf_counter() - t0
 
 
@@ -115,7 +115,7 @@ def test_other_flags_are_ignored(described):
 
 
 def test_help_lists_the_same_flags():
-    p = subprocess.run([sys.executable, str(_MAIN), "--help"], capture_output=True, text=True, timeout=30)
+    p = subprocess.run([sys.executable, str(_MAIN), "--help"], capture_output=True, text=True, encoding="utf-8", timeout=30)
     assert p.returncode == 0
     assert set(re.findall(r"^  (?:-\w, )?(--[\w-]+)", p.stdout, re.M)) == _FLAGS   # option lines
 

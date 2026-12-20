@@ -15,6 +15,8 @@ python WorkDir/scripts/main.py --job job.json --log run.jsonl
   appended after the job's.
 - `--log FILE`: events on stderr and in `FILE` (truncated at start); `--log` alone: stderr only;
   no `--log`: no events, plain log files in `WorkDir/logs`.
+- stdout and stderr are UTF-8 on every platform (also `--help`, `--describe-options` and the
+  plain log), not the console code page.
 - Paths in the job file are relative to the working directory of the process, not to the job file.
 - An unknown key stops the run before anything else (exit 2, argparse message on stderr, no events).
 - Job values are not checked against the choices of an option (a JSON string goes through the
