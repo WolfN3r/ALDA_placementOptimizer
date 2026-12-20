@@ -35,7 +35,7 @@ def test_log_file_gets_the_same_events_as_stderr(tmp_path):
     assert p.returncode == 0, p.stderr
     assert p.stdout == ""
     events = _events(p.stderr)
-    assert _events(log.read_text()) == events
+    assert _events(log.read_text(encoding="utf-8")) == events
     assert all("t" in e for e in events)
     start = next(e for e in events if e["event"] == "run_start")
     assert start["settings"]["seed"] == 7                   # command line wins over the job file
