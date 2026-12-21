@@ -406,8 +406,13 @@ def _describe_options(parser: argparse.ArgumentParser) -> dict:
             opt.update(optional_value=True, const=a.const)
         opt["help"] = fmt._expand_help(a)
         options.append(opt)
+    run_options = []
+    for key, p in top_runs.PARAMS.items():
+        bounds = {"choices": list(p.choices)} if p.kind == "name" else {"low": p.low, "low_open": p.low_open}
+        run_options.append({"key": key, "kind": "choice" if p.kind == "name" else p.kind, "default": p.default,
+                            **bounds, "label": p.label, "unit": p.unit, "help": p.help})
     return {"schema": DESCRIBE_SCHEMA, "program": "main.py", "engine_version": _engine_version(),
-            "engine_commit": _engine_commit(), "options": options}
+            "engine_commit": _engine_commit(), "options": options, "run_options": run_options}
 
 
 if __name__ == "__main__":

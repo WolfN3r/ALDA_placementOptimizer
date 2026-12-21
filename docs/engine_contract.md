@@ -81,6 +81,11 @@ job file is read, nothing is written, no events. Format:
 - `optional_value: true` with `const`: the flag may come without a value (`gds`: `null` = off,
   `const` `""` = on with the default file name, a path = that file).
 - `default`: the real default; `help`: as `--help` shows it.
+- `run_options`: the keys one run of `top_runs` may set (for TOP and every subckt), in order:
+  `{"key", "kind": "float"|"int"|"choice", "default", "low", "low_open"` (numbers: lowest value,
+  `low_open: true` = must be greater) or `"choices"`, `"label", "unit", "help"}`. `default` is
+  the engine's constant where one applies (weights, `warmup_strategy`), else `null`: the value
+  comes from the job's global keys.
 - `schema` + 1 when a field changes meaning; new fields or options keep the schema. Callers
   cache the list per `engine_version`.
 
