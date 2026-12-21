@@ -12,7 +12,7 @@ Terms used below:
 - A **pCell** is a parameterized layout cell that draws one device from its sizes.
 - **GDS** is the standard file format for IC layouts.
 
-Current release: **v2.3.0** ([releases](https://github.com/WolfN3r/ALDA_placementOptimizer/releases)).
+Current release: **v2.4.0** ([releases](https://github.com/WolfN3r/ALDA_placementOptimizer/releases)).
 
 ## Features
 
