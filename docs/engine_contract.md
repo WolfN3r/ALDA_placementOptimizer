@@ -46,7 +46,7 @@ python WorkDir/scripts/main.py --job job.json --log run.jsonl
 | `warmup_strategy` | `""`\|`corp`\|`contour`\|`spring`\|`spsa`\|`pso`\|`bstar` | `""` | ILP warm start; `""` = engine constant |
 | `warmup_n_runs` | int | `-1` | parallel warmup runs; -1 = engine constant |
 | `weights` | object | `null` | cost weights, e.g. `{"area": 1, "wl": 1, "ar": 0.5, "target_ar": 2, "ar_tol": 1.2}`; missing keys keep the engine's |
-| `placer_map` | path | `""` | JSON `{subckt: {"topology", "optimizer", "params", "weights"}}` per hierarchy round |
+| `placer_map` | path or object | `""` | JSON `{subckt: {"topology", "optimizer", "params", "weights"}}` per hierarchy round; in a job file also the object itself |
 | `native` | `auto`\|`off` | `auto` | Rust kernels when `alda_native` is installed; off = Python |
 | `gds` | `null`\|`""`\|path | `null` | `null` = no GDS; `""` = `<output_dir>/s<seed>_n<N>_py101_<version>.gds`; a path (`.oas` = OASIS) |
 | `output_dir` | path | `WorkDir/json_files` | folder of the 013 / 021 / 101 JSON files |
@@ -81,6 +81,11 @@ job file is read, nothing is written, no events. Format:
 - `optional_value: true` with `const`: the flag may come without a value (`gds`: `null` = off,
   `const` `""` = on with the default file name, a path = that file).
 - `default`: the real default; `help`: as `--help` shows it.
+- `run_options`: the keys one run of `top_runs` may set (for TOP and every subckt), in order:
+  `{"key", "kind": "float"|"int"|"choice", "default", "low", "low_open"` (numbers: lowest value,
+  `low_open: true` = must be greater) or `"choices"`, `"label", "unit", "help"}`. `default` is
+  the engine's constant where one applies (weights, `warmup_strategy`), else `null`: the value
+  comes from the job's global keys.
 - `schema` + 1 when a field changes meaning; new fields or options keep the schema. Callers
   cache the list per `engine_version`.
 

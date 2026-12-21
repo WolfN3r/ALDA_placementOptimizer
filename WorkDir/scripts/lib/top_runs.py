@@ -40,22 +40,41 @@ class Param:
     low: float | None = None        # lower bound
     low_open: bool = False          # True: value must be > low, else ≥ low
     choices: tuple = ()             # allowed names (kind "name")
+    label: str = ""                 # --describe-options run_options (the KLayout plugin's Runs table)
+    unit: str = ""
+    help: str = ""
+    default: object = None          # the 101 constant when one applies; None: from the global job
 
 
 PARAMS = {
-    "area":            Param("float", 0.0),
-    "wl":              Param("float", 0.0),
-    "ar":              Param("float", 0.0),
-    "target_ar":       Param("float", 0.0, low_open=True),
-    "ar_tol":          Param("float", 1.0),
-    "seed":            Param("int", 0),
-    "run_mode":        Param("name", choices=("random", "exhaustive", "user")),
-    "topology":        Param("name", choices=("BStarTopology", "SequencePairTopology", "ILPTopology", "PSOTopology")),
-    "optimizer":       Param("name", choices=("SimulatedAnnealingOptimizer", "ILPOptimizer", "PSOOptimizer")),
-    "solver":          Param("name", choices=("auto", "highs", "gurobi")),
-    "solver_preset":   Param("name", choices=("fast", "balanced", "precise")),
-    "warmup_strategy": Param("name", choices=("corp", "contour", "spring", "spsa", "pso", "bstar")),
-    "warmup_n_runs":   Param("int", 0),
+    "area":            Param("float", 0.0, label="Area weight", default=1,
+                             help="Weight of the bounding box W + H in the cost"),
+    "wl":              Param("float", 0.0, label="Wire length weight", default=1,
+                             help="Weight of the signal HPWL and power-rail pull in the cost"),
+    "ar":              Param("float", 0.0, label="Aspect ratio weight", default=1,
+                             help="Weight of the aspect-ratio penalty in the cost"),
+    "target_ar":       Param("float", 0.0, low_open=True, label="Target W / H", default=1,
+                             help="Target width / height of the placement (2 = wide, 0.5 = tall)"),
+    "ar_tol":          Param("float", 1.0, label="AR tolerance", default=1,
+                             help="No aspect-ratio penalty for W/H within target_ar / ar_tol … target_ar · ar_tol; "
+                                  "1 = exact"),
+    "seed":            Param("int", 0, label="Placement seed",
+                             help="Seed of the placers and warmups (device generation keeps the global seed)"),
+    "run_mode":        Param("name", choices=("random", "exhaustive", "user"), label="Run mode",
+                             help="user: the topology and optimizer set; exhaustive: every pair, the best wins; "
+                                  "random: one random pair"),
+    "topology":        Param("name", choices=("BStarTopology", "SequencePairTopology", "ILPTopology", "PSOTopology"),
+                             label="Topology", help="Placement representation (sets run_mode user)"),
+    "optimizer":       Param("name", choices=("SimulatedAnnealingOptimizer", "ILPOptimizer", "PSOOptimizer"),
+                             label="Optimizer", help="Search method for the topology (sets run_mode user)"),
+    "solver":          Param("name", choices=("auto", "highs", "gurobi"), label="ILP solver",
+                             help="auto = Gurobi with a full licence, else HiGHS"),
+    "solver_preset":   Param("name", choices=("fast", "balanced", "precise"), label="Quality preset",
+                             help="ILP time limit / gap and warmup runs / time"),
+    "warmup_strategy": Param("name", choices=("corp", "contour", "spring", "spsa", "pso", "bstar"),
+                             label="Warmup strategy", default="spsa", help="ILP warm-start strategy"),
+    "warmup_n_runs":   Param("int", 0, label="Warmup runs",
+                             help="Parallel warmup runs; 0 = ILP without a start (default: the quality preset)"),
 }
 # Generation / hierarchy options: one value for all runs (plan D8)
 SHARED = {"netlist", "num_blocks", "pdk", "top", "sym_mode", "random_sizes", "params", "drop_unknown", "finger_split"}
