@@ -154,7 +154,8 @@ def _configure_optimizer(opt, args) -> None:
     if args.weights:
         opt.WEIGHTS = CostWeights.from_dict({**opt.WEIGHTS, **args.weights}).to_dict()
     if args.placer_map:
-        opt.PLACER_MAP = json.loads(Path(args.placer_map).read_text(encoding="utf-8"))
+        opt.PLACER_MAP = (args.placer_map if isinstance(args.placer_map, dict)       # inline in a job file
+                          else json.loads(Path(args.placer_map).read_text(encoding="utf-8")))
         opt.check_placer_map()
 
 
@@ -345,7 +346,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--save-cost-trace", dest="save_cost_trace", action="store_true", default=False,
                         help="Log cost-over-time for every run to WorkDir/traces/ (see the viewer's Analysis tool)")
     parser.add_argument("--placer-map", dest="placer_map", default="",
-                        help='With --netlist: JSON file {subckt: {"topology", "optimizer", "params": {CONSTANT: value}, '
+                        help='With --netlist: JSON file (in a job file also the object itself) {subckt: '
+                             '{"topology", "optimizer", "params": {CONSTANT: value}, '
                              '"weights": {...}}} overriding single subckt rounds; every key optional, the rest '
                              "comes from the global settings; a target_ar there replaces the 0.5/1/2 sweep")
     parser.add_argument("--weights", type=_json_object, default=None,

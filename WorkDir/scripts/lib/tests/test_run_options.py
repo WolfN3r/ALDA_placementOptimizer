@@ -1,8 +1,9 @@
 """
 main.py --describe-options `run_options`: the keys one --top-runs run may set (top_runs.PARAMS) with
 label, help, unit and default, for the KLayout plugin's Runs table (plan klayout_plugin/02 step 11,
-P13 E1).
+P13 E1); and the job key `placer_map` as an inline JSON object, not only a file path.
 """
+import argparse
 import importlib.util
 import json
 import subprocess
@@ -69,3 +70,40 @@ def test_defaults_are_the_engine_constants(run_options):
 def test_defaults_are_accepted_by_a_run(run_options):
     run = {o["key"]: o["default"] for o in run_options if o["default"] is not None}
     assert top_runs.expand([run]) == [{top_runs.TOP: run}]
+
+
+# --- placer_map inline -------------------------------------------------------------------------
+
+def _configured(tmp_path, placer_map):
+    main = _load("main.py", "main_run_options")
+    parser = main.build_parser()
+    job = tmp_path / "job.json"
+    job.write_text(json.dumps({"placer_map": placer_map}), encoding="utf-8")
+    sys_argv = sys.argv
+    sys.argv = ["main.py"]
+    try:
+        main._apply_job(parser, str(job))
+        args = parser.parse_args([])
+    finally:
+        sys.argv = sys_argv
+    opt = _load("101_placementOptimizer.py", "opt_placer_map")
+    main._configure_optimizer(opt, args)
+    return opt
+
+
+def test_placer_map_inline_object_in_the_job(tmp_path):
+    entry = {"comp_core": {"weights": {"wl": 2}, "topology": "BStarTopology",
+                           "optimizer": "SimulatedAnnealingOptimizer"}}
+    assert _configured(tmp_path, entry).PLACER_MAP == entry
+
+
+def test_placer_map_file_path_still_works(tmp_path):
+    entry = {"comp_core": {"weights": {"ar": 0.5}}}
+    path = tmp_path / "map.json"
+    path.write_text(json.dumps(entry), encoding="utf-8")
+    assert _configured(tmp_path, str(path)).PLACER_MAP == entry
+
+
+def test_placer_map_inline_bad_entry_is_rejected(tmp_path):
+    with pytest.raises(KeyError):
+        _configured(tmp_path, {"comp_core": {"colour": "red"}})

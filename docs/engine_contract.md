@@ -46,7 +46,7 @@ python WorkDir/scripts/main.py --job job.json --log run.jsonl
 | `warmup_strategy` | `""`\|`corp`\|`contour`\|`spring`\|`spsa`\|`pso`\|`bstar` | `""` | ILP warm start; `""` = engine constant |
 | `warmup_n_runs` | int | `-1` | parallel warmup runs; -1 = engine constant |
 | `weights` | object | `null` | cost weights, e.g. `{"area": 1, "wl": 1, "ar": 0.5, "target_ar": 2, "ar_tol": 1.2}`; missing keys keep the engine's |
-| `placer_map` | path | `""` | JSON `{subckt: {"topology", "optimizer", "params", "weights"}}` per hierarchy round |
+| `placer_map` | path or object | `""` | JSON `{subckt: {"topology", "optimizer", "params", "weights"}}` per hierarchy round; in a job file also the object itself |
 | `native` | `auto`\|`off` | `auto` | Rust kernels when `alda_native` is installed; off = Python |
 | `gds` | `null`\|`""`\|path | `null` | `null` = no GDS; `""` = `<output_dir>/s<seed>_n<N>_py101_<version>.gds`; a path (`.oas` = OASIS) |
 | `output_dir` | path | `WorkDir/json_files` | folder of the 013 / 021 / 101 JSON files |
